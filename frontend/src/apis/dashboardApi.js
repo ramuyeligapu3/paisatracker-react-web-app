@@ -39,3 +39,19 @@ export const sendMonthlySummaryEmail = async (month = null, year = null) => {
   const res = await api.post('/api/send-monthly-summary', null, { params });
   return res.data;
 };
+
+export const getDailySpendingAnalytics = async (
+  userId,
+  month = null,
+  year = null
+) => {
+  const params = {};
+  if (month != null && month !== '') params.month = Number(month);
+  if (year != null && year !== '') params.year = Number(year);
+
+  const res = await api.get(
+    `/api/transactions/analytics/daily-spending/${userId}`,
+    { params }
+  );
+  return res.data;
+};

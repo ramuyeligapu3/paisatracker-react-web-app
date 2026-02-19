@@ -14,7 +14,7 @@ const Layout = () => {
     const handleResize = () => setWindowWidth(window.innerWidth);
     window.addEventListener('resize', handleResize);
     // Close sidebar if resizing larger than mobile
-    if(windowWidth >= 768) setSidebarOpen(false);
+    if (windowWidth >= 768) setSidebarOpen(false);
     return () => window.removeEventListener('resize', handleResize);
   }, [windowWidth]);
 
@@ -35,15 +35,7 @@ const Layout = () => {
         handleMenuClick={handleMenuClick}
       />
 
-      <main
-        className="main-content"
-        style={{
-          marginTop: '70px',
-          padding: '20px',
-          marginLeft: windowWidth >= 768 && sidebarOpen ? '250px' : '0',
-          transition: 'margin-left 0.3s ease',
-        }}
-      >
+      <main className={`main-content ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <Outlet />
       </main>
 

@@ -1,96 +1,55 @@
-/* Desktop / Tablet: Default */
-.pagination {
+/* frontend/src/components/Pagination.css */
+.pagination-container {
   display: flex;
   justify-content: center;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin: 24px 0 30px;
-  padding: 16px;
-  min-height: 52px;
+  gap: 0.5rem;
+  margin-top: 2rem;
+  padding: 1rem;
 }
 
-.pagination__btn {
-  padding: 10px 16px;
-  border-radius: 8px;
-  border: 1px solid var(--text-muted);
-  background-color: var(--card-color);
-  color: var(--text-color);
-  cursor: pointer;
-  font-size: 14px;
-  font-weight: 500;
-  min-width: 44px;
-  min-height: 44px;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
-}
-
-.pagination__btn:hover:not(:disabled) {
-  background-color: var(--secondary-color);
-  border-color: var(--primary-color);
-  color: var(--text-color);
-}
-
-.pagination__btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background-color: var(--background-color);
-  color: var(--text-muted);
-}
-
-.pagination__btn.active {
-  background-color: var(--primary-color);
-  color: #fff;
-  font-weight: 600;
-  border-color: var(--primary-color);
-  box-shadow: 0 2px 4px rgba(90, 154, 90, 0.3);
-}
-
-.pagination__ellipsis {
-  display: inline-flex;
-  align-items: center;
+.pagination-btn {
+  min-width: 32px;
+  /* Smaller */
+  height: 32px;
   padding: 0 6px;
-  color: var(--text-muted);
-  font-size: 14px;
-  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  background-color: transparent;
+  /* Light by default */
+  color: var(--text-color);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: none;
 }
 
-/* Mobile view (max-width: 480px) */
-@media (max-width: 480px) {
-  .pagination {
-    gap: 6px;
-    padding: 8px;
-  }
-
-  .pagination__btn {
-    padding: 6px 10px;
-    min-width: 36px;
-    min-height: 36px;
-    font-size: 12px;
-  }
-
-  .pagination__btn.active {
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-
-  .pagination__ellipsis {
-    font-size: 12px;
-    padding: 0 4px;
-  }
+.pagination-btn:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  color: var(--primary-color);
 }
 
-/* Optional: Extra small screens (max-width: 360px) */
-@media (max-width: 360px) {
-  .pagination__btn {
-    padding: 4px 8px;
-    min-width: 30px;
-    min-height: 30px;
-    font-size: 11px;
-  }
+.pagination-btn.active {
+  background-color: var(--primary-color);
+  color: white;
+  box-shadow: 0 4px 10px rgba(78, 122, 94, 0.2);
+}
 
-  .pagination__ellipsis {
-    font-size: 10px;
-    padding: 0 2px;
-  }
+.pagination-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Previous/Next textual buttons */
+.pagination-btn-text {
+  border-radius: 20px;
+  padding: 0 1rem;
+  width: auto;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
 }

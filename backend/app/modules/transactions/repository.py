@@ -283,5 +283,48 @@ class TransactionRepository:
         collection = TransactionModel.get_pymongo_collection()
         cursor = collection.aggregate(pipeline)
         results = await cursor.to_list(length=None)
+        return results
 
+    async def get_daily_transaction_totals(self, user_id: str, month: int, year: int):
+        uid = ObjectId(user_id)
+        start_date = datetime(year, month, 1)
+        if month == 12:
+            end_date = datetime(year + 1, 1, 1)
+        else:
+            end_date = datetime(year, month + 1, 1)
+
+        print(f"DEBUG: Getting daily totals for user {user_id}, month {month}, year {year}")
+        print(f"DEBUG: Date range: {start_date} to {end_date}")
+        
+        pipeline = [
+            {
+                "$match": {
+                    "user_id.$id": uid,
+                    "date": {"$gte": start_date, "$lt": end_date},
+                    "amount": {"$lt": 0}
+                }
+            },
+            {
+                "$group": {
+                    "_id": {"$dayOfMonth": "$date"},
+                    "total": {"$sum": "$amount"}
+                }
+            },
+            {
+                "$project": {
+                    "day": "$_id",
+                    "total": {"$abs": "$total"},
+                    "_id": 0
+                }
+            },
+            {
+                "$sort": {"day": 1}
+            }
+        ]
+
+        collection = TransactionModel.get_pymongo_collection()
+        cursor = collection.aggregate(pipeline)
+        results = await cursor.to_list(length=None)
+        print(f"DEBUG: Found {len(results)} daily entries")
+        print(f"DEBUG: Results: {results}")
         return results

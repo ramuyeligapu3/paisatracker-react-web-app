@@ -1,92 +1,129 @@
-/* Table container for horizontal scroll */
+/* frontend/src/components/Table.css */
 .table-container {
-  width: 100%;
-  overflow-x: auto; /* scroll on small screens */
-  margin-bottom: 20px;
+  overflow-x: auto;
+  border-radius: 24px;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--border-color);
+  background: var(--card-color);
 }
 
-/* Base table */
-.table {
+.transactions-table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-  min-width: 600px; /* ensures table doesn't shrink too much */
-  color: var(--text-color);
+  border-collapse: separate;
+  /* Changed for border-radius on rows */
+  border-spacing: 0;
+  background-color: var(--card-color);
+  min-width: 800px;
+  /* Force scroll on small screens, preventing squash */
 }
 
-.table th,
-.table td {
-  padding: 10px;
-  border-bottom: 1px solid var(--text-muted);
+.transactions-table thead {
+  background-color: var(--surface-hover);
+}
+
+.transactions-table th {
   text-align: left;
-  white-space: nowrap; /* prevent wrapping on small screens */
-  background: transparent;
+  padding: 1.25rem 1.5rem;
+  font-weight: 700;
+  color: var(--text-color);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 1px;
+  border-bottom: 2px solid var(--border-color);
+  white-space: nowrap;
+  /* Prevent headers from wrapping awkwardly */
 }
 
-.table__right {
-  text-align: right;
+.transactions-table td {
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid var(--border-color);
+  color: var(--text-color);
+  font-size: 0.95rem;
+  vertical-align: middle;
 }
 
-.table tr:nth-child(even) {
-  background-color: rgba(0,0,0,0.02);
+/* Column Sizing Helpers */
+.col-description {
+  min-width: 200px;
+  max-width: 300px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.table__btn {
-  padding: 4px 10px;
-  border: none;
-  border-radius: 4px;
-  font-size: 13px;
-  cursor: pointer;
-  margin-right: 6px;
+.col-category {
+  min-width: 140px;
 }
 
-.table__btn.edit {
-  background-color: var(--primary-color);
-  color: #fff;
+.col-actions {
+  white-space: nowrap;
+  width: 1%;
+  /* Shrink to fit content */
 }
 
-.table__btn.delete {
-  background-color: #e04848;
-  color: white;
+.transactions-table tr:last-child td {
+  border-bottom: none;
 }
 
-.table__no-data {
-  padding: 20px;
-  text-align: center;
-  color: var(--text-muted);
+.transactions-table tr:hover {
+  background-color: var(--surface-hover);
 }
 
-/* --- Tablet view (medium screens) --- */
-@media (max-width: 1024px) {
-  .table {
-    font-size: 13px;
-  }
-  .table th,
-  .table td {
-    padding: 8px;
-  }
-  .table__btn {
-    padding: 3px 8px;
-    font-size: 12px;
-    margin-right: 4px;
-  }
+.transactions-table tr {
+  transition: background-color 0.2s ease;
 }
 
-/* --- Mobile view (small screens) --- */
-@media (max-width: 768px) {
-  .table {
-    font-size: 12px;
-    min-width: 500px; /* allow horizontal scroll */
-  }
+/* Amount Styling */
+.amount-cell {
+  font-weight: 700;
+  font-family: 'Outfit', sans-serif;
+  font-size: 1rem;
+}
 
-  .table th,
-  .table td {
-    padding: 6px 8px;
-  }
+.amount-positive {
+  color: var(--primary-color);
+}
 
-  .table__btn {
-    padding: 3px 6px;
-    font-size: 12px;
-    margin-right: 4px;
-  }
+.amount-negative {
+  color: var(--danger-color);
+}
+
+/* Action Buttons Container - Flex Row */
+.actions-cell-content {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+/* Buttons inside table - Overriding global button styles */
+.table-action-btn {
+  padding: 0.5rem 1rem !important;
+  /* Smaller padding */
+  font-size: 0.85rem !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+  background-color: transparent !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-muted) !important;
+  width: auto !important;
+  /* Prevent full width */
+  margin: 0 !important;
+}
+
+.table-action-btn:hover {
+  transform: translateY(-2px);
+  background-color: white !important;
+  border-color: var(--primary-color) !important;
+  color: var(--primary-color) !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05) !important;
+}
+
+.btn-delete:hover {
+  border-color: var(--danger-color) !important;
+  color: var(--danger-color) !important;
+  background-color: #fff5f5 !important;
 }

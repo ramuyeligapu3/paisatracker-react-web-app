@@ -18,32 +18,34 @@ function Filters({
   onAddClick,
 }) {
   return (
-    <div className="filters">
+    <div className="filters-container">
       <input
         type="text"
         placeholder="Search transactions..."
         value={searchTerm}
         onChange={(e) => setSearchTerm(e.target.value)}
-        className="filters__search"
+        className="search-input"
       />
-      <input
-        type="date"
-        value={startDate}
-        onChange={(e) => setStartDate(e.target.value)}
-        className="filters__date"
-        title="From date"
-      />
-      <input
-        type="date"
-        value={endDate}
-        onChange={(e) => setEndDate(e.target.value)}
-        className="filters__date"
-        title="To date"
-      />
+      <div className="date-range">
+        <input
+          type="date"
+          value={startDate}
+          onChange={(e) => setStartDate(e.target.value)}
+          className="date-input"
+          title="From date"
+        />
+        <input
+          type="date"
+          value={endDate}
+          onChange={(e) => setEndDate(e.target.value)}
+          className="date-input"
+          title="To date"
+        />
+      </div>
       <select
         value={categoryFilter}
         onChange={(e) => setCategoryFilter(e.target.value)}
-        className="filters__dropdown"
+        className="filter-select"
       >
         <option>All Categories</option>
         {categoryOptions.map((cat) => (
@@ -53,16 +55,13 @@ function Filters({
       <select
         value={accountFilter}
         onChange={(e) => setAccountFilter(e.target.value)}
-        className="filters__dropdown"
+        className="filter-select"
       >
         <option>All Accounts</option>
         {accountOptions.map((acc) => (
           <option key={acc}>{acc}</option>
         ))}
       </select>
-      <button className="filters__add-btn" onClick={onAddClick}>
-        + Add Transaction
-      </button>
     </div>
   );
 }

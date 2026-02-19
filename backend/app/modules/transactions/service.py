@@ -68,6 +68,29 @@ class TransactionService:
         summery=await self.repo.get_current_month_category_distribution(user_id, month, year)
         return summery
 
+    async def get_daily_spending_analytics(self, user_id: str, month: int = None, year: int = None):
+        now = datetime.now()
+        month = month or now.month
+        year = year or now.year
+
+        # Get raw data from repo (list of {day: 1, total: 500})
+        raw_data = await self.repo.get_daily_transaction_totals(user_id, month, year)
+        data_map = {item["day"]: item["total"] for item in raw_data}
+
+        # Generate full month days
+        import calendar
+        _, num_days = calendar.monthrange(year, month)
+        
+        analytics = []
+        for day in range(1, num_days + 1):
+            analytics.append({
+                "date": f"{year}-{month:02d}-{day:02d}",
+                "day": day,
+                "amount": data_map.get(day, 0)
+            })
+            
+        return analytics
+
     DEFAULT_CATEGORIES = [
         "Food & Dining", "Income", "Transportation", "Entertainment",
         "Bills & Utilities", "Shopping", "Healthcare", "Travel", "Education", "Other",

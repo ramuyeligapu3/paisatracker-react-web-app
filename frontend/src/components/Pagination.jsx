@@ -21,9 +21,9 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
   const visiblePages = getVisiblePages(currentPage, totalPages);
 
   return (
-    <div className="pagination">
+    <div className="pagination-container">
       <button
-        className="pagination__btn"
+        className="pagination-btn pagination-btn-text"
         disabled={currentPage === 1}
         onClick={() => onPageChange(currentPage - 1)}
       >
@@ -35,9 +35,9 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
         const showEllipsis = prev != null && page - prev > 1;
         return (
           <React.Fragment key={page}>
-            {showEllipsis && <span className="pagination__ellipsis">…</span>}
+            {showEllipsis && <span className="pagination-info">…</span>}
             <button
-              className={`pagination__btn ${page === currentPage ? 'active' : ''}`}
+              className={`pagination-btn ${page === currentPage ? 'active' : ''}`}
               onClick={() => onPageChange(page)}
             >
               {page}
@@ -47,7 +47,7 @@ function Pagination({ currentPage, totalPages, onPageChange }) {
       })}
 
       <button
-        className="pagination__btn"
+        className="pagination-btn pagination-btn-text"
         disabled={currentPage === totalPages}
         onClick={() => onPageChange(currentPage + 1)}
       >

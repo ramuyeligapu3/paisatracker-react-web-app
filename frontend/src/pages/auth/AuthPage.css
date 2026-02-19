@@ -1,11 +1,54 @@
 /* frontend/src/pages/auth/AuthPage.css */
-
 .auth-page {
-  font-family: Arial, sans-serif;
   min-height: 100vh;
-  background-color: #f0f2f5;
+  background-color: var(--background-color);
   display: flex;
   flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+/* Organic Background blob */
+.auth-page::before {
+  content: '';
+  position: absolute;
+  top: -20%;
+  right: -10%;
+  width: 60vw;
+  height: 60vw;
+  background: radial-gradient(circle, var(--secondary-color) 0%, transparent 70%);
+  opacity: 0.6;
+  border-radius: 50%;
+  z-index: 0;
+  animation: float 20s infinite ease-in-out;
+}
+
+.auth-page::after {
+  content: '';
+  position: absolute;
+  bottom: -10%;
+  left: -10%;
+  width: 50vw;
+  height: 50vw;
+  background: radial-gradient(circle, rgba(78, 122, 94, 0.1) 0%, transparent 70%);
+  /* Primary color low opacity */
+  border-radius: 50%;
+  z-index: 0;
+  animation: float 25s infinite ease-in-out reverse;
+}
+
+@keyframes float {
+  0% {
+    transform: translate(0, 0);
+  }
+
+  50% {
+    transform: translate(-20px, 20px);
+  }
+
+  100% {
+    transform: translate(0, 0);
+  }
 }
 
 .auth-page-main {
@@ -13,13 +56,12 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: 40px 20px;
+  padding: 2rem;
+  z-index: 1;
 }
 
-/* Responsive tweaks */
 @media (max-width: 768px) {
   .auth-page-main {
-    padding: 20px 10px;
-    /* make sure content doesn't get cramped */
+    padding: 1rem;
   }
 }

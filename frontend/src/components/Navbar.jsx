@@ -16,39 +16,41 @@ const Navbar = ({ sidebarOpen, toggleSidebar, handleMenuClick }) => {
   ];
 
   return (
-    <div className="navbar">
-      <div className="hamburger" onClick={toggleSidebar}>
-        <div className="bar"></div>
-        <div className="bar"></div>
-        <div className="bar"></div>
-      </div>
-      <div className="navbar-title">PaisaTracker</div>
+    <>
+      <div className="navbar">
+        <div className="hamburger" onClick={toggleSidebar}>
+          <div className="bar"></div>
+          <div className="bar"></div>
+          <div className="bar"></div>
+        </div>
+        <div className="navbar-title">PaisaTracker</div>
 
-      <button
-        type="button"
-        className="theme-toggle"
-        onClick={toggleTheme}
-        title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-        aria-label={isDark ? 'Light mode' : 'Dark mode'}
-      >
-        {isDark ? '☀️' : '🌙'}
-      </button>
+        <button
+          type="button"
+          className="theme-toggle"
+          onClick={toggleTheme}
+          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={isDark ? 'Light mode' : 'Dark mode'}
+        >
+          {isDark ? '☀️' : '🌙'}
+        </button>
 
-      <div className="nav-large">
-        {menuItems.map((item) => (
-          <a
-            key={item.label}
-            href={item.link}
-            className={`nav-link ${location.pathname === item.link ? 'active' : ''}`}
-            onClick={(e) => {
-              e.preventDefault();
-              handleMenuClick(item.link);
-            }}
-          >
-            <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
-            {item.label}
-          </a>
-        ))}
+        <div className="nav-links">
+          {menuItems.map((item) => (
+            <a
+              key={item.label}
+              href={item.link}
+              className={`nav-link ${location.pathname === item.link ? 'active' : ''}`}
+              onClick={(e) => {
+                e.preventDefault();
+                handleMenuClick(item.link);
+              }}
+            >
+              <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
+              {item.label}
+            </a>
+          ))}
+        </div>
       </div>
 
       {/* Sidebar for mobile */}
@@ -72,7 +74,7 @@ const Navbar = ({ sidebarOpen, toggleSidebar, handleMenuClick }) => {
           ))}
         </ul>
       </div>
-    </div>
+    </>
   );
 };
 

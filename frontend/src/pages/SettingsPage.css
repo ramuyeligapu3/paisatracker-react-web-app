@@ -1,203 +1,240 @@
+/* frontend/src/pages/SettingsPage.css */
+
 .settings-page {
-  max-width: 720px;
+  padding: 1rem;
+  max-width: 800px;
   margin: 0 auto;
+  animation: fadeIn 0.6s ease;
+  padding-bottom: 4rem;
 }
 
 .settings-page-header {
-  margin-bottom: 28px;
+  margin-bottom: 2rem;
+  text-align: left;
+  /* Aligned like Transactions */
 }
 
-.settings-page h2 {
-  margin: 0 0 6px;
-  font-size: 1.75rem;
+.settings-page-header h2 {
+  font-size: 2rem;
   font-weight: 700;
   color: var(--text-color);
+  letter-spacing: -0.5px;
+  margin-bottom: 0.5rem;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.75rem;
 }
 
-.settings-page h2 .settings-icon {
-  font-size: 1.5rem;
+.settings-icon {
+  font-size: 1.8rem;
   opacity: 0.9;
 }
 
 .settings-subtitle {
-  color: var(--text-muted, #666);
-  font-size: 0.95rem;
-  margin: 0;
+  color: var(--text-muted);
+  font-size: 1rem;
 }
 
 .settings-grid {
   display: grid;
-  gap: 24px;
-}
-
-@media (min-width: 640px) {
-  .settings-grid {
-    grid-template-columns: 1fr 1fr;
-  }
+  grid-template-columns: 1fr 1fr;
+  /* Side by side on desktop */
+  gap: 2rem;
+  align-items: start;
 }
 
 .settings-card {
-  background: var(--card-color, #fff);
-  border-radius: var(--border-radius, 10px);
-  box-shadow: var(--box-shadow, 0 4px 8px rgba(0, 0, 0, 0.1));
-  padding: 24px;
-  border-left: 4px solid var(--primary-color, #8fbc8f);
-}
-
-.settings-card.settings-card-password {
-  border-left-color: var(--accent-color, #ff7f50);
+  background-color: var(--card-color);
+  border-radius: 24px;
+  /* Organic Zen Radius */
+  padding: 2.5rem;
+  box-shadow: var(--card-shadow);
+  border: 1px solid var(--border-color);
+  transition: transform 0.3s ease;
 }
 
 .settings-card h3 {
-  margin: 0 0 20px;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text-color);
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-bottom: 1.5rem;
+  color: var(--primary-color);
+  border-bottom: 2px solid var(--surface-hover);
+  padding-bottom: 1rem;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.5rem;
 }
 
-.settings-card h3 .card-icon {
-  font-size: 1.2rem;
+.card-icon {
+  font-size: 1.4rem;
 }
 
+/* Forms */
 .settings-field {
-  margin-bottom: 18px;
-}
-
-.settings-field:last-of-type {
-  margin-bottom: 0;
+  margin-bottom: 1.5rem;
 }
 
 .settings-field label {
   display: block;
-  font-size: 0.9rem;
+  margin-bottom: 0.5rem;
   font-weight: 600;
-  margin-bottom: 6px;
   color: var(--text-color);
+  font-size: 0.95rem;
 }
 
 .settings-field input,
 .settings-field select {
   width: 100%;
-  max-width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  font-size: 1rem;
-  background: var(--card-color);
+  padding: 0.875rem 1.25rem;
+  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  background-color: var(--background-color);
   color: var(--text-color);
-}
-
-.settings-field input:disabled {
-  background: var(--background-color, #f5f5f5);
-  color: var(--text-muted);
-  cursor: not-allowed;
+  font-size: 1rem;
+  transition: all 0.2s ease;
+  font-family: inherit;
 }
 
 .settings-field input:focus,
 .settings-field select:focus {
-  outline: 2px solid var(--primary-color);
-  outline-offset: 2px;
+  background-color: #fff;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(78, 122, 94, 0.1);
+  outline: none;
 }
 
+.settings-field input:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+  background-color: rgba(0, 0, 0, 0.03);
+}
+
+/* Toggle Switch (Button based) */
 .settings-toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+  margin: 1rem 0 2rem 0;
 }
 
 .settings-toggle-label {
-  font-size: 0.95rem;
+  font-weight: 600;
+  font-size: 1.05rem;
   color: var(--text-color);
 }
 
 .settings-toggle-desc {
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   color: var(--text-muted);
-  margin-top: 2px;
+  margin-top: 0.25rem;
 }
 
 .settings-toggle {
-  position: relative;
-  width: 44px;
-  height: 24px;
-  background: #ccc;
-  border-radius: 12px;
+  width: 56px;
+  height: 32px;
+  background-color: var(--border-color);
+  /* Off state */
+  border-radius: 50px;
+  border: none;
   cursor: pointer;
-  transition: background 0.2s;
+  position: relative;
+  transition: background-color 0.3s ease;
+  padding: 2px;
   flex-shrink: 0;
 }
 
 .settings-toggle.on {
-  background: var(--primary-color);
+  background-color: var(--primary-color);
+  /* On state */
 }
 
 .settings-toggle-knob {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 20px;
-  height: 20px;
-  background: #fff;
+  width: 28px;
+  height: 28px;
+  background-color: white;
   border-radius: 50%;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
-  transition: transform 0.2s;
+  display: block;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
+  transform: translateX(0);
+  transition: transform 0.3s cubic-bezier(0.4, 0.0, 0.2, 1);
 }
 
 .settings-toggle.on .settings-toggle-knob {
-  transform: translateX(20px);
+  transform: translateX(24px);
 }
 
+/* Save Button */
 .settings-save-btn {
-  margin-top: 20px;
-  padding: 12px 24px;
+  background-color: var(--primary-color);
+  color: white;
   border: none;
-  border-radius: var(--border-radius, 10px);
-  background: var(--primary-color, #8fbc8f);
-  color: #fff;
+  padding: 1rem 2rem;
+  border-radius: 50px;
+  font-weight: 700;
   font-size: 1rem;
-  font-weight: 600;
   cursor: pointer;
-  transition: background 0.2s;
+  transition: all 0.2s ease;
+  box-shadow: 0 4px 12px rgba(78, 122, 94, 0.2);
+  display: block;
+  width: 100%;
 }
 
 .settings-save-btn:hover:not(:disabled) {
-  background: var(--accent-color, #ff7f50);
+  background-color: var(--primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(78, 122, 94, 0.3);
 }
 
 .settings-save-btn:disabled {
   opacity: 0.7;
   cursor: not-allowed;
+  transform: none;
 }
 
+/* Loading Skeleton */
 .settings-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 200px;
-  color: var(--text-muted);
+  padding: 2rem;
+  background: var(--card-color);
+  border-radius: 24px;
+  height: 400px;
+  animation: pulse 1.5s infinite ease-in-out;
 }
 
-.settings-loading-skeleton {
-  width: 100%;
-  max-width: 320px;
-  height: 40px;
-  background: linear-gradient(90deg, #eee 25%, #f5f5f5 50%, #eee 75%);
-  background-size: 200% 100%;
-  animation: settings-shimmer 1.2s ease-in-out infinite;
-  border-radius: 8px;
+@keyframes pulse {
+  0% {
+    opacity: 0.6;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.6;
+  }
 }
 
-@keyframes settings-shimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+/* Responsive */
+@media (max-width: 768px) {
+  .settings-page {
+    padding: 1rem;
+  }
+
+  .settings-card {
+    padding: 1.5rem;
+  }
+
+  .settings-toggle-row {
+    flex-direction: row;
+    /* Keep row even on mobile usually */
+    gap: 1rem;
+  }
+
+  .settings-grid {
+    grid-template-columns: 1fr;
+    /* Stack on mobile */
+  }
 }

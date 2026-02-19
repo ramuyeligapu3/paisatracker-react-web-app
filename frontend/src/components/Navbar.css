@@ -1,128 +1,129 @@
-
 /* frontend/src/components/Navbar.css */
-:root {
-  --primary-color: #ffffff;
-  --secondary-color: #2196F3;
-  --accent-color: #FF5722; /* Orange for active states */
-  --background-color: #f5f5f5;
-  --text-color: #333;
-}
-
-* {
-  box-sizing: border-box;
-  margin: 0;
-  padding: 0;
-}
-
-body {
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-  background-color: var(--background-color);
-  color: var(--text-color);
-  margin: 0;
-}
-
-/* Shared font for consistency */
-.container,
-.navbar,
-.sidebar,
-.nav-link,
-.sidebar a {
-  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-}
-
-/* ========== Navbar ========== */
 .navbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 15px 20px;
-  background-color: var(--card-color, #fff);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  padding: 1rem 2rem;
+  background-color: rgba(255, 255, 255, 0.85);
+  /* Glass effect */
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid white;
+  box-shadow: var(--card-shadow);
   position: fixed;
-  top: 0;
-  width: 100%;
-  z-index: 10;
+  top: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 90%;
+  max-width: 1200px;
+  border-radius: 50px;
+  /* Floating Pill Dock */
+  z-index: 1000;
+  transition: all 0.3s ease;
+}
+
+/* Create a gap for the fixed navbar */
+body {
+  padding-top: 6rem;
 }
 
 .navbar-title {
-  font-size: 20px;
-  font-weight: bold;
-  color: var(--text-color);
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--primary-color);
+  letter-spacing: -0.5px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
 }
 
 .theme-toggle {
-  padding: 8px 12px;
-  border: 1px solid rgba(0, 0, 0, 0.15);
-  border-radius: 8px;
-  background: var(--card-color, #fff);
+  padding: 0.5rem;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--surface-hover);
   color: var(--text-color);
   font-size: 1.2rem;
   cursor: pointer;
-  transition: background 0.2s, border-color 0.2s;
+  transition: all 0.2s ease;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
+
 .theme-toggle:hover {
-  background: var(--background-color, #f0f2f5);
+  background: var(--secondary-color);
+  color: var(--text-color);
+  transform: rotate(15deg);
 }
 
 .hamburger {
   display: none;
   flex-direction: column;
   justify-content: space-between;
-  width: 25px;
+  width: 24px;
   height: 18px;
   cursor: pointer;
+  z-index: 60;
 }
 
 .bar {
-  height: 3px;
-  background-color: #333;
-  border-radius: 1.5px;
+  height: 2.5px;
+  width: 100%;
+  background-color: var(--text-color);
+  border-radius: 2px;
+  transition: all 0.3s ease;
 }
 
 /* Desktop nav links */
-.nav-large {
+.nav-links {
   display: flex;
-  gap: 20px;
+  gap: 0.5rem;
+  align-items: center;
 }
 
 .nav-link {
-  padding: 8px 16px;
+  padding: 0.75rem 1.5rem;
   text-decoration: none;
-  font-size: 16px;
-  border-radius: 25px;
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 50px;
+  /* Pill shape */
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   cursor: pointer;
   display: flex;
   align-items: center;
-  gap: 10px;
-  color: var(--text-color);
+  gap: 0.5rem;
+  color: var(--text-muted);
 }
 
 .nav-link:hover {
-  background-color: #000;
-  color: #fff;
-  box-shadow: 0 0 8px rgba(0, 0, 0, 0.2);
+  background-color: var(--surface-hover);
+  color: var(--primary-color);
 }
 
 .nav-link.active {
-  background-color: var(--accent-color); /* Orange */
-  color: #fff;
-  font-weight: bold;
+  background-color: var(--primary-color);
+  color: white;
+  box-shadow: 0 4px 12px rgba(78, 122, 94, 0.25);
 }
 
-/* ========== Sidebar ========== */
+/* Sidebar (Mobile Layout adjustments) */
 .sidebar {
+  display: none;
   position: fixed;
   top: 0;
   left: 0;
   height: 100%;
-  width: 250px;
-  background-color: var(--card-color, #fff);
-  box-shadow: 2px 0 8px rgba(0, 0, 0, 0.2);
-  padding-top: 80px;
+  width: 280px;
+  background-color: var(--card-color);
+  box-shadow: 2px 0 20px rgba(0, 0, 0, 0.05);
+  padding-top: 6rem;
   transform: translateX(-100%);
-  transition: transform 0.3s ease;
-  z-index: 999;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  z-index: 1100;
 }
 
 .sidebar.open {
@@ -131,65 +132,72 @@ body {
 
 .sidebar ul {
   list-style: none;
+  padding: 1rem;
 }
 
 .sidebar li {
-  padding: 10px 20px;
+  margin-bottom: 0.75rem;
 }
 
 .sidebar a {
   display: flex;
   align-items: center;
-  gap: 15px;
-  color: var(--text-color);
+  gap: 1rem;
+  color: var(--text-muted);
   text-decoration: none;
   font-size: 1.1rem;
-  border-radius: 20px;
-  padding: 10px 15px;
-  transition: background-color 0.3s, color 0.3s, box-shadow 0.3s;
+  font-weight: 600;
+  border-radius: 16px;
+  padding: 1rem 1.5rem;
+  transition: all 0.2s ease;
 }
 
 .sidebar a.active {
-  background-color: var(--accent-color); /* Orange */
-  color: #fff;
-  font-weight: bold;
+  background-color: var(--surface-hover);
+  color: var(--primary-color);
 }
 
 .sidebar a:hover {
-  background-color: #000;
-  color: #fff;
+  background-color: var(--surface-hover);
+  color: var(--text-color);
 }
 
-/* ========== Overlay (Mobile Sidebar) ========== */
+/* Overlay (Mobile Sidebar) */
 .overlay {
+  display: none;
   position: fixed;
   top: 0;
   left: 0;
   width: 100%;
   height: 100%;
-  background-color: rgba(0, 0, 0, 0.3);
-  z-index: 998;
+  background-color: rgba(45, 58, 58, 0.4);
+  /* Darker overlay using text-color logic */
+  backdrop-filter: blur(4px);
+  z-index: 1050;
+  animation: fadeIn 0.3s ease;
 }
 
-
-
-/* ========== Main Content ========== */
+/* Main Content Adjustment */
 .main-content {
-  margin-top: 80px;
-  padding: 20px;
+  margin-top: 0;
+  /* Reset since body padding handles it */
+  padding: 2rem;
   transition: margin-left 0.3s ease;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
-/* Optional sidebar offset for larger screens */
-@media (min-width: 768px) {
-  .main-content.sidebar-open {
-    margin-left: 250px;
-  }
-}
-
-/* ========== Responsive ========== */
+/* Responsive */
 @media (max-width: 768px) {
-  .nav-large {
+  .navbar {
+    width: 90%;
+    top: 1rem;
+    padding: 1rem;
+    border-radius: 20px;
+  }
+
+  .nav-links {
     display: none;
   }
 
@@ -197,13 +205,8 @@ body {
     display: flex;
   }
 
-  .sidebar {
+  .sidebar,
+  .overlay {
     display: block;
-  }
-}
-
-@media (min-width: 769px) {
-  .sidebar {
-    display: none;
   }
 }

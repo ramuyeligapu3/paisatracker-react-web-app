@@ -258,8 +258,15 @@ function TransactionsPage() {
 
   return (
     <div className="transactions-page">
-      <h2>Transactions</h2>
-      <p>Track and manage all your financial transactions</p>
+      <div className="transaction-header">
+        <div>
+          <h2>Transactions</h2>
+          <p>Track and manage all your financial transactions</p>
+        </div>
+        <button className="add-transaction-btn" onClick={openAddModal}>
+          + Add Transaction
+        </button>
+      </div>
 
       <Filters
         searchTerm={searchTerm}
@@ -274,7 +281,6 @@ function TransactionsPage() {
         setEndDate={setEndDate}
         categoryOptions={categoryOptions}
         accountOptions={accountOptions}
-        onAddClick={openAddModal}
       />
 
       <div className="summary-cards">
@@ -309,7 +315,7 @@ function TransactionsPage() {
       />
 
       <Toast show={toast.show} message={toast.message} type={toast.type} />
-    </div>
+    </div >
   );
 }
 

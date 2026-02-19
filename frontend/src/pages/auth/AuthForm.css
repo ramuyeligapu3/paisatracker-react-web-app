@@ -1,104 +1,137 @@
 /* frontend/src/pages/auth/AuthForm.css */
-
 .auth-form-container {
-  background: #fff;
-  padding: 30px;
-  border-radius: 8px;
-  max-width: 400px;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: 3rem;
+  border-radius: 32px;
+  /* Super rounded */
+  max-width: 420px;
   width: 100%;
   margin: 0 auto;
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-  box-sizing: border-box;
+  box-shadow: 0 20p 50px -12px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  animation: slideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 .auth-form-title {
   text-align: center;
-  margin-bottom: 20px;
-  font-size: 20px;
-  font-weight: bold;
+  margin-bottom: 2rem;
+  font-size: 2rem;
+  color: var(--primary-color);
+  font-weight: 800;
+  letter-spacing: -1px;
 }
 
 .auth-form-group {
-  margin-bottom: 15px;
+  margin-bottom: 1.5rem;
 }
 
 .auth-form-group label {
   display: block;
-  margin-bottom: 5px;
-  font-weight: 500;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: var(--text-color);
+  font-size: 0.95rem;
+  margin-left: 0.5rem;
 }
 
 .auth-form-group input {
   width: 100%;
-  padding: 10px;
-  border-radius: 4px;
-  border: 1px solid #ccc;
-  box-sizing: border-box;
+  padding: 1rem 1.25rem;
+  font-size: 1rem;
+  color: var(--text-color);
+  background-color: rgba(255, 255, 255, 0.8);
+  border: 2px solid transparent;
+  border-radius: 16px;
+  transition: all 0.3s ease;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.auth-form-group input:focus {
+  outline: none;
+  background-color: #fff;
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(78, 122, 94, 0.1);
 }
 
 .auth-form-button {
   width: 100%;
-  padding: 12px;
-  background-color: #333;
+  padding: 1rem;
+  background-color: var(--primary-color);
   color: #fff;
   border: none;
-  border-radius: 4px;
-  font-size: 16px;
+  border-radius: 16px;
+  font-size: 1.1rem;
+  font-weight: 700;
   cursor: pointer;
+  transition: all 0.3s ease;
+  margin-top: 1rem;
+  box-shadow: 0 4px 12px rgba(78, 122, 94, 0.3);
 }
 
 .auth-form-button:hover {
-  background-color: #444;
+  background-color: var(--primary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 16px rgba(78, 122, 94, 0.4);
 }
 
 .auth-form-footer {
-  margin-top: 15px;
+  margin-top: 2rem;
   text-align: center;
-  font-size: 14px;
+  font-size: 0.95rem;
+  color: var(--text-muted);
 }
 
 .auth-form-footer button {
   background: none;
   border: none;
-  color: blue;
+  color: var(--accent-color);
+  font-weight: 600;
   cursor: pointer;
-  padding: 0;
+  padding: 0 5px;
+  box-shadow: none;
 }
 
-/* Responsive for AuthForm */
-@media (max-width: 480px) {
-  .auth-form-container {
-    padding: 20px;
-    max-width: 100%;
-    margin: 0 10px; /* add some breathing space from screen edges */
-  }
-
-  .auth-form-title {
-    font-size: 18px;
-  }
-
-  .auth-form-button {
-    font-size: 14px;
-    padding: 10px;
-  }
+.auth-form-footer button:hover {
+  text-decoration: underline;
+  background: none;
+  transform: none;
+  box-shadow: none;
 }
 
+/* Password Toggle */
 .password-input-wrapper {
   position: relative;
 }
 
 .password-input-wrapper input {
-  width: 100%;
-  padding-right: 40px; /* space for the eye icon */
+  padding-right: 3rem;
 }
 
 .toggle-icon {
   position: absolute;
-  right: 10px;
+  right: 1.2rem;
   top: 50%;
   transform: translateY(-50%);
   cursor: pointer;
-  color: #555;
+  color: var(--text-muted);
+  font-size: 1.2rem;
+  transition: color 0.2s;
 }
 
+.toggle-icon:hover {
+  color: var(--primary-color);
+}

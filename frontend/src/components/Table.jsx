@@ -4,7 +4,7 @@ import './Table.css';
 const Table = ({ columns, data, onEdit, onDelete }) => {
   return (
     <div className="table-container">
-      <table className="table">
+      <table className="transactions-table">
         <thead>
           <tr>
             {columns.map((col) => (
@@ -15,7 +15,7 @@ const Table = ({ columns, data, onEdit, onDelete }) => {
                 {col.label}
               </th>
             ))}
-            {(onEdit || onDelete) && <th>Actions</th>}
+            {(onEdit || onDelete) && <th className="col-actions">Actions</th>}
           </tr>
         </thead>
         <tbody>
@@ -38,22 +38,24 @@ const Table = ({ columns, data, onEdit, onDelete }) => {
                 ))}
                 {(onEdit || onDelete) && (
                   <td className="table__actions">
-                    {onEdit && (
-                      <button
-                        className="table__btn edit"
-                        onClick={() => onEdit(row)}
-                      >
-                        Edit
-                      </button>
-                    )}
-                    {onDelete && (
-                      <button
-                        className="table__btn delete"
-                        onClick={() => onDelete(row)}
-                      >
-                        Delete
-                      </button>
-                    )}
+                    <div className="actions-cell-content">
+                      {onEdit && (
+                        <button
+                          className="table-action-btn btn-edit"
+                          onClick={() => onEdit(row)}
+                        >
+                          ✏️ Edit
+                        </button>
+                      )}
+                      {onDelete && (
+                        <button
+                          className="table-action-btn btn-delete"
+                          onClick={() => onDelete(row)}
+                        >
+                          🗑️ Delete
+                        </button>
+                      )}
+                    </div>
                   </td>
                 )}
               </tr>

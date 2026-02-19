@@ -1,14 +1,15 @@
-// frontend/src/components/Toast.jsx
 import React from 'react';
+import ReactDOM from 'react-dom';
 import './Toast.css';
 
 function Toast({ message, show, type = 'success' }) {
   if (!show) return null;
 
-  return (
+  return ReactDOM.createPortal(
     <div className={`toast toast-${type}`}>
       {message}
-    </div>
+    </div>,
+    document.body
   );
 }
 

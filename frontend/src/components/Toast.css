@@ -1,29 +1,102 @@
 /* frontend/src/components/Toast.css */
 .toast {
-  padding: 12px 20px;
-  border-radius: 6px;
-  color: #fff;
-  font-weight: 500;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+  padding: 1rem 1.5rem;
+  border-radius: 50px;
+  /* Pill shape */
+  font-weight: 600;
+  box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
   position: fixed;
-  top: 20px;
-  right: 20px;
+
+  /* Desktop Position: Top Right (Below Navbar) */
+  top: 6rem;
+  bottom: auto;
+  right: 2rem;
+  left: auto;
+  transform: none;
+
   z-index: 9999;
-  animation: fadeInOut 3s ease-in-out;
+  /* Slide In from Right */
+  animation: slideInRight 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-color);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  min-width: 300px;
+  justify-content: center;
 }
 
-/* Success (green) */
+/* Success */
 .toast-success {
-  background-color: #28a745;
+  border-left: 4px solid var(--primary-color);
 }
 
-/* Error (red) */
+.toast-success::before {
+  content: '✅';
+}
+
+/* Error */
 .toast-error {
-  background-color: #dc3545;
+  border-left: 4px solid var(--danger-color);
 }
 
-@keyframes fadeInOut {
-  0% { opacity: 0; transform: translateY(-10px); }
-  10%, 90% { opacity: 1; transform: translateY(0); }
-  100% { opacity: 0; transform: translateY(-10px); }
+.toast-error::before {
+  content: '⚠️';
+}
+
+/* Info/Warning */
+.toast-info {
+  border-left: 4px solid var(--info-color);
+}
+
+.toast-info::before {
+  content: 'ℹ️';
+}
+
+/* Desktop Animation */
+@keyframes slideInRight {
+  0% {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Mobile Animation */
+@keyframes slideDownFade {
+  0% {
+    opacity: 0;
+    transform: translate(50%, -20px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translate(50%, 0);
+  }
+}
+
+/* Mobile responsive */
+@media (max-width: 768px) {
+  .toast {
+    width: 90%;
+    min-width: auto;
+
+    /* Mobile Position: Top Center (Below Navbar) */
+    top: 100px;
+    /* Clear the floating navbar */
+    bottom: auto;
+    right: 50%;
+    left: auto;
+    transform: translateX(50%);
+
+    /* Slide Down from top on Mobile */
+    animation: slideDownFade 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
 }

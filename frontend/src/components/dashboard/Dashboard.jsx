@@ -11,7 +11,7 @@ import BudgetsCard from "./BudgetsCard";
 import GoalsCard from "./GoalsCard";
 import RecurringCard from "./RecurringCard";
 import Toast from "../../components/Toast";
-import { getMonthlySummary, getCategoryDistribution } from "../../apis/dashboardApi";
+import { getMonthlySummary, getCategoryDistribution, getDailySpendingAnalytics } from "../../apis/dashboardApi";
 import { getTransactions } from "../../apis/transactionApi";
 import { getProfile } from "../../apis/profileApi";
 import "./Dashboard.css";
@@ -21,6 +21,7 @@ const Dashboard = () => {
 
   const [summary, setSummary] = useState(null);
   const [categoryData, setCategoryData] = useState([]);
+  const [dailySpending, setDailySpending] = useState([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [recentTransactions, setRecentTransactions] = useState([]);
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
@@ -63,7 +64,7 @@ const Dashboard = () => {
     const fetchCategoryDistribution = async () => {
       try {
         const res = await getCategoryDistribution(userId, selectedMonth, selectedYear);
-        if (res.success) setCategoryData(res.data);
+        if (res.success) setCategoryData(res.data || []);
       } catch (err) {
         console.error(err);
         showToast("Failed to load categories", "error");
@@ -72,8 +73,18 @@ const Dashboard = () => {
       }
     };
 
+    const fetchDailySpending = async () => {
+      try {
+        const res = await getDailySpendingAnalytics(userId, selectedMonth, selectedYear);
+        if (res.success) setDailySpending(res.data || []);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+
     fetchSummary();
     fetchCategoryDistribution();
+    fetchDailySpending();
   }, [selectedMonth, selectedYear]);
 
   // Fetch profile for currency
@@ -202,19 +213,19 @@ const Dashboard = () => {
         </div>
       ) : (
         <>
-      <Stats summary={summary} currency={currency} />
-      <div className="dashboard-tips-budgets">
-        <TipsCard summary={summary} />
-        <BudgetsCard selectedMonth={selectedMonth} selectedYear={selectedYear} />
-        <GoalsCard currency={currency} />
-      </div>
-      <RecurringCard currency={currency} categories={["Bills & Utilities", "Entertainment", "Income", "Shopping", "Other"]} />
-      <Charts data={categoryData} loading={loadingCategories} />
+          <Stats summary={summary} currency={currency} />
+          <div className="dashboard-tips-budgets">
+            <TipsCard summary={summary} />
+            <BudgetsCard selectedMonth={selectedMonth} selectedYear={selectedYear} />
+            <GoalsCard currency={currency} />
+          </div>
+          <RecurringCard currency={currency} categories={["Bills & Utilities", "Entertainment", "Income", "Shopping", "Other"]} />
+          <Charts data={categoryData} dailyData={dailySpending} summary={summary} loading={loadingCategories} />
         </>
       )}
 
       <div className="bottom-section">
-        <Transactions transactions={recentTransactions} />
+        <Transactions transactions={recentTransactions} currency={currency} />
         <Actions
           onAddTransaction={handleAddTransaction}
           onExport={handleExport}

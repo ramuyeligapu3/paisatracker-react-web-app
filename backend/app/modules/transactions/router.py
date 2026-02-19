@@ -127,6 +127,19 @@ async def current_month_category_distribution(
         content=response(True, res, message="Monthly summary fetched")
     )
 
+@transaction_router.get("/transactions/analytics/daily-spending/{userId}")
+async def get_daily_spending_analytics(
+    userId: str,
+    month: Optional[int] = Query(None),
+    year: Optional[int] = Query(None),
+    service: TransactionService = Depends(get_transaction_service),
+):
+    res = await service.get_daily_spending_analytics(userId, month, year)
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, res, message="Daily spending analytics fetched")
+    )
+
 @transaction_router.get("/export-transactions")
 async def export_transactions(
     current_user: str = Depends(get_current_user),
