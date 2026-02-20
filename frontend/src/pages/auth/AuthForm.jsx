@@ -162,10 +162,10 @@ const AuthForm = ({ view, onSwitchView }) => {
             <GoogleLogin
               onSuccess={handleGoogleSuccess}
               onError={() => showToast('Google Login Failed', 'error')}
-              useOneTap
               theme="outline"
               shape="pill"
-              width="100%"
+              text="continue_with"
+              width="360" // Fixed width for better centering and consistency
             />
           </div>
         </>

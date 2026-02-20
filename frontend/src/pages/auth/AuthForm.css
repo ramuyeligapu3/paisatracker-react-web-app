@@ -178,10 +178,14 @@
   display: flex;
   justify-content: center;
   width: 100%;
+  margin-top: 1rem;
 }
 
 .google-login-wrapper>div {
   width: 100% !important;
+  max-width: 360px !important;
+  display: flex !important;
+  justify-content: center !important;
 }
 
 .google-login-wrapper iframe {
