@@ -202,3 +202,4 @@ const AuthForm = ({ view, onSwitchView }) => {
 };
 
 export default AuthForm;
+
