@@ -165,7 +165,7 @@ const AuthForm = ({ view, onSwitchView }) => {
               theme="outline"
               shape="pill"
               text="continue_with"
-              width="360" // Fixed width for better centering and consistency
+              width="100%" // Switched to percentage for internal scaling
             />
           </div>
         </>
