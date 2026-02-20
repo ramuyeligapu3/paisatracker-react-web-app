@@ -13,6 +13,11 @@ class TransactionRepository:
         await new_tx.insert()
         return new_tx
 
+    async def get_all_by_user(self, user_id: str) -> List[TransactionModel]:
+        return await TransactionModel.find(
+            TransactionModel.user_id.id == ObjectId(user_id)
+        ).sort("-date").to_list()
+
     async def get_transactions(
         self,
         user_id: str,

@@ -8,7 +8,7 @@ class Settings(BaseSettings):
         case_sensitive=True
     )
 
-    APP_NAME: str = "Paisatracker"
+    APP_NAME: str = "Paisaatracker"
     DATABASE_URL: str = Field(..., description="MongoDB connection string")
 
     MAIL_HOST: str = Field("smtp.gmail.com")
@@ -20,6 +20,7 @@ class Settings(BaseSettings):
 
     FRONTEND_URL: str = Field("https://paisaatracker.onrender.com",description="URL of the frontend application")
     RESEND_API_KEY: str = Field(..., description="Resend API key")
+    GOOGLE_CLIENT_ID: str = Field("test", description="Google OAuth Client ID")
 
 
 settings = Settings()

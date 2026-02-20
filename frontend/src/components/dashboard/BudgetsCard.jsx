@@ -34,7 +34,15 @@ const BudgetsCard = ({ selectedMonth, selectedYear, onRefresh }) => {
   }, [selectedMonth, selectedYear]);
 
   const handleSetBudget = async () => {
-    if (!newBudget.category || !newBudget.amount || Number(newBudget.amount) <= 0) return;
+    if (!newBudget.category) {
+      alert("Please select a category");
+      return;
+    }
+    if (!newBudget.amount || Number(newBudget.amount) <= 0) {
+      alert("Budget amount must be greater than zero");
+      return;
+    }
+
     try {
       await setBudget(
         newBudget.category,

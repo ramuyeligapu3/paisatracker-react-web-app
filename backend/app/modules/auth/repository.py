@@ -16,8 +16,8 @@ class UserRepository:
     async def get_by_reset_token(self, token: str) -> UserModel | None:
         return await UserModel.find_one(UserModel.reset_token == token)
 
-    async def create_user(self, email: str, password_hash: str) -> UserModel:
-        user = UserModel(email=email, password_hash=password_hash)
+    async def create_user(self, email: str, password_hash: str, display_name: Optional[str] = None) -> UserModel:
+        user = UserModel(email=email, password_hash=password_hash, display_name=display_name)
         await user.insert()
         return user
 

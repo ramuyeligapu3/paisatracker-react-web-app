@@ -28,7 +28,19 @@ const GoalsCard = ({ currency = "INR", onRefresh }) => {
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    if (!form.name || !form.target_amount || Number(form.target_amount) <= 0) return;
+    if (!form.name) {
+      alert("Goal name is required");
+      return;
+    }
+    if (!form.target_amount || Number(form.target_amount) <= 0) {
+      alert("Target amount must be greater than zero");
+      return;
+    }
+    if (form.current_amount && Number(form.current_amount) < 0) {
+      alert("Current amount cannot be negative");
+      return;
+    }
+
     try {
       setAdding(true);
       await createGoal({

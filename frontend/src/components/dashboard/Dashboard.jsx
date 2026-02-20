@@ -126,54 +126,33 @@ const Dashboard = () => {
   const handleExport = () => setShowExportModal(true);
 
   const handleGenerateReport = async () => {
-    const userId = localStorage.getItem("userId");
-    if (!userId) {
-      showToast("User not logged in", "error");
-      return;
-    }
-
     try {
-      const response = await getTransactions({ userId, page: 1, limit: 10000 });
-      const transactions = (response.data || response).transactions || [];
+      const token = localStorage.getItem("accessToken");
+      const baseUrl = "http://127.0.0.1:8000"; // Match your API base
 
-      const filtered = transactions.filter((tx) => {
-        const txDate = new Date(tx.date);
-        if (exportStartDate && txDate < new Date(exportStartDate)) return false;
-        if (exportEndDate && txDate > new Date(exportEndDate + "T23:59:59")) return false;
-        return true;
+      const response = await fetch(`${baseUrl}/api/export-excel`, {
+        headers: {
+          'Authorization': `Bearer ${token}`
+        }
       });
 
-      if (filtered.length === 0) {
-        showToast("No transactions found for selected date range", "error");
-        return;
-      }
+      if (!response.ok) throw new Error('Export failed');
 
-      const csvHeader = "user_id,date,description,amount,account,category\n";
-      const csvRows = filtered
-        .map(
-          (tx) =>
-            `${userId},${tx.date || ""},"${(tx.description || "").replace(/"/g, '""')}",${tx.amount || ""},"${(tx.account || "").replace(/"/g, '""')}","${tx.category || ""}"`
-        )
-        .join("\n");
-
-      const blob = new Blob([csvHeader + csvRows], {
-        type: "text/csv;charset=utf-8;",
-      });
-
+      const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "transactions.csv";
+      a.download = `Paisaatracker_Report_${new Date().toISOString().split('T')[0]}.xlsx`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       window.URL.revokeObjectURL(url);
 
-      showToast("Transactions exported successfully ✅", "success");
+      showToast("Excel Dashboard exported successfully ✅", "success");
       setShowExportModal(false);
     } catch (err) {
       console.error(err);
-      showToast("Export failed", "error");
+      showToast("Excel export failed. Please try again.", "error");
     }
   };
 
@@ -205,7 +184,7 @@ const Dashboard = () => {
 
       {!summary && !loadingCategories ? (
         <div className="dashboard-empty">
-          <p className="dashboard-empty-title">Welcome to Paisatracker</p>
+          <p className="dashboard-empty-title">Welcome to Paisaatracker</p>
           <p className="dashboard-empty-text">Add your first transaction to see your dashboard come to life.</p>
           <button type="button" className="dashboard-empty-btn" onClick={handleAddTransaction}>
             Add transaction

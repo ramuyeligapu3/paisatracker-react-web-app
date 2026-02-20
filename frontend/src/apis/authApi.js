@@ -19,3 +19,8 @@ export const resetPassword = async (token, newPassword) => {
   const res = await api.post('/auth/reset-password', { token, new_password: newPassword });
   return res.data;
 };
+
+export const googleLogin = async (credential) => {
+  const res = await api.post('/auth/google', { credential });
+  return res.data;
+};

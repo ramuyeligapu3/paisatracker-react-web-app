@@ -168,7 +168,7 @@
 
 .budget-progress-wrap {
   height: 12px;
-  background-color: #e5e5e5;
+  background-color: var(--border-color);
   border-radius: 6px;
   overflow: hidden;
 }
@@ -193,6 +193,8 @@
 
 .chart {
   min-height: 400px;
+  padding-top: 2.5rem;
+  /* Space from title */
 }
 
 /* Bottom Section */
@@ -309,8 +311,8 @@
   }
 
   .chart {
-    min-height: 300px;
-    /* Smaller charts on mobile */
+    min-height: 450px;
+    /* Taller to fit chart + 3-line legend */
   }
 
   .card,

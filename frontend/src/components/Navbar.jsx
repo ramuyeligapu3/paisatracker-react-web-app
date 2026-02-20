@@ -23,7 +23,7 @@ const Navbar = ({ sidebarOpen, toggleSidebar, handleMenuClick }) => {
           <div className="bar"></div>
           <div className="bar"></div>
         </div>
-        <div className="navbar-title">PaisaTracker</div>
+        <div className="navbar-title">Paisaatracker</div>
 
         <button
           type="button"

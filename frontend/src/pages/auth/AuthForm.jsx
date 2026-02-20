@@ -1,80 +1,103 @@
 // frontend/src/pages/auth/AuthForm.jsx
-import { FaEye, FaEyeSlash } from 'react-icons/fa'; 
-import React, { useState } from 'react';
+import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import React, { useState, useEffect } from 'react';
 import './AuthForm.css';
 import Toast from '../../components/Toast';
-import { login, signup, forgotPassword } from '../../apis/authApi';
+import { login, signup, forgotPassword, googleLogin as apiGoogleLogin } from '../../apis/authApi';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext'; // adjust path if needed
-
+import { useAuth } from '../../context/AuthContext';
+import { GoogleLogin } from '@react-oauth/google';
 
 const AuthForm = ({ view, onSwitchView }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
-  const navigate = useNavigate();
-  const { login: authLogin } = useAuth(); // rename to avoid clash with api login 
-  // Inside component:
+  const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
-  const togglePasswordVisibility = () => setShowPassword((prev) => !prev);
 
+  const navigate = useNavigate();
+  const { login: authLogin } = useAuth();
+
+  // Clear errors when switching between login/signup/forgot views
+  useEffect(() => {
+    setErrors({});
+  }, [view]);
+
+  const togglePasswordVisibility = () => setShowPassword((prev) => !prev);
 
   const showToast = (message, type = 'success') => {
     setToast({ show: true, message, type });
-    setTimeout(() => setToast({ ...toast, show: false }), 3000);
-   
-
+    setTimeout(() => setToast({ show: false, message: '', type }), 3000);
   };
 
-  function getCookie(name) {
-  const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-  return match ? match[2] : null;
-}
+  const validateForm = () => {
+    let newErrors = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const handleSubmit = async (e) => {
-  e.preventDefault();
-
-  try {
-    let res;
-
-    if (view === 'login') {
-      res = await login(email, password);
-      
-      console.log(res)
-      if (res.success) {
-
-        const csrfToken = getCookie('refreshToken');
-        console.log("refreshToken:", csrfToken);
-
-       
-        showToast(res.message, 'success');
-        setTimeout(() => {
-          authLogin(res.data.userId,res.data.accessToken);
-          navigate('/');
-        }, 3000); // wait for toast to be visible
-      }
-
-
-    } else if (view === 'signup') {
-      res = await signup(email, password);
-      showToast(res.message, 'success');
-
-      if (res.success) {
-        // ✅ Switch back to login view
-        onSwitchView('login');
-      }
-
-    } else if (view === 'forgot') {
-      res = await forgotPassword(email);
-      showToast(res.message || 'If an account exists, check your email for a Paisatracker reset link.', 'success');
+    if (!email) {
+      newErrors.email = 'Email is required';
+    } else if (!emailRegex.test(email)) {
+      newErrors.email = 'Enter a valid email address';
     }
 
-  } catch (err) {
-    const message = err.response?.data?.message || 'Something went wrong';
-    showToast(message, 'error');
-  }
-};
+    if (view !== 'forgot') {
+      if (!password) {
+        newErrors.password = 'Password is required';
+      } else if (password.length < 6) {
+        newErrors.password = 'Password must be at least 6 characters';
+      }
+    }
 
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleGoogleSuccess = async (response) => {
+    try {
+      const res = await apiGoogleLogin(response.credential);
+      if (res.success) {
+        showToast(res.message, 'success');
+        setTimeout(() => {
+          authLogin(res.data.userId, res.data.accessToken);
+          navigate('/');
+        }, 2000);
+      }
+    } catch (err) {
+      const message = err.response?.data?.message || 'Google Login failed';
+      showToast(message, 'error');
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!validateForm()) return;
+
+    try {
+      let res;
+      if (view === 'login') {
+        res = await login(email, password);
+        if (res.success) {
+          showToast(res.message, 'success');
+          setTimeout(() => {
+            authLogin(res.data.userId, res.data.accessToken);
+            navigate('/');
+          }, 2000);
+        }
+      } else if (view === 'signup') {
+        res = await signup(email, password);
+        showToast(res.message, 'success');
+        if (res.success) {
+          onSwitchView('login');
+        }
+      } else if (view === 'forgot') {
+        res = await forgotPassword(email);
+        showToast(res.message || 'Check your email for a reset link.', 'success');
+      }
+    } catch (err) {
+      const message = err.response?.data?.message || 'Something went wrong';
+      showToast(message, 'error');
+    }
+  };
 
   return (
     <div className="auth-form-container">
@@ -84,16 +107,20 @@ const handleSubmit = async (e) => {
         {view === 'forgot' && 'Reset Password'}
       </h2>
 
-      <form onSubmit={handleSubmit}>
+      <form onSubmit={handleSubmit} noValidate>
         <div className="auth-form-group">
           <label>Email Address</label>
           <input
             type="email"
             placeholder="Enter your email"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errors.email) setErrors({ ...errors, email: null });
+            }}
+            className={errors.email ? 'error' : ''}
           />
+          {errors.email && <span className="error-text">{errors.email}</span>}
         </div>
 
         {view !== 'forgot' && (
@@ -104,15 +131,18 @@ const handleSubmit = async (e) => {
                 type={showPassword ? 'text' : 'password'}
                 placeholder="Enter your password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (errors.password) setErrors({ ...errors, password: null });
+                }}
+                className={errors.password ? 'error' : ''}
               />
               <span className="toggle-icon" onClick={togglePasswordVisibility}>
-                {showPassword ? <FaEye />:<FaEyeSlash />}
+                {showPassword ? <FaEye /> : <FaEyeSlash />}
               </span>
             </div>
+            {errors.password && <span className="error-text">{errors.password}</span>}
           </div>
-
         )}
 
         <button type="submit" className="auth-form-button">
@@ -121,6 +151,25 @@ const handleSubmit = async (e) => {
           {view === 'forgot' && 'Send reset link'}
         </button>
       </form>
+
+      {view !== 'forgot' && (
+        <>
+          <div className="google-login-separator">
+            <hr /> <span>OR</span> <hr />
+          </div>
+
+          <div className="google-login-wrapper">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => showToast('Google Login Failed', 'error')}
+              useOneTap
+              theme="outline"
+              shape="pill"
+              width="100%"
+            />
+          </div>
+        </>
+      )}
 
       <div className="auth-form-footer">
         {view === 'login' && (

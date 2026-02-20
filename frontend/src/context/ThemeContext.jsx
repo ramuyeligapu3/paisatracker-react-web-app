@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 
 const ThemeContext = createContext();
 
-const STORAGE_KEY = "paisatracker-theme";
+const STORAGE_KEY = "paisaatracker-theme";
 
 export function ThemeProvider({ children }) {
   const [isDark, setIsDark] = useState(() => {

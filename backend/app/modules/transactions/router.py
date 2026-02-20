@@ -12,6 +12,7 @@ from .export import csv_generator
 from .repository import TransactionRepository
 from .schemas import TransactionCreate, TransactionUpdate, TransactionListResponse
 from .service import TransactionService
+from .excel_service import ExcelService
 
 transaction_router = APIRouter()
 
@@ -157,6 +158,28 @@ async def export_transactions(
         csv_generator(current_user, start_dt, end_dt),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=transactions.csv"}
+    )
+
+
+@transaction_router.get("/export-excel")
+async def export_excel(
+    current_user: str = Depends(get_current_user),
+    service: TransactionService = Depends(get_transaction_service),
+):
+    # Fetch all user transactions
+    # Note: We can filter by date if needed, but for 'Dashboard' let's give the full history or current month
+    # User requested 'Excel completely from backend', so let's provide all for now
+    transactions = await service.repo.get_all_by_user(current_user)
+    
+    user_repo = UserRepository()
+    user = await user_repo.get_by_id(current_user)
+    
+    excel_file = ExcelService.generate_styled_dashboard(transactions, user.email)
+    
+    return StreamingResponse(
+        excel_file,
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f"attachment; filename=Paisaatracker_Report_{datetime.now().strftime('%Y%m%d')}.xlsx"}
     )
 
 

@@ -36,7 +36,19 @@ const RecurringCard = ({ currency = "INR", categories = DEFAULT_CATEGORIES }) =>
 
   const handleAdd = async (e) => {
     e.preventDefault();
-    if (!form.description || form.amount === "" || Number(form.amount) === 0) return;
+    if (!form.description) {
+      alert("Description is required");
+      return;
+    }
+    if (!form.amount || Number(form.amount) === 0) {
+      alert("Amount must be non-zero");
+      return;
+    }
+    if (!form.next_date) {
+      alert("Date is required");
+      return;
+    }
+
     try {
       await createRecurring({
         description: form.description,

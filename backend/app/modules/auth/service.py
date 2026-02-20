@@ -63,3 +63,69 @@ class AuthService:
         if not verify_password(current_password, user.password_hash):
             raise AppException(message="Current password is incorrect", status_code=400)
         await self.repo.update_password(user, hash_password(new_password))
+
+    async def google_login(self, id_token_str: str) -> dict:
+        from google.oauth2 import id_token
+        import httpx
+        from google.auth.transport import Request, Response
+
+        class HttpxResponse(Response):
+            def __init__(self, status, headers, data):
+                self._status = status
+                self._headers = headers
+                self._data = data
+
+            @property
+            def status(self):
+                return self._status
+
+            @property
+            def headers(self):
+                return self._headers
+
+            @property
+            def data(self):
+                return self._data
+
+        class HttpxRequest(Request):
+            def __call__(self, url, method="GET", body=None, headers=None, timeout=None, **kwargs):
+                with httpx.Client() as client:
+                    resp = client.request(method, url, content=body, headers=headers, timeout=timeout, **kwargs)
+                return HttpxResponse(status=resp.status_code, headers=dict(resp.headers), data=resp.content)
+
+        try:
+            # Verify the ID token
+            idinfo = id_token.verify_oauth2_token(id_token_str, HttpxRequest(), settings.GOOGLE_CLIENT_ID)
+
+            if idinfo['iss'] not in ['accounts.google.com', 'https://accounts.google.com']:
+                raise AppException(message="Invalid issuer", status_code=400)
+
+            email = idinfo['email']
+            display_name = idinfo.get('name', '')
+
+            # Check if user exists
+            user = await self.repo.get_by_email(email)
+            if not user:
+                # Create user if it doesn't exist
+                user = await self.repo.create_user(
+                    email=email,
+                    password_hash="", # Google users don't have a local password by default
+                    display_name=display_name
+                )
+            
+            access_token = create_access_token(
+                data={"sub": str(user.id), "email": user.email},
+                expires_delta=timedelta(minutes=30)
+            )
+            refresh_token = create_refresh_token({"sub": str(user.id)})
+
+            return {
+                "userId": str(user.id),
+                "accessToken": access_token,
+                "refreshToken": refresh_token
+            }
+        except ValueError:
+            raise AppException(message="Invalid Google token", status_code=400)
+        except Exception as e:
+            print(f"Google Login Error: {e}")
+            raise AppException(message="Authentication failed", status_code=500)

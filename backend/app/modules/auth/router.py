@@ -121,4 +121,28 @@ async def reset_password(body: ResetPasswordRequest, service: AuthService = Depe
         content=response(True, message="Password has been reset. You can sign in with your new password.")
     )
 
+@auth_router.post("/google")
+async def google_login(request: Request, body: dict, service: AuthService = Depends(get_auth_service)):
+    credential = body.get("credential")
+    if not credential:
+        raise AppException(message="Credential missing", status_code=400)
+    
+    user_data = await service.google_login(credential)
+    res = ORJSONResponse(
+        status_code=200, 
+        content=response(True, {"userId": user_data.get("userId"), "accessToken": user_data.get("accessToken")}, "Login Successful")
+    )
+    
+    is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
+    res.set_cookie(
+        key="refreshToken",
+        value=user_data["refreshToken"],
+        httponly=True,
+        secure=not is_local,
+        samesite="Lax",
+        path="/",
+        max_age=60 * 60 * 24 * 7,
+    )
+    return res
+
     
