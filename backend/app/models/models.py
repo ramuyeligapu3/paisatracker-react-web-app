@@ -18,6 +18,7 @@ class UserModel(Document):
     display_name: Optional[str] = None
     currency: Optional[str] = "INR"
     email_digest: Optional[bool] = True
+    role: str = "user"  # "user" or "admin"
 
     class Settings:
         name = "users"

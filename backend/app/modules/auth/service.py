@@ -23,8 +23,13 @@ class AuthService:
 
     async def authenticate(self, credentials: UserLogin) -> UserModel:
         user = await self.repo.get_by_email(credentials.email)
-        if not user or not verify_password(credentials.password, user.password_hash):
-           raise AppException(message="Invalid credentilas", status_code=400)
+        
+        # Handle users without a password (e.g., Google-only signups)
+        if not user or not user.password_hash:
+            raise AppException(message="Invalid credentials or account requires social login", status_code=400)
+            
+        if not verify_password(credentials.password, user.password_hash):
+           raise AppException(message="Invalid credentials", status_code=400)
         access_token = create_access_token(
             data={"sub": str(user.id), "email": user.email},
             expires_delta=timedelta(minutes=30)
@@ -33,6 +38,7 @@ class AuthService:
 
         return {
             "userId": str(user.id),
+            "role": user.role,
             "accessToken": access_token,
             "refreshToken": refresh_token
         }
@@ -121,6 +127,7 @@ class AuthService:
 
             return {
                 "userId": str(user.id),
+                "role": user.role,
                 "accessToken": access_token,
                 "refreshToken": refresh_token
             }

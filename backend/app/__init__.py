@@ -14,6 +14,7 @@ from backend.app.modules.transactions.router import transaction_router
 from backend.app.modules.budgets.router import budget_router
 from backend.app.modules.goals.router import goal_router
 from backend.app.modules.recurring.router import recurring_router
+from backend.app.modules.admin.router import admin_router
 from backend.app.core.exceptions import *
 import traceback
 # from backend.app.controller.auth_router import auth_router
@@ -64,6 +65,7 @@ app.include_router(transaction_router, prefix="/api", tags=["transactions"], dep
 app.include_router(budget_router, prefix="/api", tags=["budgets"], dependencies=[Depends(get_current_user)])
 app.include_router(goal_router, prefix="/api", tags=["goals"], dependencies=[Depends(get_current_user)])
 app.include_router(recurring_router, prefix="/api", tags=["recurring"], dependencies=[Depends(get_current_user)])
+app.include_router(admin_router, prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
 
 
 @app.exception_handler(AppException)

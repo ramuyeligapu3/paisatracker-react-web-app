@@ -58,7 +58,7 @@ const AuthForm = ({ view, onSwitchView }) => {
       if (res.success) {
         showToast(res.message, 'success');
         setTimeout(() => {
-          authLogin(res.data.userId, res.data.accessToken);
+          authLogin(res.data.userId, res.data.accessToken, res.data.role);
           navigate('/');
         }, 2000);
       }
@@ -79,7 +79,7 @@ const AuthForm = ({ view, onSwitchView }) => {
         if (res.success) {
           showToast(res.message, 'success');
           setTimeout(() => {
-            authLogin(res.data.userId, res.data.accessToken);
+            authLogin(res.data.userId, res.data.accessToken, res.data.role);
             navigate('/');
           }, 2000);
         }

@@ -26,6 +26,7 @@ async def get_me(current_user: str = Depends(get_current_user), service: AuthSer
                 "display_name": user.display_name or "",
                 "currency": user.currency or "INR",
                 "email_digest": user.email_digest if user.email_digest is not None else True,
+                "role": user.role,
             },
             "Profile fetched",
         ),
@@ -74,7 +75,7 @@ async def signup(user: UserCreate, service: AuthService = Depends(get_auth_servi
 @auth_router.post("/login")
 async def login(credentials: UserLogin, service: AuthService = Depends(get_auth_service)):
     user = await service.authenticate(credentials)
-    res=ORJSONResponse(status_code=200, content=response(True, {"userId":user.get("userId"),"accessToken":user.get("accessToken")}, "Login Successful"))
+    res=ORJSONResponse(status_code=200, content=response(True, {"userId":user.get("userId"), "accessToken":user.get("accessToken"), "role":user.get("role")}, "Login Successful"))
     # Use secure=False when frontend is localhost so cookie is sent over HTTP
     is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
     res.set_cookie(
@@ -130,7 +131,7 @@ async def google_login(request: Request, body: dict, service: AuthService = Depe
     user_data = await service.google_login(credential)
     res = ORJSONResponse(
         status_code=200, 
-        content=response(True, {"userId": user_data.get("userId"), "accessToken": user_data.get("accessToken")}, "Login Successful")
+        content=response(True, {"userId": user_data.get("userId"), "accessToken": user_data.get("accessToken"), "role": user_data.get("role")}, "Login Successful")
     )
     
     is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL

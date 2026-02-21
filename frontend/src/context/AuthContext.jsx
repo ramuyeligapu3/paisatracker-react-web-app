@@ -12,15 +12,36 @@ export const AuthProvider = ({ children }) => {
 
   const [user, setUser] = useState(null); // you can change to an object if needed
   const [accessToken, setToken] = useState(null);
+  const [role, setRole] = useState('user');
   const [loading, setLoading] = useState(true);
 
-  // Load user/token from localStorage on mount
+  // Load user/token from localStorage on mount & Sync with DB
   useEffect(() => {
-    const storedUser = localStorage.getItem('userId');
-    const storedToken = localStorage.getItem('accessToken');
-    if (storedUser) setUser(storedUser);
-    if (storedToken) setToken(storedToken);
-    setLoading(false);
+    const fetchProfile = async () => {
+      const storedUser = localStorage.getItem('userId');
+      const storedToken = localStorage.getItem('accessToken');
+      const storedRole = localStorage.getItem('userRole');
+
+      if (storedUser) setUser(storedUser);
+      if (storedToken) setToken(storedToken);
+      if (storedRole) setRole(storedRole);
+
+      if (storedToken) {
+        try {
+          const res = await api.get('/auth/me');
+          if (res.data.success) {
+            const serverRole = res.data.data.role;
+            setRole(serverRole);
+            localStorage.setItem('userRole', serverRole);
+          }
+        } catch (err) {
+          console.error('Failed to sync profile:', err);
+        }
+      }
+      setLoading(false);
+    };
+
+    fetchProfile();
   }, []);
 
   // Silent refresh timer
@@ -64,11 +85,13 @@ export const AuthProvider = ({ children }) => {
   }, [accessToken]);
 
   // login function
-  const login = (userId, token) => {
+  const login = (userId, token, role = 'user') => {
     setUser(userId);
     setToken(token);
+    setRole(role);
     localStorage.setItem('userId', userId);
     localStorage.setItem('accessToken', token);
+    localStorage.setItem('userRole', role);
   };
 
   // logout function
@@ -80,7 +103,7 @@ export const AuthProvider = ({ children }) => {
   }, [navigate]);
 
   return (
-    <AuthContext.Provider value={{ user, accessToken, login, logout, loading }}>
+    <AuthContext.Provider value={{ user, accessToken, role, login, logout, loading }}>
       {children}
     </AuthContext.Provider>
   );
