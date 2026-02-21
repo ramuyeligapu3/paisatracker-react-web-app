@@ -5,7 +5,6 @@
   -webkit-backdrop-filter: blur(20px);
   padding: 3rem;
   border-radius: 32px;
-  /* Super rounded */
   max-width: 420px;
   width: 100%;
   margin: 0 auto;
@@ -13,6 +12,13 @@
   border: 1px solid var(--border-color);
   animation: slideUp 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+}
+
+@media (max-width: 480px) {
+  .auth-form-container {
+    padding: 2rem 1.5rem;
+    border-radius: 24px;
+  }
 }
 
 .auth-form-group input.error {
@@ -178,12 +184,12 @@
   display: flex;
   justify-content: center;
   width: 100%;
-  margin-top: 1.5rem;
+  margin: 1.5rem 0 1rem 0;
 }
 
 .google-login-wrapper>div {
   width: 100% !important;
-  max-width: 100% !important;
+  max-width: 360px !important;
   display: flex !important;
   justify-content: center !important;
 }

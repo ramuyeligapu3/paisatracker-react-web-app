@@ -11,6 +11,7 @@ import BudgetsCard from "./BudgetsCard";
 import GoalsCard from "./GoalsCard";
 import RecurringCard from "./RecurringCard";
 import Toast from "../../components/Toast";
+import { BASE_URL } from "../../apis/api";
 import { getMonthlySummary, getCategoryDistribution, getDailySpendingAnalytics } from "../../apis/dashboardApi";
 import { getTransactions } from "../../apis/transactionApi";
 import { getProfile } from "../../apis/profileApi";
@@ -128,7 +129,7 @@ const Dashboard = () => {
   const handleGenerateReport = async () => {
     try {
       const token = localStorage.getItem("accessToken");
-      const baseUrl = "http://127.0.0.1:8000"; // Match your API base
+      const baseUrl = BASE_URL; // Using centralized production URL
 
       const response = await fetch(`${baseUrl}/api/export-excel`, {
         headers: {

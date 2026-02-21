@@ -164,8 +164,10 @@ const AuthForm = ({ view, onSwitchView }) => {
               onError={() => showToast('Google Login Failed', 'error')}
               theme="outline"
               shape="pill"
+              size="large"
               text="continue_with"
-              width="100%" // Switched to percentage for internal scaling
+              width="100%" // Fluid width for mobile responsiveness
+              useOneTap={false}
             />
           </div>
         </>
