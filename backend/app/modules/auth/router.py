@@ -75,7 +75,7 @@ async def signup(user: UserCreate, service: AuthService = Depends(get_auth_servi
 @auth_router.post("/login")
 async def login(credentials: UserLogin, service: AuthService = Depends(get_auth_service)):
     user = await service.authenticate(credentials)
-    res=ORJSONResponse(status_code=200, content=response(True, {"userId":user.get("userId"), "accessToken":user.get("accessToken"), "role":user.get("role")}, "Login Successful"))
+    res=ORJSONResponse(status_code=200, content=response(True, {"userId":user.get("userId"), "accessToken":user.get("accessToken"), "role":user.get("role"),"refreshToken":user.get("refreshToken")}, "Login Successful"))
     # Use secure=False when frontend is localhost so cookie is sent over HTTP
     is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
     res.set_cookie(
