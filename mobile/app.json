@@ -1,0 +1,35 @@
+{
+  "expo": {
+    "name": "Paisaatracker",
+    "slug": "paisaatracker",
+    "scheme": "paisaatracker",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#002D1E"
+    },
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#002D1E"
+      },
+      "edgeToEdgeEnabled": false,
+      "package": "com.ramuyeligapu3.mobile"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9d8a61e1-6b87-443c-9656-eca4ad47e4f2"
+      }
+    }
+  }
+}
