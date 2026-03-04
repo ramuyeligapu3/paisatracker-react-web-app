@@ -1,35 +1,84 @@
 // src/screens/TransactionListScreen.js
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, SafeAreaView, ActivityIndicator, RefreshControl } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, FlatList, SafeAreaView, ActivityIndicator, RefreshControl, TouchableOpacity, Dimensions, TextInput, DeviceEventEmitter } from 'react-native';
+import { MaterialIcons, Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import TransactionItem from '../components/TransactionItem';
+import { COLORS, SPACING } from '../theme/theme';
+import HistorySkeleton from '../components/HistorySkeleton';
 
-const TransactionListScreen = ({ route }) => {
+const { width } = Dimensions.get('window');
+
+const getCategoryStyles = (category) => {
+    const cat = category?.toLowerCase() || '';
+    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF3C7', fg: '#F59E0B', icon: 'food-fork-drink' };
+    }
+    if (cat.includes('grocer')) {
+        return { family: 'MaterialCommunityIcons', bg: '#ECFCCB', fg: '#84CC16', icon: 'cart-outline' };
+    }
+    if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
+        return { family: 'MaterialCommunityIcons', bg: '#DBEAFE', fg: '#3B82F6', icon: 'home-city-outline' };
+    }
+    if (cat.includes('transport') || cat.includes('car')) {
+        return { family: 'MaterialCommunityIcons', bg: '#EDE9FE', fg: '#8B5CF6', icon: 'car-outline' };
+    }
+    if (cat.includes('fuel') || cat.includes('gas')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFE4E6', fg: '#F43F5E', icon: 'gas-station' };
+    }
+    if (cat.includes('travel')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFEDD5', fg: '#F97316', icon: 'airplane' };
+    }
+    if (cat.includes('utilit') || cat.includes('bill')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0F2FE', fg: '#0284C7', icon: 'receipt' };
+    }
+    if (cat.includes('entertain') || cat.includes('movie')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FCE7F3', fg: '#EC4899', icon: 'movie-outline' };
+    }
+    if (cat.includes('shop')) {
+        return { family: 'MaterialCommunityIcons', bg: '#CCFBF1', fg: '#14B8A6', icon: 'shopping-outline' };
+    }
+    if (cat.includes('health') || cat.includes('medical')) {
+        return { family: 'MaterialCommunityIcons', bg: '#D1FAE5', fg: '#10B981', icon: 'hospital-box-outline' };
+    }
+    if (cat.includes('educat')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF9C3', fg: '#EAB308', icon: 'school-outline' };
+    }
+    if (cat.includes('salary') || cat.includes('income')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0E7FF', fg: '#6366F1', icon: 'cash-multiple' };
+    }
+    if (cat.includes('invest')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F3E8FF', fg: '#A855F7', icon: 'chart-line' };
+    }
+    return { family: 'MaterialCommunityIcons', bg: '#F3F4F6', fg: '#6B7280', icon: 'dots-horizontal' };
+};
+
+const TransactionListScreen = ({ route, navigation }) => {
     const { user } = useAuth();
-    const { month, year } = route.params || {};
+    const { month, year } = route?.params || {};
 
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-
-    // Pagination state
     const [page, setPage] = useState(1);
     const [loadingMore, setLoadingMore] = useState(false);
     const [hasMore, setHasMore] = useState(true);
-    const LIMIT = 20;
+    const [searchQuery, setSearchQuery] = useState('');
+    const LIMIT = 15;
 
-    const fetchTransactions = useCallback(async (pageNum = 1, shouldRefresh = false) => {
+    const fetchTransactions = async (pageNum = 1, shouldRefresh = false) => {
         if (!user) return;
         try {
             if (shouldRefresh) setRefreshing(true);
             else if (pageNum === 1) setLoading(true);
             else setLoadingMore(true);
 
-            const userId = String(user);
+            const userId = await user;
             const params = { user_id: userId, page: pageNum, limit: LIMIT };
+
+            if (searchQuery.trim()) {
+                params.search = searchQuery.trim();
+            }
 
             if (month && year) {
                 params.start_date = new Date(year, month - 1, 1).toISOString();
@@ -37,87 +86,146 @@ const TransactionListScreen = ({ route }) => {
             }
 
             const res = await api.get('/api/transactions', { params });
-            const responseBody = res.data;
+            const responseData = res.data.data || res.data;
+            const newTransactions = Array.isArray(responseData.transactions) ? responseData.transactions : [];
 
-            if (responseBody) {
-                // The backend might return the data directly {total, transactions} or wrapped {success, data}
-                const responseData = responseBody.data || responseBody;
-                const newTransactions = Array.isArray(responseData.transactions) ? responseData.transactions : [];
-                const totalCount = responseData.total || 0;
+            setHasMore(newTransactions.length === LIMIT);
 
-                if (pageNum === 1) {
-                    setTransactions(newTransactions);
-                } else {
-                    setTransactions(prev => [...prev, ...newTransactions]);
-                }
-
-                // If the total currently loaded transactions + new ones is >= total available, no more pages
-                const loadedCount = pageNum === 1 ? newTransactions.length : (transactions.length + newTransactions.length);
-                setHasMore(loadedCount < totalCount && newTransactions.length > 0);
-
-                setPage(pageNum);
+            if (pageNum === 1) {
+                setTransactions(newTransactions);
+            } else {
+                setTransactions(prev => {
+                    const existingIds = new Set(prev.map(t => t.id));
+                    const uniqueNew = newTransactions.filter(t => !existingIds.has(t.id));
+                    return [...prev, ...uniqueNew];
+                });
             }
+            setPage(pageNum);
         } catch (error) {
-            console.log('[List Error]:', error.response?.data || error.message);
+            console.log('[List Error]:', error.message);
         } finally {
             setLoading(false);
             setRefreshing(false);
             setLoadingMore(false);
         }
+    };
+
+    // Fetch on mount and listen to refresh events
+    useEffect(() => {
+        const timeoutId = setTimeout(() => {
+            fetchTransactions(1);
+        }, 500);
+
+        const subscription = DeviceEventEmitter.addListener('refresh_transactions', () => {
+            fetchTransactions(1);
+        });
+
+        return () => {
+            clearTimeout(timeoutId);
+            subscription.remove();
+        };
     }, [user, month, year]);
 
+    // Debounced fetch for search query changes
     useEffect(() => {
-        fetchTransactions(1);
-    }, [fetchTransactions]);
+        const timeoutId = setTimeout(() => {
+            fetchTransactions(1);
+        }, 500);
+        return () => clearTimeout(timeoutId);
+    }, [searchQuery]);
 
-    const onRefresh = () => {
-        fetchTransactions(1, true);
-    };
+    const renderTransaction = ({ item }) => {
+        const style = getCategoryStyles(item.category_name || item.category);
+        const isIncome = item.type === 'income' || item.amount > 0;
+        const absAmount = Math.abs(item.amount || 0);
 
-    const loadMore = () => {
-        if (!loadingMore && hasMore && !loading && !refreshing) {
-            fetchTransactions(page + 1);
-        }
-    };
-
-    const renderFooter = () => {
-        if (!loadingMore) return <View style={{ height: 20 }} />;
         return (
-            <View style={{ paddingVertical: 20, alignItems: 'center' }}>
-                <ActivityIndicator size="small" color={COLORS.primary} />
-            </View>
+            <TouchableOpacity
+                style={styles.card}
+                onPress={() => navigation.navigate('TransactionDetail', { transaction: item })}
+                activeOpacity={0.7}
+            >
+                <View style={[styles.iconBox, { backgroundColor: style.bg }]}>
+                    {style.family === 'MaterialCommunityIcons' ? (
+                        <MaterialCommunityIcons name={style.icon} size={20} color={style.fg} />
+                    ) : style.family === 'Ionicons' ? (
+                        <Ionicons name={style.icon} size={20} color={style.fg} />
+                    ) : (
+                        <Feather name={style.icon} size={20} color={style.fg} />
+                    )}
+                </View>
+                <View style={styles.details}>
+                    <Text style={styles.title} numberOfLines={1}>
+                        {item.title || item.description || item.category_name || item.category || 'Transaction'}
+                    </Text>
+                    <Text style={styles.date}>
+                        {new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} • {item.category_name || item.category || 'Other'}
+                    </Text>
+                </View>
+                <View style={styles.amountBox}>
+                    <Text style={[styles.amount, { color: isIncome ? '#2ABB8C' : '#1E232C' }]}>
+                        {isIncome ? '+' : '-'}₹{absAmount.toLocaleString('en-IN')}
+                    </Text>
+                    <Ionicons name="chevron-forward" size={14} color="#D1D5DB" />
+                </View>
+            </TouchableOpacity>
         );
     };
-
-    if (loading && !refreshing) {
-        return (
-            <View style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
-            </View>
-        );
-    }
 
     return (
         <SafeAreaView style={styles.container}>
-            <FlatList
-                data={transactions}
-                keyExtractor={(item, index) => item.id || String(index)}
-                renderItem={({ item }) => <TransactionItem transaction={item} />}
-                contentContainerStyle={styles.listContent}
-                refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />
-                }
-                onEndReached={loadMore}
-                onEndReachedThreshold={0.5}
-                ListFooterComponent={renderFooter}
-                ListEmptyComponent={
-                    <View style={styles.emptyContainer}>
-                        <MaterialIcons name="receipt-long" size={64} color={COLORS.border} style={{ marginBottom: 16 }} />
-                        <Text style={styles.emptyTitle}>No Transactions Yet</Text>
-                        <Text style={styles.emptyText}>Your transaction history for this period is clear.</Text>
-                    </View>
-                }
-            />
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
+                    <Ionicons name="arrow-back" size={24} color="#1E232C" />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Transaction History</Text>
+                <View style={{ width: 40 }} />
+            </View>
+
+            {/* Search Bar */}
+            <View style={styles.searchContainer}>
+                <Feather name="search" size={20} color="#8E8E93" />
+                <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search transactions..."
+                    placeholderTextColor="#8E8E93"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                />
+                {searchQuery.length > 0 && (
+                    <TouchableOpacity onPress={() => setSearchQuery('')}>
+                        <MaterialIcons name="close" size={20} color="#8E8E93" />
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            {loading && !refreshing && page === 1 ? (
+                <HistorySkeleton />
+            ) : (
+                <FlatList
+                    data={transactions}
+                    keyExtractor={(item, index) => `${item.id}-${index}`}
+                    renderItem={renderTransaction}
+                    contentContainerStyle={styles.list}
+                    showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl refreshing={refreshing} onRefresh={() => fetchTransactions(1, true)} colors={['#2ABB8C']} />
+                    }
+                    onEndReached={() => hasMore && fetchTransactions(page + 1)}
+                    onEndReachedThreshold={0.5}
+                    ListEmptyComponent={
+                        <View style={styles.empty}>
+                            <Feather name="file-text" size={60} color="#E5E7EB" />
+                            <Text style={styles.emptyTitle}>No History Found</Text>
+                            <Text style={styles.emptyText}>Your transactions will appear here.</Text>
+                        </View>
+                    }
+                    ListFooterComponent={() => loadingMore && (
+                        <ActivityIndicator style={{ padding: 20 }} color="#2ABB8C" />
+                    )}
+                />
+            )}
         </SafeAreaView>
     );
 };
@@ -125,35 +233,120 @@ const TransactionListScreen = ({ route }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F5F6F8',
     },
-    centerContainer: {
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingTop: 40,
+        paddingBottom: 15,
+        backgroundColor: '#FFFFFF',
+    },
+    iconBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#F7F8F9',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#1E232C',
+    },
+    searchContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        marginHorizontal: 20,
+        marginTop: 10,
+        marginBottom: 5,
+        paddingHorizontal: 15,
+        paddingVertical: 12,
+        borderRadius: 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 5,
+        elevation: 2,
+    },
+    searchInput: {
+        flex: 1,
+        marginLeft: 10,
+        fontSize: 16,
+        color: '#1E232C',
+    },
+    list: {
+        padding: 20,
+        paddingBottom: 40,
+    },
+    card: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 20,
+        padding: 16,
+        marginBottom: 12,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.03,
+        shadowRadius: 10,
+        elevation: 2,
+    },
+    iconBox: {
+        width: 48,
+        height: 48,
+        borderRadius: 16,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 16,
+    },
+    details: {
+        flex: 1,
+    },
+    title: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#1E232C',
+        marginBottom: 4,
+    },
+    date: {
+        fontSize: 12,
+        color: '#8E8E93',
+        fontWeight: '500',
+    },
+    amountBox: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    amount: {
+        fontSize: 15,
+        fontWeight: '800',
+    },
+    center: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: COLORS.background,
     },
-    listContent: {
-        padding: SPACING.md,
-        flexGrow: 1, // Ensures empty state can center properly
-    },
-    emptyContainer: {
-        flex: 1,
+    empty: {
         alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: '50%', // Centers it if the list is empty
+        marginTop: 100,
     },
     emptyTitle: {
         fontSize: 18,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        marginBottom: 8,
+        fontWeight: '700',
+        color: '#1E232C',
+        marginTop: 15,
     },
     emptyText: {
-        color: COLORS.textMuted,
         fontSize: 14,
-        textAlign: 'center',
-    },
+        color: '#8E8E93',
+        marginTop: 5,
+    }
 });
 
 export default TransactionListScreen;

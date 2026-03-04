@@ -227,4 +227,28 @@ async def send_monthly_summary_email(
         content=response(True, message="Monthly summary sent to your email.")
     )
 
+@transaction_router.get("/transactions/app-stats/{userId}")
+async def get_app_stats(
+    userId: str,
+    service: TransactionService = Depends(get_transaction_service),
+):
+    stats = await service.get_app_stats(userId)
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, stats, message="App stats fetched")
+    )
+
+@transaction_router.get("/transactions/charts-data/{userId}")
+async def get_charts_data(
+    userId: str,
+    time_filter: str = Query("Month", alias="time_filter"),
+    selected_date: Optional[str] = Query(None, alias="selected_date"),
+    service: TransactionService = Depends(get_transaction_service),
+):
+    data = await service.get_charts_data(userId, time_filter, selected_date)
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, data, message="Charts data fetched")
+    )
+
 

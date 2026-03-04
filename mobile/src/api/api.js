@@ -4,13 +4,10 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
 const getBaseUrl = () => {
-    // Priority: Production Render URL to bypass local network issues
-    const url = 'https://paisaatracker.onrender.com';
-
-    // For local dev, you can uncomment the below lines if your phone is on the same Wi-Fi
-    // const debuggerHost = Constants.expoConfig?.hostUri || '';
-    // const localhost = debuggerHost.split(':')[0];
-    // if (localhost) return `http://${localhost}:8000`;
+    // Local Development URL
+    // Use http://10.0.2.2:8000 for Android emulator
+    // Use your local IP (e.g., http://192.168.1.x:8000) for physical device with Expo Go
+    const url = 'http://192.168.1.10:8000';
 
     console.log('[API] Target Base URL:', url);
     return url;
@@ -21,7 +18,7 @@ const clearSession = async () => {
     await SecureStore.deleteItemAsync('accessToken');
     await SecureStore.deleteItemAsync('refreshToken');
     await SecureStore.deleteItemAsync('userRole');
-    
+
     if (logoutCallback) {
         logoutCallback();
     } else {

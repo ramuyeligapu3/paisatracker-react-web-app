@@ -1,923 +1,1252 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, Dimensions, RefreshControl, TouchableOpacity, Modal, Animated } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, RefreshControl, TouchableOpacity, FlatList } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
-import { MaterialIcons } from '@expo/vector-icons';
+import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { G, Path, Circle, Text as SvgText, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
 import * as d3Shape from 'd3-shape';
+import ChartsSkeleton from '../components/ChartsSkeleton';
 
 const { width } = Dimensions.get('window');
 
+// Theme Colors from design and app matching
+const COLORS = {
+    primary: '#2ABB8C',
+    primaryLight: '#E6F8F0',
+    background: '#F8FBFF',
+    card: '#FFFFFF',
+    text: '#111827',
+    textMuted: '#6B7280',
+    border: '#F3F4F6',
+    // Category colors
+    housing: '#3B82F6', // Blue
+    food: '#F59E0B',    // Orange
+    transport: '#EF4444', // Red
+    others: '#10B981',    // Green
+};
+
 const CHART_COLORS = [
-    "#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#AA00FF", "#FF4444", "#7B1FA2", "#1976D2"
+    COLORS.housing, COLORS.food, COLORS.transport, COLORS.others,
+    '#8B5CF6', '#EC4899', '#14B8A6', '#F43F5E', '#84CC16', '#06B6D4', '#EAB308'
 ];
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const TIME_FILTERS = ['Day', 'Week', 'Month', 'Year'];
+
+const CATEGORY_ICONS = {
+    'housing': { icon: 'home-outline', color: '#3B82F6', bg: '#DBEAFE' },
+    'housing/rent': { icon: 'home-city-outline', color: '#3B82F6', bg: '#DBEAFE' },
+    'home': { icon: 'home-outline', color: '#3B82F6', bg: '#DBEAFE' },
+    'food & dining': { icon: 'food-fork-drink', color: '#F59E0B', bg: '#FEF3C7' },
+    'groceries': { icon: 'cart-outline', color: '#84CC16', bg: '#ECFCCB' },
+    'transportation': { icon: 'car-outline', color: '#8B5CF6', bg: '#EDE9FE' },
+    'fuel': { icon: 'gas-station', color: '#F43F5E', bg: '#FFE4E6' },
+    'travel': { icon: 'airplane', color: '#F97316', bg: '#FFEDD5' },
+    'utilities': { icon: 'lightning-bolt-outline', color: '#0284C7', bg: '#E0F2FE' },
+    'bills & utilities': { icon: 'receipt', color: '#0284C7', bg: '#E0F2FE' },
+    'entertainment': { icon: 'movie-outline', color: '#EC4899', bg: '#FCE7F3' },
+    'shopping': { icon: 'shopping-outline', color: '#14B8A6', bg: '#CCFBF1' },
+    'health': { icon: 'hospital-box-outline', color: '#10B981', bg: '#D1FAE5' },
+    'healthcare': { icon: 'hospital-box-outline', color: '#10B981', bg: '#D1FAE5' },
+    'education': { icon: 'school-outline', color: '#EAB308', bg: '#FEF9C3' },
+    'income': { icon: 'cash-multiple', color: '#6366F1', bg: '#E0E7FF' },
+    'default': { icon: 'dots-horizontal', color: COLORS.textMuted, bg: '#F3F4F6' }
+};
+
+const getCategoryIcon = (catName) => {
+    const key = catName.toLowerCase();
+    for (const [k, v] of Object.entries(CATEGORY_ICONS)) {
+        if (key.includes(k) || k.includes(key)) return v;
+    }
+    return CATEGORY_ICONS.default;
+};
+
+const getDayName = (dateString, isDateObj = false) => {
+    const d = isDateObj ? dateString : new Date(dateString);
+    const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    return days[d.getDay()];
+};
+
+// Helper to get ISO Monday of a week (1=Mon, 0=Sun)
+const getMonday = (date) => {
+    const d = new Date(date);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.setDate(diff));
+};
+
+// Helper to get ISO Week Number
+const getISOWeekNumber = (date) => {
+    const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+    const dayNum = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+    const weekNo = Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    return weekNo;
+};
+
+// Helper for local timezone YYYY-MM-DD
+const getLocalYMD = (d) => {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Helper for parsing YYYY-MM-DD in local timezone
+const parseLocalDate = (ymd) => {
+    const [y, m, d] = ymd.split('-');
+    return new Date(y, m - 1, d);
+};
 
 const ChartsScreen = ({ navigation }) => {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
+    const [dataUpdating, setDataUpdating] = useState(false);
+
+    // UI State
+    const [timeFilter, setTimeFilter] = useState('Month');
+    const [selectedDate, setSelectedDate] = useState(getLocalYMD(new Date()));
+
+    // Data State
     const [pieData, setPieData] = useState([]);
-    const [lineData, setLineData] = useState(null);
-    const [summaryData, setSummaryData] = useState(null);
+    const [barData, setBarData] = useState([]);
+    const [totalSpent, setTotalSpent] = useState(0);
+    const [totalIncome, setTotalIncome] = useState(0);
+    const [incomeChange, setIncomeChange] = useState(0);
+    const [expenseChange, setExpenseChange] = useState(0);
+    const [savingsPercentile, setSavingsPercentile] = useState(100);
 
-    // Filter States
-    const now = new Date();
-    const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
-    const [showMonthPicker, setShowMonthPicker] = useState(false);
+    // Enforce default to current period when filter changes
+    useEffect(() => {
+        const today = new Date();
+        const todayStr = getLocalYMD(today);
 
-    const fetchData = useCallback(async () => {
-        if (!user) return;
+        if (timeFilter === 'Day') {
+            setSelectedDate(todayStr);
+        } else if (timeFilter === 'Week') {
+            const mon = getLocalYMD(getMonday(today));
+            setSelectedDate(mon);
+        } else if (timeFilter === 'Month') {
+            const first = getLocalYMD(new Date(today.getFullYear(), today.getMonth(), 1));
+            setSelectedDate(first);
+        } else if (timeFilter === 'Year') {
+            const firstOfYear = getLocalYMD(new Date(today.getFullYear(), 0, 1));
+            setSelectedDate(firstOfYear);
+        }
+    }, [timeFilter]);
+
+    const fetchData = useCallback(async (isInitial = false) => {
         try {
-            setLoading(true);
-            const userId = String(user);
+            if (isInitial) setLoading(true);
+            else setDataUpdating(true);
 
-            const [catRes, dailyRes, summaryRes] = await Promise.all([
-                api.get(`/api/transactions/category_distribution/${userId}`, {
-                    params: { month: selectedMonth, year: selectedYear }
-                }),
-                api.get(`/api/transactions/analytics/daily-spending/${userId}`, {
-                    params: { month: selectedMonth, year: selectedYear }
-                }),
-                api.get(`/api/transactions/monthly_summary/${userId}`, {
-                    params: { month: selectedMonth, year: selectedYear }
-                })
-            ]);
+            const userId = await user;
+            if (!userId) { setLoading(false); setDataUpdating(false); return; }
 
-            // Format Summary Data for Bar Chart
-            if (summaryRes.data.success && summaryRes.data.data) {
-                setSummaryData(summaryRes.data.data);
-            } else {
-                setSummaryData(null);
-            }
+            const params = { time_filter: timeFilter };
+            if (timeFilter === 'Day' || timeFilter === 'Week' || timeFilter === 'Month' || timeFilter === 'Year') params.selected_date = selectedDate;
 
-            // Format Pie Chart Data
-            if (catRes.data.success && catRes.data.data) {
-                const maxItems = 6;
-                // Ensure we explicitly filter out 'Income' or any positive cashflow type before mapping
-                const expensesOnly = catRes.data.data.filter(c => c.category.toLowerCase() !== 'income');
+            const res = await api.get(`/api/transactions/charts-data/${userId}`, {
+                params: params
+            });
 
-                let mappedPie = expensesOnly.slice(0, maxItems).map((c, index) => ({
-                    name: c.category,
-                    value: Math.abs(c.totalAmount),
-                    color: CHART_COLORS[index % CHART_COLORS.length]
-                }));
-                // Only show positive expenses
-                setPieData(mappedPie.filter(p => p.value > 0));
-            }
+            const d = res.data.data;
 
-            // Format Line Chart Data for Spending
-            if (dailyRes.data.success && dailyRes.data.data) {
-                const dailyData = dailyRes.data.data;
-                // Only take every few days to avoid crowding the X-axis
-                const labels = [];
-                const dataPoints = [];
-                dailyData.forEach((d, i) => {
-                    if (i % Math.ceil(dailyData.length / 6) === 0 || i === dailyData.length - 1) {
-                        labels.push(String(d.day));
-                    } else {
-                        labels.push('');
-                    }
-                    dataPoints.push(d.amount);
-                });
+            const tExpenses = d.totalExpenses || 0;
+            const tIncome = d.totalIncome || 0;
+            setTotalSpent(tExpenses);
+            setTotalIncome(tIncome);
+            setIncomeChange(d.incomeChange || 0);
+            setExpenseChange(d.expenseChange || 0);
+            setSavingsPercentile(d.savingsPercentile ?? 100);
 
-                if (dataPoints.length > 0) {
-                    setLineData({
-                        labels,
-                        datasets: [{ data: dataPoints }]
+            // Process Pie Data
+            let mappedPie = [];
+            if (d.pieData && d.pieData.length > 0) {
+                d.pieData.forEach((item, index) => {
+                    mappedPie.push({
+                        name: item.category,
+                        value: item.totalAmount,
+                        percentage: tExpenses > 0 ? Math.round((item.totalAmount / tExpenses) * 100) : 0,
+                        color: getCategoryIcon(item.category).color || CHART_COLORS[index % CHART_COLORS.length]
                     });
-                } else {
-                    setLineData(null);
-                }
+                });
             }
+            setPieData(mappedPie.filter(p => p.value > 0));
+
+            // Set Bar Data
+            const bd = d.barData || [];
+            const maxVal = Math.max(...bd.map(item => item.value), 0);
+
+            if (maxVal === 0 && (timeFilter === 'Week' || timeFilter === 'Day')) {
+                // Placeholder logic remains same...
+                if (timeFilter === 'Day') {
+                    const today = new Date();
+                    const placeholderData = [];
+                    for (let i = -3; i <= 3; i++) {
+                        const d = new Date(today);
+                        d.setDate(today.getDate() + i);
+                        const label = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+                        placeholderData.push({
+                            label: label,
+                            value: i === 0 ? 100 : Math.floor(30 + Math.random() * 50),
+                            isActive: i === 0
+                        });
+                    }
+                    setBarData(placeholderData);
+                } else {
+                    setBarData([
+                        { label: 'Mon', value: 40, isActive: false },
+                        { label: 'Tue', value: 60, isActive: false },
+                        { label: 'Wed', value: 40, isActive: false },
+                        { label: 'Thu', value: 100, isActive: true },
+                        { label: 'Fri', value: 50, isActive: false },
+                        { label: 'Sat', value: 20, isActive: false },
+                        { label: 'Sun', value: 60, isActive: false },
+                    ]);
+                }
+            } else {
+                setBarData(bd);
+            }
+
         } catch (error) {
-            console.error('[Charts Error]:', error);
+            console.error('[Stats Error]:', error?.response?.data || error.message);
         } finally {
             setLoading(false);
             setRefreshing(false);
+            setDataUpdating(false);
         }
-    }, [user, selectedMonth, selectedYear]);
+    }, [user, timeFilter, selectedDate]);
+
+    // Initial load vs updates
+    useEffect(() => {
+        fetchData(loading);
+    }, [timeFilter]);
 
     useEffect(() => {
-        fetchData();
-    }, [fetchData]);
+        if (!loading) fetchData(false);
+    }, [selectedDate]);
 
     const onRefresh = () => {
         setRefreshing(true);
-        fetchData();
+        fetchData(false);
     };
 
     if (loading && !refreshing) {
         return (
-            <SafeAreaView style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
-                <Text style={styles.loadingText}>Loading Analytics...</Text>
+            <SafeAreaView style={styles.container}>
+                <View style={styles.header}>
+                    <Text style={styles.headerTitle}>Statistics</Text>
+                    <TouchableOpacity style={styles.calendarBtn}>
+                        <Feather name="calendar" size={18} color="#000" />
+                    </TouchableOpacity>
+                </View>
+                <ChartsSkeleton />
             </SafeAreaView>
         );
     }
 
-    // --- Premium Donut Chart Logic ---
-    const pieSize = width * 0.55;
-    const pieRadius = pieSize / 2;
-    const innerRadius = pieRadius - 30; // Creates Donut hole
-
-    const PremiumDonutChart = () => {
-        if (!pieData || pieData.length === 0) return null;
-
-        // Create arcs array, ensuring default values to prevent crashes
-        const validPieData = pieData.map(d => ({ ...d, value: isNaN(d.value) ? 0 : d.value }));
-        const arcs = d3Shape.pie().value((item) => item.value)(validPieData);
-        const totalExpense = validPieData.reduce((acc, curr) => acc + curr.value, 0);
-
-        return (
-            <View style={styles.donutContainer}>
-                <View style={styles.donutChartWrapper}>
-                    <Svg width={pieSize} height={pieSize}>
-                        <G x={pieRadius} y={pieRadius}>
-                            {arcs.map((arc, index) => {
-                                const arcGenerator = d3Shape.arc()
-                                    .outerRadius(pieRadius)
-                                    .innerRadius(innerRadius)
-                                    .padAngle(0.04)
-                                    .cornerRadius(5);
-
-                                return (
-                                    <Path
-                                        key={index}
-                                        d={arcGenerator(arc) || ''}
-                                        fill={pieData[index]?.color || '#CCC'}
-                                    />
-                                );
-                            })}
-                            {/* Center Text */}
-                            <SvgText
-                                x="0"
-                                y="-6"
-                                textAnchor="middle"
-                                fontSize="12"
-                                fill={COLORS.textMuted}
-                                fontWeight="500"
-                            >
-                                Total Expense
-                            </SvgText>
-                            <SvgText
-                                x="0"
-                                y="18"
-                                textAnchor="middle"
-                                fontSize="18"
-                                fill={COLORS.text}
-                                fontWeight="bold"
-                            >
-                                {`₹${totalExpense.toLocaleString()}`}
-                            </SvgText>
-                        </G>
-                    </Svg>
-                </View>
-
-                {/* Custom Premium Legend below */}
-                <View style={styles.customLegendContainer}>
-                    {pieData.map((item, idx) => (
-                        <View key={idx} style={styles.legendItem}>
-                            <View style={[styles.legendColorBox, { backgroundColor: item.color }]} />
-                            <View style={styles.legendTextWrapper}>
-                                <Text style={styles.legendLabel} numberOfLines={1}>{item.name}</Text>
-                                <Text style={styles.legendValue}>₹{item.value.toLocaleString()}</Text>
-                            </View>
-                        </View>
-                    ))}
-                </View>
-            </View>
-        );
-    };
-
-    // --- Premium Bar Chart Logic (Income vs Expense) ---
-    const PremiumBarChart = () => {
-        if (!summaryData) return null;
-
-        const income = summaryData.totalIncome || 0;
-        const expense = Math.abs(summaryData.totalExpenses || 0); // Convert neg expenses to positive for scaling
-        const maxVal = Math.max(income, expense, 1); // Avoid division by zero
-
-        const chartWidth = width - SPACING.lg * 2 - 32;
-        const chartHeight = 160;
-
-        // Dynamic scaling
-        const maxBarWidth = chartWidth * 0.65; // Leave room for labels
-        const incomeWidth = Math.max((income / maxVal) * maxBarWidth, 10);
-        const expenseWidth = Math.max((expense / maxVal) * maxBarWidth, 10);
-
-        const barHeight = 24;
-        const barRadius = 12; // Fully rounded
-
-        // Vertical positioning
-        const incomeY = 40;
-        const expenseY = 100;
-
-        return (
-            <View style={{ width: chartWidth, height: chartHeight, alignSelf: 'center', marginTop: 10 }}>
-                <Svg width={chartWidth} height={chartHeight}>
-                    <Defs>
-                        {/* Income Premium Gradient (Emerald) */}
-                        <LinearGradient id="gradIncome" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <Stop offset="0%" stopColor="#2E7D32" />
-                            <Stop offset="100%" stopColor="#4CAF50" />
-                        </LinearGradient>
-
-                        {/* Expense Premium Gradient (Ruby/Orange) */}
-                        <LinearGradient id="gradExpense" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <Stop offset="0%" stopColor="#C62828" />
-                            <Stop offset="100%" stopColor="#FF5252" />
-                        </LinearGradient>
-                    </Defs>
-
-                    {/* --- INCOME SECTION --- */}
-                    {/* Label/Icon */}
-                    <SvgText x="0" y={incomeY - 12} fill={COLORS.text} fontSize="14" fontWeight="bold">
-                        Income
-                    </SvgText>
-                    {/* The Bar Track (Background) */}
-                    <Rect
-                        x="0" y={incomeY}
-                        width={maxBarWidth} height={barHeight}
-                        rx={barRadius} ry={barRadius}
-                        fill={COLORS.card}
-                        stroke="rgba(0,0,0,0.05)" strokeWidth="1"
-                    />
-                    {/* The Active Filled Bar */}
-                    <Rect
-                        x="0" y={incomeY}
-                        width={incomeWidth} height={barHeight}
-                        rx={barRadius} ry={barRadius}
-                        fill="url(#gradIncome)"
-                    />
-                    {/* Value Text */}
-                    <SvgText
-                        x={maxBarWidth + 12} y={incomeY + 16}
-                        fill={COLORS.text} fontSize="14" fontWeight="bold"
-                    >
-                        ₹{income.toLocaleString()}
-                    </SvgText>
-
-                    {/* --- EXPENSE SECTION --- */}
-                    {/* Label/Icon */}
-                    <SvgText x="0" y={expenseY - 12} fill={COLORS.text} fontSize="14" fontWeight="bold">
-                        Expense
-                    </SvgText>
-                    {/* The Bar Track (Background) */}
-                    <Rect
-                        x="0" y={expenseY}
-                        width={maxBarWidth} height={barHeight}
-                        rx={barRadius} ry={barRadius}
-                        fill={COLORS.card}
-                        stroke="rgba(0,0,0,0.05)" strokeWidth="1"
-                    />
-                    {/* The Active Filled Bar */}
-                    <Rect
-                        x="0" y={expenseY}
-                        width={expenseWidth} height={barHeight}
-                        rx={barRadius} ry={barRadius}
-                        fill="url(#gradExpense)"
-                    />
-                    {/* Value Text */}
-                    <SvgText
-                        x={maxBarWidth + 12} y={expenseY + 16}
-                        fill={COLORS.text} fontSize="14" fontWeight="bold"
-                    >
-                        ₹{expense.toLocaleString()}
-                    </SvgText>
-                </Svg>
-            </View>
-        );
-    };
-
-    // --- Premium Area Chart Logic ---
-    const PremiumAreaChart = () => {
-        if (!lineData || !lineData.datasets || !lineData.datasets[0].data || lineData.datasets[0].data.length === 0) return null;
-
-        const dataPoints = lineData.datasets[0].data;
-        const labels = lineData.labels;
-
-        const chartWidth = width - SPACING.lg * 2 - 32;
-        const chartHeight = 200;
-        const padding = { top: 20, bottom: 30, left: 45, right: 15 };
-
-        const innerWidth = chartWidth - padding.left - padding.right;
-        const innerHeight = chartHeight - padding.top - padding.bottom;
-
-        const maxY = Math.max(...dataPoints, 100); // Ensure at least some height
-        const minY = 0;
-
-        // Scale functions
-        const scaleX = (index) => padding.left + (index / Math.max(1, dataPoints.length - 1)) * innerWidth;
-        const scaleY = (value) => padding.top + innerHeight - ((value - minY) / (maxY - minY)) * innerHeight;
-
-        // Generate area (smooth curve)
-        const areaGenerator = d3Shape.area()
-            .x((d, i) => scaleX(i))
-            .y0(scaleY(0))
-            .y1(d => scaleY(d))
-            .curve(d3Shape.curveMonotoneX);
-
-        const lineGenerator = d3Shape.line()
-            .x((d, i) => scaleX(i))
-            .y(d => scaleY(d))
-            .curve(d3Shape.curveMonotoneX);
-
-        const areaPath = areaGenerator(dataPoints);
-        const linePath = lineGenerator(dataPoints);
-
-        // Number formatter for Y axis (Show K for thousands)
-        const formatY = (val) => {
-            if (val >= 1000) return `₹${(val / 1000).toFixed(1)}k`;
-            return `₹${Math.round(val)}`;
-        };
-
-        return (
-            <View style={{ width: chartWidth, height: chartHeight, alignSelf: 'center', marginTop: 10 }}>
-                <Svg width={chartWidth} height={chartHeight}>
-                    <Defs>
-                        <LinearGradient id="gradientArea" x1="0%" y1="0%" x2="0%" y2="100%">
-                            <Stop offset="0%" stopColor="#D4AF37" stopOpacity="0.4" />
-                            <Stop offset="100%" stopColor="#D4AF37" stopOpacity="0.01" />
-                        </LinearGradient>
-                        <LinearGradient id="gradientLine" x1="0%" y1="0%" x2="100%" y2="0%">
-                            <Stop offset="0%" stopColor="#D4AF37" />
-                            <Stop offset="50%" stopColor="#FFDF73" />
-                            <Stop offset="100%" stopColor="#D4AF37" />
-                        </LinearGradient>
-                    </Defs>
-
-                    {/* Y-Axis Grid Lines & Labels */}
-                    {[0, 0.5, 1].map((tick, i) => {
-                        const yPos = scaleY(maxY * tick);
-                        return (
-                            <G key={`y-${i}`}>
-                                <Path
-                                    d={`M${padding.left},${yPos} L${chartWidth - padding.right},${yPos}`}
-                                    stroke="rgba(0,0,0,0.05)"
-                                    strokeWidth="1"
-                                    strokeDasharray="4,4"
-                                />
-                                <SvgText
-                                    x={padding.left - 8}
-                                    y={yPos + 4}
-                                    fill={COLORS.textMuted}
-                                    fontSize="11"
-                                    fontWeight="600"
-                                    textAnchor="end"
-                                >
-                                    {formatY(maxY * tick)}
-                                </SvgText>
-                            </G>
-                        );
-                    })}
-
-                    {/* X-Axis Labels */}
-                    {labels.map((label, i) => {
-                        if (!label || label === '') return null;
-                        return (
-                            <SvgText
-                                key={`x-${i}`}
-                                x={scaleX(i)}
-                                y={chartHeight - 5}
-                                fill={COLORS.textMuted}
-                                fontSize="11"
-                                fontWeight="600"
-                                textAnchor="middle"
-                            >
-                                {label}
-                            </SvgText>
-                        );
-                    })}
-
-                    {/* The Filled Area */}
-                    <Path d={areaPath} fill="url(#gradientArea)" />
-
-                    {/* The Stroke Line */}
-                    <Path d={linePath} fill="none" stroke="url(#gradientLine)" strokeWidth="3" />
-
-                    {/* Data Points Highlights (Max & Current) */}
-                    {dataPoints.map((val, i) => {
-                        // Highlight max value and the final data point
-                        if (val === maxY || i === dataPoints.length - 1) {
-                            return (
-                                <Circle
-                                    key={`dot-${i}`}
-                                    cx={scaleX(i)}
-                                    cy={scaleY(val)}
-                                    r="4"
-                                    fill={COLORS.card}
-                                    stroke="#D4AF37"
-                                    strokeWidth="2.5"
-                                />
-                            );
-                        }
-                        return null;
-                    })}
-                </Svg>
-            </View>
-        );
-    };
-
-    // --- Premium Insights Footer Logic ---
-    const PremiumFooter = () => {
-        if (!summaryData) return null;
-
-        const income = summaryData.totalIncome || 0;
-        const expense = Math.abs(summaryData.totalExpenses || 0);
-        const difference = income - expense;
-
-        let iconName = "track-changes";
-        let iconColor = "#D4AF37"; // Gold default
-        let title = "Monthly Insight";
-        let message = "Keep tracking your spending to stay on top of your financial goals.";
-
-        if (income > 0 && difference > 0) {
-            iconName = "check-circle";
-            iconColor = "#4CAF50";
-            title = "Great Job!";
-            message = `You've saved ₹${difference.toLocaleString()} so far this month. Keep up the good work!`;
-        } else if (expense > income && income > 0) {
-            iconName = "warning";
-            iconColor = "#F44336";
-            title = "Watch your Spending";
-            message = `You've spent ₹${Math.abs(difference).toLocaleString()} more than your recorded income.`;
-        } else if (income === 0 && expense > 0) {
-            iconName = "info";
-            iconColor = COLORS.primary;
-            title = "Tracking Expenses";
-            message = `You've logged ₹${expense.toLocaleString()} in expenses. Don't forget to log your income!`;
-        }
-
-        return (
-            <View style={styles.footerContainer}>
-                <View style={[styles.footerIconWrapper, { backgroundColor: `${iconColor}20` }]}>
-                    <MaterialIcons name={iconName} size={28} color={iconColor} />
-                </View>
-                <View style={styles.footerTextWrapper}>
-                    <Text style={styles.footerTitle}>{title}</Text>
-                    <Text style={styles.footerMessage}>{message}</Text>
-                </View>
-            </View>
-        );
-    };
-
     return (
         <SafeAreaView style={styles.container}>
-            {/* Month Picker Modal */}
-            <Modal
-                visible={showMonthPicker}
-                animationType="fade"
-                transparent={true}
-                onRequestClose={() => setShowMonthPicker(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <View style={styles.modalHeader}>
-                            <Text style={styles.modalTitle}>Select Month</Text>
-                            <TouchableOpacity onPress={() => setShowMonthPicker(false)}>
-                                <MaterialIcons name="close" size={24} color={COLORS.text} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={styles.yearSelector}>
-                            <TouchableOpacity onPress={() => setSelectedYear(prev => prev - 1)}>
-                                <MaterialIcons name="chevron-left" size={28} color={COLORS.primary} />
-                            </TouchableOpacity>
-                            <Text style={styles.yearText}>{selectedYear}</Text>
-                            <TouchableOpacity onPress={() => setSelectedYear(prev => prev + 1)}>
-                                <MaterialIcons name="chevron-right" size={28} color={COLORS.primary} />
-                            </TouchableOpacity>
-                        </View>
-
-                        <View style={styles.monthGrid}>
-                            {MONTHS.map((monthStr, index) => {
-                                const monthNum = index + 1;
-                                const isSelected = monthNum === selectedMonth;
-                                return (
-                                    <TouchableOpacity
-                                        key={monthStr}
-                                        style={[styles.monthItem, isSelected && styles.monthItemSelected]}
-                                        onPress={() => {
-                                            setSelectedMonth(monthNum);
-                                            setShowMonthPicker(false);
-                                        }}
-                                    >
-                                        <Text style={[styles.monthItemText, isSelected && styles.monthItemTextSelected]}>
-                                            {monthStr}
-                                        </Text>
-                                    </TouchableOpacity>
-                                );
-                            })}
-                        </View>
-                    </View>
-                </View>
-            </Modal>
+            <View style={styles.header}>
+                <Text style={styles.headerTitle}>Statistics</Text>
+                <TouchableOpacity style={styles.calendarBtn}>
+                    <Feather name="calendar" size={18} color="#000" />
+                </TouchableOpacity>
+            </View>
 
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+                showsVerticalScrollIndicator={false}
             >
-                {/* Premium Hero Section */}
-                <View style={styles.heroSection}>
-                    <View style={styles.proBadgeContainer}>
-                        <MaterialIcons name="workspace-premium" size={14} color="#D4AF37" />
-                        <Text style={styles.proBadgeText}>PRO</Text>
-                    </View>
-                    <View style={styles.heroIconWrapper}>
-                        <MaterialIcons name="insert-chart-outlined" size={40} color="#D4AF37" />
-                    </View>
-                    <Text style={styles.heroTitle}>Analytics Center</Text>
+                <DateFilter timeFilter={timeFilter} setTimeFilter={setTimeFilter} />
 
-                    {/* Date Filter Button */}
-                    <TouchableOpacity
-                        style={styles.dateFilterBtn}
-                        onPress={() => setShowMonthPicker(true)}
-                    >
-                        <Text style={styles.dateFilterText}>
-                            {MONTHS[selectedMonth - 1]} {selectedYear}
-                        </Text>
-                        <MaterialIcons name="arrow-drop-down" size={20} color="white" />
-                    </TouchableOpacity>
-                </View>
+                <NetSavingsCard
+                    timeFilter={timeFilter}
+                    selectedDate={selectedDate}
+                    totalIncome={totalIncome}
+                    totalSpent={totalSpent}
+                    savingsPercentile={savingsPercentile}
+                    incomeChange={incomeChange}
+                    expenseChange={expenseChange}
+                />
 
-                {/* Main Content */}
-                <View style={styles.listContainer}>
+                <WeeklyBarChart
+                    timeFilter={timeFilter}
+                    selectedDate={selectedDate}
+                    setSelectedDate={setSelectedDate}
+                    totalSpent={totalSpent}
+                    expenseChange={expenseChange}
+                    barData={barData}
+                />
 
-                    {/* Income vs Expense (Bar Chart) */}
-                    <Text style={styles.sectionTitle}>Cash Flow Overview</Text>
-                    <View style={styles.chartCard}>
-                        {summaryData ? (
-                            <PremiumBarChart />
-                        ) : (
-                            <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyText}>No summary data available.</Text>
-                            </View>
-                        )}
-                    </View>
+                <CategoryDonutAndList
+                    pieData={pieData}
+                    totalSpent={totalSpent}
+                />
 
-                    {/* Expense Categories (Pie Chart) */}
-                    <Text style={styles.sectionTitle}>Expense Categories</Text>
-                    <View style={styles.chartCard}>
-                        {pieData.length > 0 ? (
-                            <PremiumDonutChart />
-                        ) : (
-                            <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyText}>No category data available this month.</Text>
-                            </View>
-                        )}
-                    </View>
-
-                    {/* Daily Spending Trend (Area Chart) */}
-                    <Text style={styles.sectionTitle}>Daily Spending Trend</Text>
-                    <View style={styles.chartCard}>
-                        {lineData ? (
-                            <PremiumAreaChart />
-                        ) : (
-                            <View style={styles.emptyContainer}>
-                                <Text style={styles.emptyText}>No spending data available this month.</Text>
-                            </View>
-                        )}
-                    </View>
-
-                    {/* Premium Insights Footer */}
-                    <PremiumFooter />
-                </View>
-
+                <HighlightsCard />
             </ScrollView>
         </SafeAreaView>
     );
 };
+
+// --- Sub-Components ---
+
+const DateFilter = ({ timeFilter, setTimeFilter }) => (
+    <View style={styles.filterContainer}>
+        {TIME_FILTERS.map(filter => (
+            <TouchableOpacity
+                key={filter}
+                style={[styles.filterBtn, timeFilter === filter && styles.filterBtnActive]}
+                onPress={() => setTimeFilter(filter)}
+            >
+                <Text style={[styles.filterText, timeFilter === filter && styles.filterTextActive]}>
+                    {filter}
+                </Text>
+            </TouchableOpacity>
+        ))}
+    </View>
+);
+
+const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, savingsPercentile, incomeChange, expenseChange }) => {
+    const netSavings = totalIncome - totalSpent;
+    const formattedSavings = netSavings >= 0 ? `₹${netSavings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-₹${Math.abs(netSavings).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+    const incChangeStr = incomeChange >= 0 ? `+${incomeChange}%` : `${incomeChange}%`;
+    const expChangeStr = expenseChange >= 0 ? `+${expenseChange}%` : `${expenseChange}%`;
+
+    const getWeekRangeLabel = (date) => {
+        const d = new Date(date);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+        const monday = new Date(d.setDate(diff));
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+        const options = { month: 'short', day: 'numeric' };
+        return `${monday.toLocaleDateString(undefined, options)} - ${sunday.toLocaleDateString(undefined, options)}`;
+    };
+
+    let titleLabel = `Net Savings this ${timeFilter.toLowerCase()}`;
+    if (timeFilter === 'Day') {
+        titleLabel = `Net Savings on ${new Date(selectedDate).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`;
+    } else if (timeFilter === 'Week') {
+        titleLabel = `Net Savings on ${getWeekRangeLabel(selectedDate)}`;
+    } else if (timeFilter === 'Month') {
+        const d = new Date(selectedDate);
+        titleLabel = `Net Savings in ${d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`;
+    } else if (timeFilter === 'Year') {
+        const d = new Date(selectedDate);
+        titleLabel = `Net Savings in ${d.getFullYear()}`;
+    }
+
+    return (
+        <View style={styles.savingsCard}>
+            <Text style={styles.savingsTitleText}>{titleLabel}</Text>
+            <View style={styles.savingsAmountRow}>
+                <Text style={styles.savingsAmountText}>{formattedSavings}</Text>
+                <View style={styles.savingsBadge}>
+                    <Feather name="arrow-up-right" size={12} color="#10B981" style={{ marginRight: 4 }} />
+                    <Text style={styles.savingsBadgeText}>Better than {savingsPercentile}% of {timeFilter.toLowerCase() === 'day' ? 'days' : timeFilter.toLowerCase() + 's'}</Text>
+                </View>
+            </View>
+
+            <View style={styles.savingsSplitRow}>
+                <View style={[styles.savingsSplitBox, { backgroundColor: '#F2FAF7' }]}>
+                    <Text style={styles.splitBoxTitle}>Total Income</Text>
+                    <Text style={styles.splitBoxAmount}>₹{totalIncome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                    <Text style={incomeChange >= 0 ? styles.splitBoxSubtextPositive : styles.splitBoxSubtextNegative}>{incChangeStr} vs last {timeFilter.toLowerCase()}</Text>
+                </View>
+                <View style={[styles.savingsSplitBox, { backgroundColor: '#FFF9F9' }]}>
+                    <Text style={styles.splitBoxTitle}>Total Expenses</Text>
+                    <Text style={styles.splitBoxAmount}>₹{totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                    <Text style={expenseChange >= 0 ? styles.splitBoxSubtextPositive : styles.splitBoxSubtextNegative}>{expChangeStr} vs last {timeFilter.toLowerCase()}</Text>
+                </View>
+            </View>
+        </View>
+    );
+};
+
+const WeeklyBarChart = ({ timeFilter, selectedDate, setSelectedDate, totalSpent, expenseChange, barData }) => {
+    const chartHeight = 150;
+    const flatListRef = useRef(null);
+    const hasInitialScrolled = useRef(false);
+    const isUserScrolling = useRef(false);
+    const lastSetDateFromUserScroll = useRef(null);
+    const currentScrollX = useRef(0);
+    const [localActiveIdx, setLocalActiveIdx] = useState(0);
+    const [isMoreLoading, setIsMoreLoading] = useState(false);
+
+    // Slot-based design: 7 visible slots
+    const visibleSlots = 7;
+    const paddingInternal = 15;
+    const containerWidth = width - 40 - (2 * paddingInternal);
+    const barWidth = containerWidth / visibleSlots;
+    const barSpacing = barWidth;
+
+    // Data State
+    const [data, setData] = useState([]);
+    const [page, setPage] = useState(0);
+
+    // Initial Load - Page 0 (Current + 14 historical items)
+    useEffect(() => {
+        if (timeFilter !== 'Day' && timeFilter !== 'Week' && timeFilter !== 'Month' && timeFilter !== 'Year') {
+            setData([]); // Clear before new load
+            setPage(0);
+            hasInitialScrolled.current = false;
+            lastSetDateFromUserScroll.current = null;
+            return;
+        }
+        setData([]); // Clear before new load
+        setPage(0);
+        hasInitialScrolled.current = false;
+        loadItems(0, timeFilter);
+    }, [timeFilter]);
+
+    const loadItems = (pageIndex, filter) => {
+        const pageSize = 15;
+        const newData = [];
+        const today = new Date();
+
+        if (filter === 'Day') {
+            for (let i = pageIndex * pageSize; i < (pageIndex + 1) * pageSize; i++) {
+                const d = new Date(today);
+                d.setDate(today.getDate() - i);
+                const localStr = getLocalYMD(d);
+                newData.push({
+                    label: `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`,
+                    value: 40 + Math.random() * 60,
+                    date: localStr,
+                    id: localStr
+                });
+            }
+        } else if (filter === 'Week') {
+            const currentMonday = getMonday(today);
+            for (let i = pageIndex * pageSize; i < (pageIndex + 1) * pageSize; i++) {
+                const d = new Date(currentMonday);
+                d.setDate(currentMonday.getDate() - (i * 7));
+                const weekNum = getISOWeekNumber(d);
+                const localStr = getLocalYMD(d);
+                newData.push({
+                    label: `W${weekNum}`,
+                    value: 40 + Math.random() * 60,
+                    date: localStr,
+                    id: `week-${i}-${localStr}`
+                });
+            }
+        } else if (filter === 'Month') {
+            const firstOfCurrentMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+            for (let i = pageIndex * pageSize; i < (pageIndex + 1) * pageSize; i++) {
+                const d = new Date(firstOfCurrentMonth);
+                d.setMonth(firstOfCurrentMonth.getMonth() - i);
+                const monthName = d.toLocaleDateString(undefined, { month: 'short' });
+                const yearShort = d.getFullYear().toString().slice(-2);
+                const localStr = getLocalYMD(d);
+                newData.push({
+                    label: `${monthName} '${yearShort}`,
+                    value: 40 + Math.random() * 60,
+                    date: localStr,
+                    id: `month-${i}-${localStr}`
+                });
+            }
+        } else if (filter === 'Year') {
+            const firstOfCurrentYear = new Date(today.getFullYear(), 0, 1);
+            for (let i = pageIndex * pageSize; i < (pageIndex + 1) * pageSize; i++) {
+                const d = new Date(firstOfCurrentYear);
+                d.setFullYear(firstOfCurrentYear.getFullYear() - i);
+                if (d.getFullYear() < 2024) break;
+
+                const yearStr = d.getFullYear().toString();
+                const localStr = getLocalYMD(d);
+                newData.push({
+                    label: yearStr,
+                    value: 40 + Math.random() * 60,
+                    date: localStr,
+                    id: `year-${i}-${localStr}`
+                });
+            }
+        }
+
+        if (pageIndex === 0) {
+            setData(newData);
+        } else {
+            setData(prev => [...prev, ...newData]);
+        }
+        setIsMoreLoading(false);
+    };
+
+    const handleLoadMore = () => {
+        if (isMoreLoading || (timeFilter !== 'Day' && timeFilter !== 'Week' && timeFilter !== 'Month' && timeFilter !== 'Year')) return;
+        setIsMoreLoading(true);
+        const nextPage = page + 1;
+        setPage(nextPage);
+        loadItems(nextPage, timeFilter);
+    };
+
+    // Sync local bar values with real data from backend
+    useEffect(() => {
+        if (data.length > 0 && barData && barData.length > 0) {
+            setData(prevData => {
+                const newData = [...prevData];
+                let changed = false;
+
+                // Unified match by date for Day, Week, and Month
+                barData.forEach(item => {
+                    const idx = newData.findIndex(d => d.date === item.date);
+                    if (idx !== -1) {
+                        // Find the maximum value in the currently loaded bar chart data to scale proportionately
+                        const maxBarValue = Math.max(...barData.map(d => d.value), 1);
+                        const val = Math.min(100, (item.value / maxBarValue) * 85 + 15);
+
+                        if (Math.abs(newData[idx].value - val) > 1) {
+                            newData[idx] = { ...newData[idx], value: val };
+                            changed = true;
+                        }
+                    }
+                });
+
+                return changed ? newData : prevData;
+            });
+        }
+    }, [barData, totalSpent, timeFilter]);
+
+    // Sync chart scroll with selectedDate when changed from outside
+    useEffect(() => {
+        if (data.length > 0 && (timeFilter === 'Day' || timeFilter === 'Week' || timeFilter === 'Month' || timeFilter === 'Year')) {
+            let activeIndex = -1;
+            if (timeFilter === 'Day') {
+                activeIndex = data.findIndex(d => d.date === selectedDate);
+            } else if (timeFilter === 'Week') {
+                const mondayOfSelected = getLocalYMD(getMonday(parseLocalDate(selectedDate)));
+                activeIndex = data.findIndex(d => d.date === mondayOfSelected);
+            } else if (timeFilter === 'Month') {
+                const d = parseLocalDate(selectedDate);
+                const firstOfSelected = getLocalYMD(new Date(d.getFullYear(), d.getMonth(), 1));
+                activeIndex = data.findIndex(d => d.date === firstOfSelected);
+            } else if (timeFilter === 'Year') {
+                const d = parseLocalDate(selectedDate);
+                const firstOfSelected = getLocalYMD(new Date(d.getFullYear(), 0, 1));
+                activeIndex = data.findIndex(d => d.date === firstOfSelected);
+            }
+
+            if (activeIndex !== -1) {
+                setLocalActiveIdx(activeIndex);
+
+                const isAlreadyCentered = lastSetDateFromUserScroll.current === selectedDate;
+                const targetOffset = activeIndex * barSpacing;
+                const isCloseEnough = Math.abs(currentScrollX.current - targetOffset) < 1; // Tighter tolerance
+
+                // If it's already centered or close enough, don't trigger another scroll
+                if (!isUserScrolling.current && !isAlreadyCentered && !isCloseEnough && flatListRef.current) {
+                    const delay = !hasInitialScrolled.current ? 100 : 0;
+
+                    setTimeout(() => {
+                        flatListRef.current?.scrollToOffset({
+                            offset: targetOffset,
+                            animated: false
+                        });
+                        hasInitialScrolled.current = true;
+                    }, delay);
+                } else if (!hasInitialScrolled.current) {
+                    hasInitialScrolled.current = true;
+                }
+            }
+        }
+    }, [data, selectedDate, timeFilter, barSpacing]);
+
+    const handleScroll = (event) => {
+        if (timeFilter !== 'Day' && timeFilter !== 'Week' && timeFilter !== 'Month' && timeFilter !== 'Year') return;
+        const scrollX = event.nativeEvent.contentOffset.x;
+        currentScrollX.current = scrollX;
+        const index = Math.round(scrollX / barSpacing);
+
+        if (index !== localActiveIdx && index >= 0 && index < data.length) {
+            setLocalActiveIdx(index);
+        }
+    };
+
+    const handleScrollBegin = () => {
+        isUserScrolling.current = true;
+    };
+
+    const handleScrollEndDrag = (event) => {
+        // If there's no momentum, reset scrolling flag and sync state
+        // Otherwise, wait for onMomentumScrollEnd
+        if (event.nativeEvent.velocity?.x === 0) {
+            isUserScrolling.current = false;
+            handleMomentumScrollEnd(event);
+        }
+    };
+
+    const handleMomentumScrollEnd = (event) => {
+        isUserScrolling.current = false;
+        if (timeFilter !== 'Day' && timeFilter !== 'Week' && timeFilter !== 'Month' && timeFilter !== 'Year') return;
+        const scrollX = event.nativeEvent.contentOffset.x;
+        currentScrollX.current = scrollX;
+        const index = Math.round(scrollX / barSpacing);
+        const selected = data[index];
+        if (selected && selected.date !== selectedDate) {
+            lastSetDateFromUserScroll.current = selected.date;
+            setSelectedDate(selected.date);
+        }
+    };
+
+    // Tracking the centered item
+    const onViewableItemsChanged = useRef(({ viewableItems }) => {
+        // Reserved for future use if needed for more complex tracking
+    }).current;
+
+    const renderBar = ({ item, index }) => {
+        const isActive = index === localActiveIdx;
+        const barValue = Math.max(12, (item.value / 100) * chartHeight); // Minimum height for capsule lookup
+
+        return (
+            <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setSelectedDate(item.date)}
+                style={[styles.barContainer, { width: barSpacing }]}
+            >
+                <View style={styles.barWrapper}>
+                    <View style={[
+                        styles.barFill,
+                        {
+                            height: barValue,
+                            backgroundColor: isActive ? COLORS.primary : COLORS.primaryLight,
+                            width: barWidth * 0.45,
+                            borderRadius: 12
+                        }
+                    ]} />
+                </View>
+                <Text style={[
+                    styles.barLabel,
+                    { color: isActive ? COLORS.primary : COLORS.textMuted, fontWeight: isActive ? '700' : '400' }
+                ]}>
+                    {item.label}
+                </Text>
+            </TouchableOpacity>
+        );
+    };
+
+    if (timeFilter !== 'Day' && timeFilter !== 'Week' && timeFilter !== 'Month' && timeFilter !== 'Year') return null;
+
+    let displayDateName = '';
+    let footerDateLabel = '';
+
+    if (timeFilter === 'Day') {
+        const isToday = selectedDate === getLocalYMD(new Date());
+        displayDateName = isToday ? 'TODAY' : getDayName(parseLocalDate(selectedDate), true).toUpperCase();
+        footerDateLabel = parseLocalDate(selectedDate).toLocaleDateString(undefined, {
+            weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+        });
+    } else if (timeFilter === 'Week') {
+        const monday = parseLocalDate(selectedDate);
+        const sunday = new Date(monday);
+        sunday.setDate(monday.getDate() + 6);
+
+        const weekNum = getISOWeekNumber(monday);
+
+        displayDateName = `WEEK ${weekNum}`;
+
+        const options = { month: 'short', day: 'numeric' };
+        footerDateLabel = `${monday.toLocaleDateString(undefined, options)} - ${sunday.toLocaleDateString(undefined, options)}, ${sunday.getFullYear()}`;
+    } else if (timeFilter === 'Month') {
+        const d = parseLocalDate(selectedDate);
+        const monthName = d.toLocaleDateString(undefined, { month: 'long' }).toUpperCase();
+        const year = d.getFullYear();
+
+        displayDateName = `${monthName} ${year}`;
+        footerDateLabel = `${d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`;
+    } else if (timeFilter === 'Year') {
+        const d = parseLocalDate(selectedDate);
+        const year = d.getFullYear();
+
+        displayDateName = `${year}`;
+        footerDateLabel = `${year}`;
+    }
+
+
+    const trendTitle = timeFilter === 'Day' ? 'DAILY' : timeFilter === 'Week' ? 'WEEKLY' : timeFilter === 'Month' ? 'MONTHLY' : 'YEARLY';
+
+    return (
+        <View style={styles.chartCard}>
+            <View style={styles.chartHeaderRow}>
+                <View>
+                    <Text style={styles.chartTitleText}>{trendTitle} SPENDING TREND</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={styles.totalAmountText}>
+                            ₹{totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </Text>
+                        <View style={styles.headerDayBadge}>
+                            <Text style={styles.headerDayText}>
+                                {displayDateName}
+                            </Text>
+                        </View>
+                    </View>
+                </View>
+                <View style={[styles.trendBadge, { backgroundColor: expenseChange <= 0 ? '#ECFDF5' : '#FEF2F2' }]}>
+                    <Feather name={expenseChange <= 0 ? "trending-down" : "trending-up"} size={12} color={expenseChange <= 0 ? "#10B981" : "#EF4444"} />
+                    <Text style={[styles.trendBadgeText, { color: expenseChange <= 0 ? "#10B981" : "#EF4444" }]}>
+                        {expenseChange > 0 ? '+' : ''}{expenseChange}%
+                    </Text>
+                </View>
+            </View>
+
+            <View style={[styles.carouselContainer, { height: chartHeight + 60, width: containerWidth }]}>
+                <FlatList
+                    ref={flatListRef}
+                    data={data}
+                    renderItem={renderBar}
+                    keyExtractor={item => item.id}
+                    horizontal
+                    inverted // index 0 (Today/This week) will be on the right
+                    showsHorizontalScrollIndicator={false}
+                    snapToInterval={barSpacing}
+                    snapToAlignment="start"
+                    decelerationRate="fast"
+                    onScroll={handleScroll}
+                    scrollEventThrottle={16}
+                    onScrollBeginDrag={handleScrollBegin}
+                    onMomentumScrollEnd={handleMomentumScrollEnd}
+                    onScrollEndDrag={handleScrollEndDrag}
+                    onEndReached={handleLoadMore}
+                    onEndReachedThreshold={0.5}
+                    ListHeaderComponent={() => <View style={{ width: barSpacing * 3 }} />} // Padding to center Today/This Week
+                    ListFooterComponent={() => (
+                        isMoreLoading ? (
+                            <View style={{ width: barSpacing, justifyContent: 'center', alignItems: 'center' }}>
+                                <ActivityIndicator size="small" color={COLORS.primary} />
+                            </View>
+                        ) : null
+                    )}
+                />
+            </View>
+
+            <View style={{ alignItems: 'center', marginTop: 12 }}>
+                <Text style={{ fontSize: 13, color: COLORS.primary, fontWeight: '700' }}>
+                    {footerDateLabel}
+                </Text>
+            </View>
+        </View>
+    );
+};
+
+const CategoryDonutAndList = ({ pieData, totalSpent }) => {
+    const pieSize = 130;
+    const pieRadius = pieSize / 2;
+    const innerRadius = pieRadius - 18;
+
+    const validPieData = pieData.map(d => ({ ...d, value: isNaN(d.value) ? 0 : d.value }));
+    const arcs = d3Shape.pie().value((item) => item.value)(validPieData);
+
+    return (
+        <View style={{ marginBottom: 24 }}>
+            <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeader}>Category Breakdown</Text>
+                <TouchableOpacity><Text style={styles.seeAllText}>See All</Text></TouchableOpacity>
+            </View>
+
+            <View style={styles.donutCard}>
+                <View style={styles.donutTopSection}>
+                    <View style={styles.donutWrapper}>
+                        {validPieData.length > 0 ? (
+                            <View style={{ width: pieSize, height: pieSize }}>
+                                <Svg width={pieSize} height={pieSize} viewBox={`0 0 ${pieSize} ${pieSize}`}>
+                                    <G x={pieRadius} y={pieRadius}>
+                                        {arcs.map((arc, index) => {
+                                            const arcGenerator = d3Shape.arc()
+                                                .outerRadius(pieRadius)
+                                                .innerRadius(innerRadius)
+                                                .padAngle(0.02)
+                                                .cornerRadius(0);
+
+                                            return (
+                                                <Path
+                                                    key={`arc-${index}`}
+                                                    d={arcGenerator(arc) || ''}
+                                                    fill={pieData[index]?.color || '#CCC'}
+                                                />
+                                            );
+                                        })}
+                                    </G>
+                                </Svg>
+                                <View style={{
+                                    position: 'absolute',
+                                    top: 0,
+                                    left: 0,
+                                    width: '100%',
+                                    height: '100%',
+                                    justifyContent: 'center',
+                                    alignItems: 'center'
+                                }}>
+                                    <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: 'bold', marginBottom: 2 }}>TOTAL</Text>
+                                    <Text style={{ fontSize: 14, color: COLORS.text, fontWeight: 'bold' }}>
+                                        ₹{totalSpent >= 1000 ? (totalSpent / 1000).toFixed(1) + 'k' : totalSpent}
+                                    </Text>
+                                </View>
+                            </View>
+                        ) : (
+                            <View style={[styles.donutPlaceholder, { width: pieSize, height: pieSize, borderRadius: pieRadius }]} />
+                        )}
+                    </View>
+
+                    <View style={styles.pieLegendSide}>
+                        {pieData.map((item, idx) => (
+                            <View key={`leg-${idx}`} style={styles.legendSideItem}>
+                                <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                                <Text style={styles.legendSideLabel} numberOfLines={1}>{item.name}</Text>
+                                <Text style={styles.legendSidePercent}> ({item.percentage}%)</Text>
+                            </View>
+                        ))}
+                    </View>
+                </View>
+
+                <View style={styles.divider} />
+
+                <View style={styles.categoryList}>
+                    {pieData.map((item, index) => {
+                        const iconData = getCategoryIcon(item.name);
+                        return (
+                            <View key={`cat-${index}`} style={styles.categoryRow}>
+                                <View style={[styles.categoryIconBg, { backgroundColor: iconData.bg }]} >
+                                    <MaterialCommunityIcons name={iconData.icon} size={22} color={iconData.color} />
+                                </View>
+                                <View style={styles.categoryTextInfo}>
+                                    <Text style={styles.categoryName}>{item.name}</Text>
+                                    <Text style={styles.categorySubtext}>Expenses for {item.name.toLowerCase()}</Text>
+                                </View>
+                                <View style={styles.categoryValues}>
+                                    <Text style={styles.categoryAmount}>-₹{item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                    <Text style={styles.categorySubPercent}>{item.percentage}%</Text>
+                                </View>
+                            </View>
+                        );
+                    })}
+                    {pieData.length === 0 && (
+                        <Text style={styles.emptyText}>No expenses logged yet</Text>
+                    )}
+                </View>
+            </View>
+        </View>
+    );
+};
+
+const HighlightsCard = () => (
+    <View style={styles.chartCard}>
+        <View style={styles.sectionHeaderRow}>
+            <Text style={styles.sectionHeader}>Highlights</Text>
+            <Text style={styles.autoGenText}>Auto-generated</Text>
+        </View>
+
+        <View style={styles.highlightRow}>
+            <View style={styles.highlightInfo}>
+                <Text style={styles.highlightTitle}>Best spending streak</Text>
+                <Text style={styles.highlightMain}>9 days under your daily limit</Text>
+            </View>
+            <View style={styles.highlightBadge}>
+                <Text style={styles.highlightBadgeText}>Great discipline</Text>
+            </View>
+        </View>
+
+        <View style={styles.dividerLight} />
+
+        <View style={styles.highlightRow}>
+            <View style={styles.highlightInfo}>
+                <Text style={styles.highlightTitle}>Monthly savings rate</Text>
+                <Text style={styles.highlightMain}>20.2% of income saved</Text>
+            </View>
+            <Text style={styles.highlightRightTextPositive}>+4.1% vs avg</Text>
+        </View>
+
+        <View style={styles.dividerLight} />
+
+        <View style={styles.highlightRow}>
+            <View style={styles.highlightInfo}>
+                <Text style={styles.highlightTitle}>Goals on track</Text>
+                <Text style={styles.highlightMain}>3 / 4 financial goals</Text>
+            </View>
+            <Text style={styles.highlightRightTextLink}>Almost there</Text>
+        </View>
+    </View>
+);
 
 const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
     },
-    centerContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: COLORS.background,
-    },
-    loadingText: {
-        marginTop: SPACING.md,
-        color: COLORS.primary,
-        fontWeight: 'bold',
-        letterSpacing: 1,
-    },
-    scrollContent: {
-        paddingBottom: SPACING.xxl * 2,
-    },
-    // Hero Styles
-    heroSection: {
-        alignItems: 'center',
-        paddingVertical: SPACING.xxl,
-        backgroundColor: '#1A362B', // Premium dark green
-        borderBottomLeftRadius: 36,
-        borderBottomRightRadius: 36,
-        elevation: 15,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 15 },
-        shadowOpacity: 0.15,
-        shadowRadius: 20,
-        marginBottom: SPACING.xl,
-        position: 'relative',
-    },
-    proBadgeContainer: {
-        position: 'absolute',
-        top: SPACING.xl,
-        right: SPACING.lg,
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(212, 175, 55, 0.15)',
-        paddingHorizontal: 10,
-        paddingVertical: 4,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-    },
-    proBadgeText: {
-        color: '#D4AF37',
-        fontSize: 10,
-        fontWeight: '900',
-        marginLeft: 4,
-        letterSpacing: 1,
-    },
-    heroIconWrapper: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(212, 175, 55, 0.15)', // Gold tint
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: SPACING.lg,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-    },
-    heroTitle: {
-        fontSize: 26,
-        fontWeight: '800',
-        color: 'white',
-        letterSpacing: 0.5,
-    },
-    dateFilterBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 20,
-        marginTop: SPACING.md,
-        borderWidth: 1,
-        borderColor: 'rgba(255, 255, 255, 0.2)',
-    },
-    dateFilterText: {
-        color: 'white',
-        fontWeight: '600',
-        fontSize: 14,
-        marginRight: 4,
-    },
-    // List Styles
-    listContainer: {
-        paddingHorizontal: SPACING.lg,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        marginBottom: SPACING.md,
-        marginTop: SPACING.md,
-        marginLeft: SPACING.xs,
-    },
-    chartCard: {
-        backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.lg,
-        padding: 16,
-        marginBottom: SPACING.lg,
-        elevation: 8,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 15,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
-        alignItems: 'center',
-        justifyContent: 'center',
-        overflow: 'hidden'
-    },
-    emptyContainer: {
-        padding: SPACING.xl,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
-    emptyText: {
-        color: COLORS.textMuted,
-        fontStyle: 'italic',
-        fontSize: 14,
-    },
-    // Donut Styles
-    donutContainer: {
-        width: '100%',
-        alignItems: 'center',
-    },
-    donutChartWrapper: {
-        marginTop: SPACING.md,
-        marginBottom: SPACING.lg,
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: COLORS.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        elevation: 4,
-    },
-    customLegendContainer: {
-        width: '100%',
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
-        paddingHorizontal: SPACING.sm,
-        marginTop: SPACING.sm,
-    },
-    legendItem: {
-        width: '48%', // Allow 2 items per row
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: SPACING.md,
-        backgroundColor: 'rgba(0,0,0,0.02)',
-        padding: 8,
-        borderRadius: 8,
-    },
-    legendColorBox: {
-        width: 14,
-        height: 14,
-        borderRadius: 4,
-        marginRight: 10,
-    },
-    legendTextWrapper: {
-        flex: 1,
-    },
-    legendLabel: {
-        fontSize: 12,
-        color: COLORS.textMuted,
-        fontWeight: '500',
-    },
-    legendValue: {
-        fontSize: 14,
-        color: COLORS.text,
-        fontWeight: 'bold',
-        marginTop: 2,
-    },
-    // Bar Chart Styles
-    barChartContainer: {
-        width: '100%',
-        paddingVertical: SPACING.sm,
-    },
-    barRow: {
-        flexDirection: 'column',
-    },
-    barLabelWrapper: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    barLabel: {
-        fontSize: 14,
-        color: COLORS.text,
-        fontWeight: 'bold',
-        marginLeft: 4,
-    },
-    barTrack: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        width: '100%',
-    },
-    barFill: {
-        height: 18,
-        borderRadius: 9,
-    },
-    barValueText: {
-        fontSize: 14,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        marginLeft: 12,
-    },
-    barDivider: {
-        height: 1,
-        backgroundColor: 'rgba(0,0,0,0.05)',
-        width: '100%',
-        marginVertical: SPACING.md,
-    },
-    // Modal Styles
-    modalOverlay: {
-        flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        justifyContent: 'center',
-        alignItems: 'center',
-    },
-    modalContent: {
-        backgroundColor: COLORS.card,
-        borderRadius: 20,
-        padding: SPACING.lg,
-        width: '85%',
-        elevation: 10,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.2,
-        shadowRadius: 10,
-    },
-    modalHeader: {
+    header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: SPACING.md,
+        paddingHorizontal: 20,
+        paddingTop: 16,
+        paddingBottom: 16,
     },
-    modalTitle: {
+    headerTitle: {
         fontSize: 20,
         fontWeight: 'bold',
         color: COLORS.text,
     },
-    yearSelector: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
+    calendarBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        justifyContent: 'center',
         alignItems: 'center',
-        paddingVertical: SPACING.md,
-        borderBottomWidth: 1,
-        borderBottomColor: COLORS.border,
-        marginBottom: SPACING.md,
     },
-    yearText: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: COLORS.text,
+    scrollContent: {
+        paddingHorizontal: 20,
+        paddingBottom: 100,
     },
-    monthGrid: {
+    filterContainer: {
         flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'space-between',
+        backgroundColor: '#F3F4F6',
+        borderRadius: 12,
+        padding: 4,
+        marginBottom: 20,
+        height: 44,
     },
-    monthItem: {
-        width: '30%',
-        paddingVertical: 12,
+    filterBtn: {
+        flex: 1,
+        justifyContent: 'center',
         alignItems: 'center',
-        borderRadius: 10,
-        marginBottom: SPACING.md,
-        backgroundColor: 'rgba(0,0,0,0.03)',
+        borderRadius: 8,
     },
-    monthItemSelected: {
-        backgroundColor: COLORS.primary,
+    filterBtnActive: {
+        backgroundColor: COLORS.card,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.1,
+        shadowRadius: 2,
+        elevation: 2,
     },
-    monthItemText: {
-        fontSize: 14,
+    filterText: {
+        fontSize: 13,
         fontWeight: '600',
         color: COLORS.textMuted,
     },
-    monthItemTextSelected: {
-        color: 'white',
+    filterTextActive: {
+        color: COLORS.text,
         fontWeight: 'bold',
     },
-    // Footer Styles
-    footerContainer: {
+    savingsCard: {
+        backgroundColor: COLORS.card,
+        borderRadius: 16,
+        padding: 20,
+        marginBottom: 24,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+    },
+    savingsTitleText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: COLORS.textMuted,
+        marginBottom: 8,
+    },
+    savingsAmountRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: COLORS.card,
-        marginVertical: SPACING.xl,
-        padding: SPACING.lg,
-        borderRadius: BORDER_RADIUS.lg,
-        elevation: 10,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.1,
-        shadowRadius: 15,
-        borderLeftWidth: 4,
-        borderLeftColor: '#D4AF37', // Gold highlight
+        justifyContent: 'space-between',
+        marginBottom: 24,
     },
-    footerIconWrapper: {
-        width: 48,
-        height: 48,
-        borderRadius: 24,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: SPACING.md,
-    },
-    footerTextWrapper: {
-        flex: 1,
-    },
-    footerTitle: {
-        fontSize: 16,
+    savingsAmountText: {
+        fontSize: 32,
         fontWeight: 'bold',
+        color: COLORS.text,
+    },
+    savingsBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#ECFDF5',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    savingsBadgeText: {
+        color: '#10B981',
+        fontSize: 10,
+        fontWeight: 'bold',
+        marginLeft: 4,
+    },
+    savingsSplitRow: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    savingsSplitBox: {
+        flex: 1,
+        padding: 16,
+        borderRadius: 12,
+    },
+    splitBoxTitle: {
+        fontSize: 11,
+        color: COLORS.textMuted,
+        marginBottom: 6,
+    },
+    splitBoxAmount: {
+        fontSize: 16,
+        fontWeight: '700',
         color: COLORS.text,
         marginBottom: 4,
     },
-    footerMessage: {
-        fontSize: 13,
+    splitBoxSubtextPositive: {
+        fontSize: 10,
+        color: '#10B981',
+        fontWeight: '600',
+    },
+    splitBoxSubtextNegative: {
+        fontSize: 10,
+        color: '#EF4444',
+        fontWeight: '600',
+    },
+    chartCard: {
+        backgroundColor: COLORS.card,
+        borderRadius: 16,
+        padding: 20,
+        marginBottom: 24,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+    },
+    chartHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'flex-start',
+        marginBottom: 20,
+    },
+    chartTitleText: {
+        fontSize: 11,
+        fontWeight: '700',
         color: COLORS.textMuted,
-        lineHeight: 18,
-    }
+        letterSpacing: 0.5,
+        marginBottom: 4,
+    },
+    totalAmountText: {
+        fontSize: 26,
+        fontWeight: '800',
+        color: COLORS.text,
+    },
+    trendBadge: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 12,
+    },
+    trendBadgeText: {
+        fontSize: 11,
+        fontWeight: 'bold',
+        marginLeft: 4,
+    },
+    carouselContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 10,
+        alignSelf: 'center',
+    },
+    headerDayBadge: {
+        backgroundColor: '#F3F4F6',
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 6,
+        marginLeft: 10,
+    },
+    headerDayText: {
+        fontSize: 11,
+        color: COLORS.textMuted,
+        fontWeight: '700',
+        letterSpacing: 0.5,
+    },
+    sectionHeaderRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    sectionHeader: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    seeAllText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: COLORS.primary,
+    },
+    donutCard: {
+        backgroundColor: COLORS.card,
+        borderRadius: 16,
+        padding: 20,
+        borderWidth: 1,
+        borderColor: COLORS.border,
+    },
+    donutTopSection: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        marginBottom: 20,
+    },
+    donutWrapper: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        flex: 1.2,
+    },
+    donutPlaceholder: {
+        backgroundColor: COLORS.border,
+        borderWidth: 14,
+        borderColor: '#E5E7EB',
+    },
+    pieLegendSide: {
+        flex: 1,
+        paddingLeft: 10,
+    },
+    legendSideItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    legendDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        marginRight: 8,
+    },
+    legendSideLabel: {
+        fontSize: 12,
+        color: COLORS.text,
+        fontWeight: '500',
+        flex: 1,
+    },
+    legendSidePercent: {
+        fontSize: 12,
+        color: COLORS.textMuted,
+    },
+    divider: {
+        height: 1,
+        backgroundColor: COLORS.border,
+        marginVertical: 16,
+    },
+    dividerLight: {
+        height: 1,
+        backgroundColor: COLORS.border,
+        marginVertical: 8,
+    },
+    categoryList: {
+        marginTop: 5,
+    },
+    categoryRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
+    },
+    categoryIconBg: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginRight: 12,
+    },
+    categoryTextInfo: {
+        flex: 1,
+    },
+    categoryName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: COLORS.text,
+        marginBottom: 2,
+    },
+    categorySubtext: {
+        fontSize: 12,
+        color: COLORS.textMuted,
+    },
+    categoryValues: {
+        alignItems: 'flex-end',
+    },
+    categoryAmount: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: COLORS.text,
+        marginBottom: 2,
+    },
+    categorySubPercent: {
+        fontSize: 12,
+        color: COLORS.textMuted,
+    },
+    emptyText: {
+        textAlign: 'center',
+        color: COLORS.textMuted,
+        fontStyle: 'italic',
+        padding: 20,
+    },
+    highlightRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 12,
+    },
+    highlightInfo: {
+        flex: 1,
+    },
+    highlightTitle: {
+        fontSize: 12,
+        color: COLORS.textMuted,
+        marginBottom: 4,
+    },
+    highlightMain: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: COLORS.text,
+    },
+    highlightBadge: {
+        backgroundColor: '#ECFDF5',
+        paddingHorizontal: 10,
+        paddingVertical: 6,
+        borderRadius: 12,
+    },
+    highlightBadgeText: {
+        color: '#10B981',
+        fontSize: 11,
+        fontWeight: '700',
+    },
+    highlightRightTextPositive: {
+        color: '#10B981',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    highlightRightTextLink: {
+        color: COLORS.primary,
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    autoGenText: {
+        fontSize: 11,
+        color: COLORS.textMuted,
+    },
+    // Bar Chart Styles
+    barContainer: {
+        alignItems: 'center',
+        justifyContent: 'flex-end',
+        height: '100%',
+    },
+    barWrapper: {
+        flex: 1,
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        marginBottom: 8,
+        backgroundColor: '#F3F4F6', // Subtle track background
+        borderRadius: 20,
+        width: '45%', // Narrower for professional look
+        overflow: 'hidden',
+    },
+    barFill: {
+        width: '100%',
+        borderRadius: 20,
+    },
+    barLabel: {
+        fontSize: 10,
+        textAlign: 'center',
+    },
 });
 
 export default ChartsScreen;

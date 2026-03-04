@@ -1,78 +1,136 @@
-// src/screens/DashboardScreen.js
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions, Image, Modal, DeviceEventEmitter } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import StatCard from '../components/StatCard';
-import TransactionItem from '../components/TransactionItem';
-import { MaterialIcons } from '@expo/vector-icons';
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+import { COLORS, SPACING } from '../theme/theme';
+import { Feather, MaterialIcons, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import CreativeLoader from '../components/CreativeLoader';
+import DashboardSkeleton from '../components/DashboardSkeleton';
 
 const { width } = Dimensions.get('window');
 
-const FEATURES = [
-    { id: 'charts', label: 'Charts', icon: 'pie-chart-outline', screen: 'Charts', color: '#4E7A5E' },
-    { id: 'reports', label: 'Reports', icon: 'description', screen: 'Reports', color: '#E88D67' },
-    { id: 'budgets', label: 'Budgets', icon: 'account-balance-wallet', screen: 'Budgets', color: '#85ADC8' },
-    { id: 'goals', label: 'Goals', icon: 'stars', screen: 'Goals', color: '#D4AF37' },
-    { id: 'recurring', label: 'Auto', icon: 'sync', screen: 'Recurring', color: '#9B6B9E' },
-    { id: 'history', label: 'History', icon: 'history', screen: 'TransactionList', color: '#7E7E7E' },
-    { id: 'insights', label: 'Insights', icon: 'lightbulb-outline', screen: 'Insights', color: '#83B692' },
-    { id: 'export', label: 'Export', icon: 'file-download', screen: 'Export', color: '#4A90E2' },
-];
+const getCategoryStyles = (category) => {
+    const cat = category?.toLowerCase() || '';
+    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF3C7', fg: '#F59E0B', icon: 'food-fork-drink' };
+    }
+    if (cat.includes('grocer')) {
+        return { family: 'MaterialCommunityIcons', bg: '#ECFCCB', fg: '#84CC16', icon: 'cart-outline' };
+    }
+    if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
+        return { family: 'MaterialCommunityIcons', bg: '#DBEAFE', fg: '#3B82F6', icon: 'home-city-outline' };
+    }
+    if (cat.includes('transport') || cat.includes('car')) {
+        return { family: 'MaterialCommunityIcons', bg: '#EDE9FE', fg: '#8B5CF6', icon: 'car-outline' };
+    }
+    if (cat.includes('fuel') || cat.includes('gas')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFE4E6', fg: '#F43F5E', icon: 'gas-station' };
+    }
+    if (cat.includes('travel')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFEDD5', fg: '#F97316', icon: 'airplane' };
+    }
+    if (cat.includes('utilit') || cat.includes('bill')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0F2FE', fg: '#0284C7', icon: 'receipt' };
+    }
+    if (cat.includes('entertain') || cat.includes('movie')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FCE7F3', fg: '#EC4899', icon: 'movie-outline' };
+    }
+    if (cat.includes('shop')) {
+        return { family: 'MaterialCommunityIcons', bg: '#CCFBF1', fg: '#14B8A6', icon: 'shopping-outline' };
+    }
+    if (cat.includes('health') || cat.includes('medical')) {
+        return { family: 'MaterialCommunityIcons', bg: '#D1FAE5', fg: '#10B981', icon: 'hospital-box-outline' };
+    }
+    if (cat.includes('educat')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF9C3', fg: '#EAB308', icon: 'school-outline' };
+    }
+    if (cat.includes('salary') || cat.includes('income')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0E7FF', fg: '#6366F1', icon: 'cash-multiple' };
+    }
+    if (cat.includes('invest')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F3E8FF', fg: '#A855F7', icon: 'chart-line' };
+    }
+    return { family: 'MaterialCommunityIcons', bg: '#F3F4F6', fg: '#6B7280', icon: 'dots-horizontal' };
+};
+
+const formatCurrency = (amount) => {
+    return Number(amount).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+};
 
 const DashboardScreen = ({ navigation }) => {
-    const { user, logout } = useAuth();
-    const now = new Date();
-    const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
-    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+    const { user } = useAuth();
     const [stats, setStats] = useState({ balance: 0, income: 0, expenses: 0 });
     const [transactions, setTransactions] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-    const [fetchError, setFetchError] = useState(null);
-    const [isBalanceVisible, setIsBalanceVisible] = useState(false); // Hidden by default for privacy
+    const [profile, setProfile] = useState({});
+
+    // Date Picker Modal State
+    const [isDatePickerVisible, setDatePickerVisible] = useState(false);
+    const [tempMonth, setTempMonth] = useState(new Date().getMonth() + 1);
+    const [tempYear, setTempYear] = useState(new Date().getFullYear());
+
+    const now = new Date();
+    const [selectedMonth, setSelectedMonth] = useState(now.getMonth() + 1);
+    const [selectedYear, setSelectedYear] = useState(now.getFullYear());
+
+    const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const applyDateFilter = () => {
+        setSelectedMonth(tempMonth);
+        setSelectedYear(tempYear);
+        setDatePickerVisible(false);
+    };
+
+    const openDatePicker = () => {
+        setTempMonth(selectedMonth);
+        setTempYear(selectedYear);
+        setDatePickerVisible(true);
+    };
 
     const fetchData = useCallback(async () => {
-        if (!user) return;
-
         try {
-            const userId = String(user);
-            console.log('[Dashboard] Fetching data for user:', userId);
+            setLoading(true);
+            const userId = await user; // Assuming user in context is the userId from SecureStore
 
-            // Fetch Stats and Recent Transactions (using limit 3 like web)
-            const statsParams = { month: selectedMonth, year: selectedYear };
-
-            const [statsRes, transRes] = await Promise.all([
-                api.get(`/api/transactions/monthly_summary/${userId}`, { params: statsParams }),
-                api.get('/api/transactions', { params: { user_id: userId, limit: 3 } })
+            // Run API calls in parallel for better performance
+            const [profileRes, statsRes, transRes] = await Promise.all([
+                api.get('/auth/me'),
+                api.get(`/api/transactions/monthly_summary/${userId}`, {
+                    params: { month: selectedMonth, year: selectedYear }
+                }),
+                api.get('/api/transactions', {
+                    params: { user_id: userId, limit: 5 }
+                })
             ]);
 
-            if (statsRes.data?.success) {
-                const statsData = statsRes.data.data || {};
+            // Handle Profile
+            if (profileRes.data.success) {
+                setProfile(profileRes.data.data || {});
+            }
+
+            // Handle Stats
+            if (statsRes.data.success) {
+                const data = statsRes.data.data;
                 setStats({
-                    balance: statsData.netBalance || 0,
-                    income: statsData.totalIncome || 0,
-                    expenses: statsData.totalExpenses || 0
+                    balance: data.netBalance || 0,
+                    income: data.totalIncome || 0,
+                    expenses: data.totalExpenses || 0
                 });
             }
 
-            // Web-style robust mapping
+            // Handle Transactions
             const transBody = transRes.data;
             if (transBody) {
                 const data = transBody.data || transBody;
-                const loadedTransactions = Array.isArray(data.transactions) ? data.transactions : [];
-                console.log(`[Dashboard] Sync complete: ${loadedTransactions.length} items.`);
-                setTransactions(loadedTransactions);
-                setFetchError(null);
+                setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
             }
-        } catch (error) {
-            const errorMsg = error.response?.data?.message || error.message;
-            console.log('[Dashboard Fetch Error]:', errorMsg);
-            setFetchError(errorMsg);
+        } catch (err) {
+            console.log('[Dashboard Fetch Error]:', err?.message);
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -81,195 +139,228 @@ const DashboardScreen = ({ navigation }) => {
 
     useEffect(() => {
         fetchData();
+
+        // Listen for transaction updates (add, edit, delete)
+        const subscription = DeviceEventEmitter.addListener('refresh_transactions', () => {
+            fetchData();
+        });
+
+        return () => {
+            subscription.remove();
+        };
     }, [fetchData]);
+
+    const getGreeting = () => {
+        const hour = new Date().getHours();
+        if (hour < 12) return 'Good Morning,';
+        if (hour < 17) return 'Good Afternoon,';
+        return 'Good Evening,';
+    };
 
     const onRefresh = () => {
         setRefreshing(true);
         fetchData();
     };
 
-    if (loading && !refreshing) {
-        return (
-            <View style={styles.loadingContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+    const renderActionBtn = (icon, label, onPress) => (
+        <TouchableOpacity style={styles.actionBtn} onPress={onPress}>
+            <View style={styles.actionIconContainer}>
+                <Feather name={icon} size={24} color="#1E232C" />
             </View>
-        );
-    }
+            <Text style={styles.actionLabel}>{label}</Text>
+        </TouchableOpacity>
+    );
 
     return (
-        <SafeAreaView style={styles.container} edges={['left', 'right', 'bottom']}>
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                refreshControl={
-                    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />
-                }
-            >
-                <View style={styles.header}>
-                    <View>
-                        <Text style={styles.welcomeText}>Hello Zen User,</Text>
-                        <Text style={styles.headerTitle}>Financial Zen</Text>
-                    </View>
-                </View>
-
-                {/* Hero Balance Card */}
-                <View style={[styles.heroCard, { backgroundColor: '#1A362B' }]}>
-                    <View style={styles.heroGlow} />
-                    <View style={styles.heroTopRow}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                            <Text style={styles.balanceLabel}>TOTAL BALANCE</Text>
-                            <TouchableOpacity
-                                onPress={() => setIsBalanceVisible(!isBalanceVisible)}
-                                style={{ marginLeft: 8, padding: 4 }}
-                            >
-                                <MaterialIcons
-                                    name={isBalanceVisible ? "visibility" : "visibility-off"}
-                                    size={16}
-                                    color="rgba(255,255,255,0.7)"
-                                />
-                            </TouchableOpacity>
-                        </View>
-                        <View style={styles.proBadge}>
-                            <MaterialIcons name="workspace-premium" size={12} color="#D4AF37" />
-                            <Text style={styles.proText}>PRO</Text>
-                        </View>
-                    </View>
-                    <Text style={styles.balanceValue}>
-                        {isBalanceVisible ? `₹${String(stats.balance)}` : '₹••••••'}
-                    </Text>
-
-                    <View style={styles.heroFooter}>
-                        <View style={styles.heroFooterItem}>
-                            <MaterialIcons name="verified" size={14} color="rgba(255,255,255,0.8)" />
-                            <Text style={styles.heroFooterText}>Zen Premium Active</Text>
-                        </View>
-                        <View style={styles.heroDivider} />
-                        <Text style={styles.heroFooterText}>On Track</Text>
-                    </View>
-                </View>
-
-                {/* Time Filter */}
-                <View style={styles.filterContainer}>
-                    <View style={styles.yearRow}>
-                        <TouchableOpacity onPress={() => setSelectedYear(y => y - 1)} style={styles.yearArrow}>
-                            <MaterialIcons name="chevron-left" size={20} color={COLORS.textMuted} />
-                        </TouchableOpacity>
-                        <Text style={styles.yearText}>{selectedYear}</Text>
-                        <TouchableOpacity onPress={() => setSelectedYear(y => y + 1)} style={styles.yearArrow}>
-                            <MaterialIcons name="chevron-right" size={20} color={COLORS.textMuted} />
-                        </TouchableOpacity>
-                    </View>
-                    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.monthScroll} contentContainerStyle={styles.monthScrollContent}>
-                        {MONTHS.map((m, i) => (
-                            <TouchableOpacity
-                                key={m}
-                                style={[styles.monthChip, selectedMonth === i + 1 && styles.activeMonthChip]}
-                                onPress={() => setSelectedMonth(i + 1)}
-                            >
-                                <Text style={[styles.monthText, selectedMonth === i + 1 && styles.activeMonthText]}>
-                                    {m}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
-                    </ScrollView>
-                </View>
-
-                <View style={styles.statsGrid}>
-                    <StatCard
-                        label="Monthly Income"
-                        value={isBalanceVisible ? `₹${String(stats.income)}` : '₹••••'}
-                        color={COLORS.success}
-                        icon="arrow-downward"
-                    />
-                    <StatCard
-                        label="Monthly Expenses"
-                        value={isBalanceVisible ? `₹${String(Math.abs(stats.expenses))}` : '₹••••'}
-                        color={COLORS.danger}
-                        icon="arrow-upward"
-                    />
-                </View>
-
-                <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>App Features</Text>
-                </View>
-
-                <View style={styles.featureGrid}>
-                    {FEATURES.map((feature) => (
-                        <TouchableOpacity
-                            key={feature.id}
-                            style={styles.featureItem}
-                            onPress={() => navigation.navigate(feature.screen, {
-                                month: selectedMonth,
-                                year: selectedYear
-                            })}
-                            activeOpacity={0.7}
-                        >
-                            <View style={[styles.featureIconContainer, { backgroundColor: `${feature.color}15` }]}>
-                                <MaterialIcons name={feature.icon} size={22} color={feature.color} />
-                            </View>
-                            <Text style={styles.featureLabel} numberOfLines={1}>{feature.label}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <View style={styles.sectionHeader}>
-                    <Text style={styles.sectionTitle}>Recent Activity</Text>
-                    <TouchableOpacity onPress={() => navigation.navigate('TransactionList', { month: selectedMonth, year: selectedYear })}>
-                        <Text style={styles.seeAll}>See All</Text>
-                    </TouchableOpacity>
-                </View>
-
-                {fetchError ? (
-                    <View style={styles.errorState}>
-                        <MaterialIcons name="error-outline" size={48} color={COLORS.danger} />
-                        <Text style={styles.errorText}>Data sync paused</Text>
-                        <Text style={styles.errorSubtext}>{fetchError}</Text>
-                        <TouchableOpacity style={styles.retryBtn} onPress={onRefresh}>
-                            <Text style={styles.retryText}>Tap to Retry</Text>
-                        </TouchableOpacity>
-                    </View>
-                ) : transactions.length > 0 ? (
-                    transactions.map((item, index) => (
-                        <TransactionItem key={item.id || String(index)} transaction={item} />
-                    ))
-                ) : (
-                    <View style={styles.emptyState}>
-                        <View style={styles.emptyStateIcon}>
-                            <MaterialIcons name="auto-awesome" size={32} color={COLORS.primary} style={{ opacity: 0.3 }} />
-                        </View>
-                        <Text style={styles.emptyText}>No transactions yet.</Text>
-                        <Text style={styles.emptySubtext}>Your Zen journey starts with your first entry!</Text>
-                    </View>
-                )}
-
-                {/* Branding Footer Section */}
-                <View style={styles.brandingSection}>
-                    <Text style={styles.brandingHashtag}>#Paisaatracker</Text>
-                    <View style={styles.brandingRow}>
-                        <Text style={styles.brandingIcon}>🇮🇳</Text>
-                        <Text style={styles.brandingText}>Made for India</Text>
-                    </View>
-                    <View style={styles.brandingRow}>
-                        <Text style={styles.brandingIcon}>❤️</Text>
-                        <Text style={styles.brandingText}>Crafted with Zen</Text>
-                    </View>
-                </View>
-
-                {/* Extra padding for Fixed Footer */}
-                <View style={{ height: 120 }} />
-            </ScrollView>
-
-            <View style={styles.footer}>
+        <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
+            {/* Fixed Header */}
+            <View style={[styles.header, { paddingHorizontal: SPACING.lg, marginTop: SPACING.md }]}>
                 <TouchableOpacity
-                    style={styles.addEntryBtn}
-                    onPress={() => navigation.navigate('AddTransaction')}
-                    activeOpacity={0.9}
+                    style={styles.userInfo}
+                    onPress={() => navigation.navigate('Profile')}
+                    activeOpacity={0.7}
                 >
-                    <View style={styles.btnContent}>
-                        <MaterialIcons name="add" size={24} color="white" />
-                        <Text style={styles.addEntryText}>Add New Entry</Text>
+                    <View style={styles.avatarPlaceholder}>
+                        <Text style={styles.avatarLetter}>
+                            {profile.display_name?.charAt(0).toUpperCase() || profile.email?.charAt(0).toUpperCase() || '?'}
+                        </Text>
+                    </View>
+                    <View>
+                        <Text style={styles.welcomeText}>{getGreeting()}</Text>
+                        <Text style={styles.userName}>{profile.display_name || 'Zen User'}</Text>
                     </View>
                 </TouchableOpacity>
+                <TouchableOpacity style={styles.notificationBtn}>
+                    <Feather name="bell" size={20} color="#1E232C" />
+                </TouchableOpacity>
             </View>
+
+            <ScrollView
+                contentContainerStyle={[styles.scrollContent, loading && { flex: 1, justifyContent: 'center' }]}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primaryBlue]} />}
+                showsVerticalScrollIndicator={false}
+            >
+                {loading ? (
+                    <DashboardSkeleton />
+                ) : (
+                    <>
+                        {/* Hero balance card */}
+                        <View style={styles.heroCard}>
+                            <View style={styles.heroHeaderRow}>
+                                <Text style={styles.balanceLabel}>Total Balance</Text>
+                                <TouchableOpacity
+                                    style={styles.dateFilterBtn}
+                                    onPress={openDatePicker}
+                                    activeOpacity={0.7}
+                                >
+                                    <Text style={styles.dateFilterText}>
+                                        {MONTH_LABELS[selectedMonth - 1]} {selectedYear}
+                                    </Text>
+                                    <Feather name="chevron-down" size={16} color="#FFFFFF" style={{ marginLeft: 4 }} />
+                                </TouchableOpacity>
+                            </View>
+                            <Text style={styles.balanceValue}>₹ {formatCurrency(stats.balance)}</Text>
+
+                            <View style={styles.statsRow}>
+                                <View style={styles.statBox}>
+                                    <View style={[styles.statIconWrap, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                                        <Feather name="arrow-down-left" size={16} color="#FFFFFF" />
+                                    </View>
+                                    <View style={styles.statTexts}>
+                                        <Text style={styles.statLabel}>Income</Text>
+                                        <Text style={styles.statAmount}>₹ {formatCurrency(stats.income)}</Text>
+                                    </View>
+                                </View>
+                                <View style={styles.statBox}>
+                                    <View style={[styles.statIconWrap, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
+                                        <Feather name="arrow-up-right" size={16} color="#FFFFFF" />
+                                    </View>
+                                    <View style={styles.statTexts}>
+                                        <Text style={styles.statLabel}>Expense</Text>
+                                        <Text style={styles.statAmount}>₹ {formatCurrency(Math.abs(stats.expenses))}</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        </View>
+
+                        {/* Quick Actions */}
+                        <View style={styles.actionsRow}>
+                            {renderActionBtn('send', 'Send', () => { })}
+                            {renderActionBtn('download', 'Receive', () => { })}
+                            {renderActionBtn('plus', 'Add Money', () => { })}
+                            {renderActionBtn('more-horizontal', 'More', () => { })}
+                        </View>
+
+                        {/* Recent Activity Header */}
+                        <View style={styles.sectionHeader}>
+                            <Text style={styles.sectionTitle}>Recent Activity</Text>
+                            <TouchableOpacity onPress={() => navigation.navigate('TransactionList')}>
+                                <Text style={styles.seeAll}>See All</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Transactions List */}
+                        <View style={styles.transactionsContainer}>
+                            {transactions.length > 0 ? (
+                                transactions.map((item, index) => {
+                                    const styleConfig = getCategoryStyles(item.category_name || item.category);
+                                    const isIncome = item.type === 'income' || item.amount > 0;
+                                    return (
+                                        <TouchableOpacity
+                                            key={`${item.id}-${index}`}
+                                            style={styles.transactionCard}
+                                            onPress={() => navigation.navigate('TransactionDetail', { transaction: item })}
+                                        >
+                                            <View style={[styles.transactionIconBg, { backgroundColor: styleConfig.bg }]}>
+                                                {styleConfig.family === 'Ionicons' ? (
+                                                    <Ionicons name={styleConfig.icon} size={20} color={styleConfig.fg} />
+                                                ) : styleConfig.family === 'MaterialCommunityIcons' ? (
+                                                    <MaterialCommunityIcons name={styleConfig.icon} size={20} color={styleConfig.fg} />
+                                                ) : (
+                                                    <Feather name={styleConfig.icon} size={20} color={styleConfig.fg} />
+                                                )}
+                                            </View>
+                                            <View style={styles.transactionDetails}>
+                                                <Text style={styles.transactionTitle} numberOfLines={1}>
+                                                    {item.title || item.description || item.category_name || item.category || 'Transaction'}
+                                                </Text>
+                                                <Text style={styles.transactionDate}>
+                                                    {new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                                                </Text>
+                                            </View>
+                                            <View style={styles.transactionAmounts}>
+                                                <Text style={[styles.transactionValue, { color: isIncome ? COLORS.iconFgGreen : '#1E232C' }]}>
+                                                    {isIncome ? '+' : '-'}₹ {formatCurrency(Math.abs(item.amount))}
+                                                </Text>
+                                                <Text style={styles.transactionCategory}>{item.category_name || item.category}</Text>
+                                            </View>
+                                        </TouchableOpacity>
+                                    );
+                                })
+                            ) : (
+                                <View style={{ alignItems: 'center', paddingVertical: 20 }}>
+                                    <Text style={{ color: COLORS.textMuted }}>No activity found for this month.</Text>
+                                </View>
+                            )}
+                        </View>
+
+                        {/* Spacing for Tab Bar and Floating Button */}
+                        <View style={{ height: 100 }} />
+                    </>
+                )}
+            </ScrollView>
+
+            {/* Custom Date Picker Modal */}
+            <Modal
+                visible={isDatePickerVisible}
+                transparent={true}
+                animationType="slide"
+                onRequestClose={() => setDatePickerVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <View style={styles.modalHeader}>
+                            <Text style={styles.modalTitle}>Select Month</Text>
+                            <TouchableOpacity onPress={() => setDatePickerVisible(false)}>
+                                <Feather name="x" size={24} color={COLORS.textMuted} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Year Selector */}
+                        <View style={styles.yearSelector}>
+                            <TouchableOpacity onPress={() => setTempYear(y => y - 1)} style={styles.yearArrow}>
+                                <Feather name="chevron-left" size={24} color="#1E232C" />
+                            </TouchableOpacity>
+                            <Text style={styles.yearText}>{tempYear}</Text>
+                            <TouchableOpacity onPress={() => setTempYear(y => y + 1)} style={styles.yearArrow}>
+                                <Feather name="chevron-right" size={24} color="#1E232C" />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Month Grid */}
+                        <View style={styles.monthGrid}>
+                            {MONTH_LABELS.map((m, i) => {
+                                const isActive = tempMonth === i + 1;
+                                return (
+                                    <TouchableOpacity
+                                        key={m}
+                                        style={[styles.monthChip, isActive && styles.activeMonthChip]}
+                                        onPress={() => setTempMonth(i + 1)}
+                                    >
+                                        <Text style={[styles.monthText, isActive && styles.activeMonthText]}>
+                                            {m}
+                                        </Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
+
+                        <TouchableOpacity style={styles.applyBtn} onPress={applyDateFilter}>
+                            <Text style={styles.applyBtnText}>Apply Filter</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -277,370 +368,303 @@ const DashboardScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F5F6F8', // Lighter background conforming to image 1
     },
     scrollContent: {
-        padding: SPACING.lg,
-        paddingTop: SPACING.xs, // Reduced to bring content higher
-    },
-    loadingContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: COLORS.background,
+        paddingHorizontal: SPACING.lg,
+        paddingTop: 0, // Removed top padding as header is now fixed
     },
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: SPACING.md, // Reduced from xl
-        marginTop: 0, // Reduced from sm
+        marginBottom: SPACING.lg, // Reduced margin
+    },
+    userInfo: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    avatarPlaceholder: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: '#2ABB8C', // Matches primary blue
+        marginRight: 12,
+        overflow: 'hidden',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    avatarLetter: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#FFFFFF',
     },
     welcomeText: {
-        fontSize: 14,
+        fontSize: 13,
         color: COLORS.textMuted,
         fontWeight: '500',
         marginBottom: 2,
     },
-    headerTitle: {
-        fontSize: 24,
+    userName: {
+        fontSize: 18,
         fontWeight: 'bold',
-        color: COLORS.primary,
-        letterSpacing: -0.5,
+        color: '#1E232C',
+    },
+    notificationBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 22,
+        backgroundColor: '#FFFFFF',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 5,
+        elevation: 2,
     },
     heroCard: {
-        backgroundColor: COLORS.primary,
-        borderRadius: 28,
+        backgroundColor: '#2ABB8C', // Cyan/Blue matching image 1
+        borderRadius: 24,
         padding: 24,
+        paddingBottom: 0, // Padding bottom is handled by the stats row
         marginBottom: SPACING.xl,
         overflow: 'hidden',
-        elevation: 12,
-        shadowColor: COLORS.primary,
-        shadowOffset: { width: 0, height: 12 },
-        shadowOpacity: 0.3,
-        shadowRadius: 16,
     },
-    heroGlow: {
-        position: 'absolute',
-        top: -50,
-        right: -50,
-        width: 150,
-        height: 150,
-        borderRadius: 75,
-        backgroundColor: 'rgba(255,255,255,0.1)',
-    },
-    heroTopRow: {
+    heroHeaderRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: 8,
-    },
-    proBadge: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(212, 175, 55, 0.2)', // Soft gold
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.4)',
-    },
-    proText: {
-        color: '#D4AF37', // Gold text
-        fontSize: 10,
-        fontWeight: 'bold',
-        marginLeft: 4,
-        letterSpacing: 1,
     },
     balanceLabel: {
         fontSize: 14,
-        color: 'rgba(255,255,255,0.7)',
+        color: 'rgba(255,255,255,0.85)',
         fontWeight: '600',
-        textTransform: 'uppercase',
-        letterSpacing: 1.2,
+    },
+    dateFilterBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255,255,255,0.2)',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 16,
+    },
+    dateFilterText: {
+        color: '#FFFFFF',
+        fontSize: 13,
+        fontWeight: 'bold',
     },
     balanceValue: {
-        fontSize: 42,
+        fontSize: 36,
         fontWeight: 'bold',
-        color: 'white',
-        marginVertical: 12,
-        letterSpacing: -1,
-    },
-    heroFooter: {
-        flexDirection: 'row',
-        alignItems: 'center',
+        color: '#FFFFFF',
         marginTop: 8,
-        paddingTop: 16,
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(255,255,255,0.1)',
+        marginBottom: 24,
     },
-    heroFooterItem: {
+    statsRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        backgroundColor: 'rgba(255,255,255,0.15)', // Lighter blue bar at bottom
+        marginHorizontal: -24, // Stretch to edges
+        paddingHorizontal: 24,
+        paddingVertical: 16,
+    },
+    statBox: {
         flexDirection: 'row',
         alignItems: 'center',
+        flex: 1,
     },
-    heroFooterText: {
-        fontSize: 12,
-        color: 'rgba(255,255,255,0.6)',
-        fontWeight: '600',
-        marginLeft: 4,
-    },
-    heroDivider: {
-        width: 4,
-        height: 4,
-        borderRadius: 2,
-        backgroundColor: 'rgba(255,255,255,0.3)',
-        marginHorizontal: 12,
-    },
-    filterContainer: {
-        marginBottom: SPACING.xl,
-    },
-    yearRow: {
-        flexDirection: 'row',
+    statIconWrap: {
+        width: 32,
+        height: 32,
+        borderRadius: 16,
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: SPACING.md,
+        marginRight: 12,
     },
-    yearArrow: {
-        padding: 8,
+    statTexts: {
+        justifyContent: 'center',
     },
-    yearText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: COLORS.text,
-        marginHorizontal: SPACING.xl,
-    },
-    monthScroll: {
-        flexGrow: 0,
-    },
-    monthScrollContent: {
-        paddingHorizontal: 0,
-    },
-    monthChip: {
-        paddingHorizontal: 20,
-        paddingVertical: 10,
-        borderRadius: 14,
-        backgroundColor: 'white',
-        marginRight: 10,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.05)',
-        elevation: 2,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 4,
-    },
-    activeMonthChip: {
-        backgroundColor: COLORS.primary,
-        borderColor: COLORS.primary,
-        elevation: 6,
-        shadowOpacity: 0.2,
-    },
-    monthText: {
-        fontSize: 13,
-        color: COLORS.textMuted,
+    statLabel: {
+        fontSize: 12,
+        color: 'rgba(255,255,255,0.85)',
         fontWeight: '600',
+        marginBottom: 4,
     },
-    activeMonthText: {
-        color: 'white',
+    statAmount: {
+        fontSize: 16,
         fontWeight: 'bold',
+        color: '#FFFFFF',
     },
-    statsGrid: {
+    actionsRow: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         marginBottom: SPACING.xl,
+    },
+    actionBtn: {
+        alignItems: 'center',
+        width: (width - SPACING.lg * 2) / 4 - 8,
+    },
+    actionIconContainer: {
+        width: 60,
+        height: 60,
+        borderRadius: 20,
+        backgroundColor: '#E6F8F0', // Light blue background
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    actionLabel: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#1E232C',
     },
     sectionHeader: {
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        marginBottom: SPACING.lg,
+        marginBottom: SPACING.md,
     },
     sectionTitle: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        letterSpacing: -0.5,
-    },
-    seeAll: {
-        color: COLORS.primary,
-        fontWeight: 'bold',
-        fontSize: 14,
-    },
-    emptyState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: 40,
-        backgroundColor: 'white',
-        borderRadius: 24,
-        borderStyle: 'dashed',
-        borderWidth: 2,
-        borderColor: 'rgba(0,0,0,0.05)',
-    },
-    emptyStateIcon: {
-        width: 64,
-        height: 64,
-        borderRadius: 32,
-        backgroundColor: COLORS.background,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: 16,
-    },
-    emptyText: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: COLORS.text,
+        color: '#1E232C',
     },
-    emptySubtext: {
+    seeAll: {
+        color: '#2ABB8C',
+        fontWeight: '600',
         fontSize: 14,
-        color: COLORS.textMuted,
-        marginTop: 6,
-        textAlign: 'center',
-        paddingHorizontal: 40,
     },
-    footer: {
-        position: 'absolute',
-        bottom: 0,
-        left: 0,
-        right: 0,
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        paddingHorizontal: 20,
-        paddingBottom: 30, // Account for modern phone notches
-        paddingTop: 15,
-        borderTopWidth: 1,
-        borderTopColor: 'rgba(0,0,0,0.05)',
-        elevation: 20,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: -10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
+    transactionsContainer: {
+        marginTop: 8,
     },
-    addEntryBtn: {
-        backgroundColor: COLORS.primary,
-        borderRadius: 20,
-        height: 56,
-        justifyContent: 'center',
-        alignItems: 'center',
-        elevation: 8,
-        shadowColor: COLORS.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.3,
-        shadowRadius: 8,
-    },
-    btnContent: {
+    transactionCard: {
         flexDirection: 'row',
         alignItems: 'center',
-    },
-    addEntryText: {
-        color: 'white',
-        fontSize: 16,
-        fontWeight: 'bold',
-        marginLeft: 8,
-    },
-    featureGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'flex-start',
-        marginBottom: SPACING.xl,
-        marginHorizontal: -6,
-    },
-    featureItem: {
-        width: (width - SPACING.lg * 2 - 36) / 4,
-        backgroundColor: COLORS.card,
-        borderRadius: 20,
-        paddingVertical: 18,
-        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
         marginBottom: 12,
-        marginHorizontal: 6,
-        elevation: 8,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.06,
-        shadowRadius: 12,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.02,
+        shadowRadius: 5,
+        elevation: 1,
     },
-    featureIconContainer: {
+    transactionIconBg: {
         width: 48,
         height: 48,
-        borderRadius: 16,
+        borderRadius: 14, // Squircle shape
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 12,
+        marginRight: 16,
     },
-    featureLabel: {
-        fontSize: 10,
-        fontWeight: '800',
-        color: COLORS.text,
-        textTransform: 'uppercase',
-        letterSpacing: 0.6,
-        textAlign: 'center',
+    transactionDetails: {
+        flex: 1,
     },
-    errorState: {
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingVertical: SPACING.xl,
-        backgroundColor: COLORS.card,
-        borderRadius: 24,
-        borderWidth: 1,
-        borderColor: COLORS.danger + '20',
-        elevation: 4,
-    },
-    errorText: {
+    transactionTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: COLORS.text,
-        marginTop: 12,
+        color: '#1E232C',
+        marginBottom: 4,
     },
-    errorSubtext: {
+    transactionDate: {
         fontSize: 12,
         color: COLORS.textMuted,
-        marginTop: 6,
-        textAlign: 'center',
-        paddingHorizontal: SPACING.xl,
     },
-    retryBtn: {
-        marginTop: 20,
-        paddingHorizontal: 24,
-        paddingVertical: 12,
-        backgroundColor: COLORS.primary,
-        borderRadius: 24,
+    transactionAmounts: {
+        alignItems: 'flex-end',
     },
-    retryText: {
-        color: 'white',
-        fontSize: 13,
+    transactionValue: {
+        fontSize: 15,
         fontWeight: 'bold',
+        marginBottom: 4,
     },
-    brandingSection: {
+    transactionCategory: {
+        fontSize: 12,
+        color: COLORS.textMuted,
+    },
+    // Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.4)',
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 30,
+        borderTopRightRadius: 30,
+        padding: SPACING.xl,
+        paddingBottom: 40,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -5 },
+        shadowOpacity: 0.1,
+        shadowRadius: 10,
+        elevation: 20,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: 40,
-        paddingBottom: 20,
-        opacity: 0.6,
+        marginBottom: SPACING.lg,
     },
-    brandingHashtag: {
-        fontSize: 36,
-        fontWeight: '900',
-        color: '#D4AF37', // Premium Gold text
-        opacity: 0.8,
-        marginBottom: 12,
-        letterSpacing: -1.5,
-        textShadowColor: 'rgba(212, 175, 55, 0.3)',
-        textShadowOffset: { width: 0, height: 4 },
-        textShadowRadius: 8,
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#1E232C',
     },
-    brandingRow: {
+    yearSelector: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginBottom: 6,
+        justifyContent: 'center',
+        marginBottom: SPACING.xl,
     },
-    brandingIcon: {
-        fontSize: 14,
-        marginRight: 8,
+    yearArrow: {
+        padding: 10,
+        backgroundColor: '#F5F6F8',
+        borderRadius: 12,
     },
-    brandingText: {
-        fontSize: 14,
-        color: COLORS.textMuted,
+    yearText: {
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#1E232C',
+        marginHorizontal: SPACING.xl,
+    },
+    monthGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        marginBottom: SPACING.xl,
+    },
+    monthChip: {
+        width: '30%',
+        paddingVertical: 12,
+        backgroundColor: '#F5F6F8',
+        borderRadius: 16,
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    activeMonthChip: {
+        backgroundColor: '#2ABB8C',
+    },
+    monthText: {
+        fontSize: 15,
         fontWeight: '600',
+        color: '#8391A1',
+    },
+    activeMonthText: {
+        color: '#FFFFFF',
+    },
+    applyBtn: {
+        backgroundColor: '#2ABB8C',
+        paddingVertical: 16,
+        borderRadius: 20,
+        alignItems: 'center',
+    },
+    applyBtnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
 });
 

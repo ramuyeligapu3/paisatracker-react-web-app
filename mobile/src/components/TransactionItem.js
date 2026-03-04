@@ -2,21 +2,26 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 
 const CATEGORY_ICONS = {
-    'Food & Dining': '🍽️',
-    'Shopping': '🛍️',
-    'Bills & Utilities': '🧾',
-    'Transportation': '🚗',
-    'Travel': '✈️',
-    'Entertainment': '🎬',
-    'Healthcare': '🏥',
-    'Education': '🎓',
-    'Income': '💰',
-    'Salary': '💵',
-    'Investment': '📈',
-    'Other': '📦',
+    'Food & Dining': 'food-fork-drink',
+    'Groceries': 'cart-outline',
+    'Housing/Rent': 'home-city-outline',
+    'Home': 'home-outline',
+    'Shopping': 'shopping-outline',
+    'Bills & Utilities': 'receipt',
+    'Transportation': 'car',
+    'Fuel': 'gas-station',
+    'Travel': 'airplane',
+    'Entertainment': 'movie-outline',
+    'Healthcare': 'hospital-box-outline',
+    'Education': 'school-outline',
+    'Income': 'cash-multiple',
+    'Salary': 'briefcase-outline',
+    'Investment': 'chart-line',
+    'Other': 'package-variant-closed',
 };
 
 const TransactionItem = ({ transaction }) => {
@@ -26,7 +31,7 @@ const TransactionItem = ({ transaction }) => {
 
     const getIcon = () => {
         const cat = transaction.category || 'Other';
-        return CATEGORY_ICONS[cat] || (isExpense ? '💸' : '💰');
+        return CATEGORY_ICONS[cat] || (isExpense ? 'cash-minus' : 'cash-plus');
     };
 
     const formatDate = (dateString) => {
@@ -49,7 +54,7 @@ const TransactionItem = ({ transaction }) => {
         >
             <View style={styles.left}>
                 <View style={[styles.iconContainer, { backgroundColor: isExpense ? '#FFF0ED' : '#F0F9F4' }]}>
-                    <Text style={{ fontSize: 22 }}>{getIcon()}</Text>
+                    <MaterialCommunityIcons name={getIcon()} size={24} color={isExpense ? COLORS.danger : COLORS.success} />
                 </View>
                 <View>
                     <Text style={styles.title} numberOfLines={1}>

@@ -92,8 +92,8 @@ class TransactionService:
         return analytics
 
     DEFAULT_CATEGORIES = [
-        "Food & Dining", "Income", "Transportation", "Entertainment",
-        "Bills & Utilities", "Shopping", "Healthcare", "Travel", "Education", "Other",
+        "Food & Dining", "Groceries", "Housing/Rent", "Transportation", "Fuel", "Income", "Entertainment",
+        "Bills & Utilities", "Shopping", "Healthcare", "Education", "Other",
     ]
     DEFAULT_ACCOUNTS = ["Checking Account", "Savings Account", "Credit Card", "Cash", "Other"]
 
@@ -106,4 +106,10 @@ class TransactionService:
         used = await self.repo.get_distinct_accounts(user_id)
         combined = list(dict.fromkeys(self.DEFAULT_ACCOUNTS + [a for a in used if a and a not in self.DEFAULT_ACCOUNTS]))
         return combined
+
+    async def get_app_stats(self, user_id: str):
+        return await self.repo.get_app_stats(user_id)
+
+    async def get_charts_data(self, user_id: str, time_filter: str = "Month", selected_date: Optional[str] = None):
+        return await self.repo.get_charts_data(user_id, time_filter, selected_date)
 

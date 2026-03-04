@@ -1,161 +1,285 @@
 // src/screens/TransactionDetailScreen.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator, Dimensions, ScrollView, Modal, Animated, DeviceEventEmitter } from 'react-native';
+import { MaterialIcons, Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
-const CATEGORY_ICONS = {
-    'Food & Dining': '🍽️',
-    'Shopping': '🛍️',
-    'Bills & Utilities': '🧾',
-    'Transportation': '🚗',
-    'Travel': '✈️',
-    'Entertainment': '🎬',
-    'Healthcare': '🏥',
-    'Education': '🎓',
-    'Income': '💰',
-    'Salary': '💵',
-    'Investment': '📈',
-    'Other': '📦',
+const { width } = Dimensions.get('window');
+
+const getCategoryStyles = (category) => {
+    const cat = category?.toLowerCase() || '';
+    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF3C7', color: '#F59E0B', icon: 'food-fork-drink' };
+    }
+    if (cat.includes('grocer')) {
+        return { family: 'MaterialCommunityIcons', bg: '#ECFCCB', color: '#84CC16', icon: 'cart-outline' };
+    }
+    if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
+        return { family: 'MaterialCommunityIcons', bg: '#DBEAFE', color: '#3B82F6', icon: 'home-city-outline' };
+    }
+    if (cat.includes('transport') || cat.includes('car')) {
+        return { family: 'MaterialCommunityIcons', bg: '#EDE9FE', color: '#8B5CF6', icon: 'car-outline' };
+    }
+    if (cat.includes('fuel') || cat.includes('gas')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFE4E6', color: '#F43F5E', icon: 'gas-station' };
+    }
+    if (cat.includes('travel')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFEDD5', color: '#F97316', icon: 'airplane' };
+    }
+    if (cat.includes('utilit') || cat.includes('bill')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0F2FE', color: '#0284C7', icon: 'receipt' };
+    }
+    if (cat.includes('entertain') || cat.includes('movie')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FCE7F3', color: '#EC4899', icon: 'movie-outline' };
+    }
+    if (cat.includes('shop')) {
+        return { family: 'MaterialCommunityIcons', bg: '#CCFBF1', color: '#14B8A6', icon: 'shopping-outline' };
+    }
+    if (cat.includes('health') || cat.includes('medical')) {
+        return { family: 'MaterialCommunityIcons', bg: '#D1FAE5', color: '#10B981', icon: 'hospital-box-outline' };
+    }
+    if (cat.includes('educat')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF9C3', color: '#EAB308', icon: 'school-outline' };
+    }
+    if (cat.includes('salary') || cat.includes('income')) {
+        return { family: 'MaterialCommunityIcons', bg: '#E0E7FF', color: '#6366F1', icon: 'cash-multiple' };
+    }
+    if (cat.includes('invest')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F3E8FF', color: '#A855F7', icon: 'chart-line' };
+    }
+    return { family: 'MaterialCommunityIcons', bg: '#F3F4F6', color: '#6B7280', icon: 'dots-horizontal' };
 };
 
 const TransactionDetailScreen = ({ route, navigation }) => {
     const { transaction } = route.params || {};
     const { user } = useAuth();
     const [deleting, setDeleting] = useState(false);
+    const [deleteModalVisible, setDeleteModalVisible] = useState(false);
+    const scaleAnim = React.useRef(new Animated.Value(0.9)).current;
+
+    React.useEffect(() => {
+        if (deleteModalVisible) {
+            Animated.spring(scaleAnim, {
+                toValue: 1,
+                useNativeDriver: true,
+                friction: 6,
+            }).start();
+        } else {
+            scaleAnim.setValue(0.9);
+        }
+    }, [deleteModalVisible]);
 
     if (!transaction) {
         return (
-            <SafeAreaView style={styles.centerContainer}>
-                <Text style={styles.errorText}>Transaction data not found.</Text>
-            </SafeAreaView>
+            <View style={styles.centerContainer}>
+                <Text style={styles.errorText}>Transaction not found</Text>
+            </View>
         );
     }
 
     const isExpense = transaction.type === 'expense' || (transaction.amount < 0);
     const absAmount = Math.abs(transaction.amount || 0);
-    const cat = transaction.category || 'Other';
-    const icon = CATEGORY_ICONS[cat] || (isExpense ? '💸' : '💰');
+    const config = getCategoryStyles(transaction.category_name || transaction.category);
 
     const formatDate = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleDateString('en-US', {
+            weekday: 'long',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+    };
+
+    const handleDeleteConfirm = async () => {
+        setDeleting(true);
         try {
-            const date = new Date(dateString);
-            return date.toLocaleDateString(undefined, {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-            });
-        } catch (e) {
-            return String(dateString);
+            const res = await api.delete(`/api/transactions/${transaction.id}`);
+            if (res.data.success) {
+                DeviceEventEmitter.emit('refresh_transactions');
+                setDeleteModalVisible(false);
+                navigation.goBack();
+            }
+        } catch (error) {
+            Alert.alert("Error", "Could not delete transaction.");
+            setDeleting(false);
         }
     };
 
-    const handleDelete = async () => {
-        Alert.alert(
-            "Delete Transaction",
-            "Are you sure you want to delete this transaction? This action cannot be undone.",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Delete",
-                    style: "destructive",
-                    onPress: async () => {
-                        setDeleting(true);
-                        try {
-                            const res = await api.delete(`/api/transactions/${transaction.id}`);
-                            if (res.data.success) {
-                                navigation.goBack();
-                            } else {
-                                Alert.alert("Error", "Failed to delete transaction.");
-                            }
-                        } catch (error) {
-                            console.log('[Delete Error]:', error.response?.data || error.message);
-                            Alert.alert("Error", "Could not delete transaction.");
-                        } finally {
-                            setDeleting(false);
-                        }
-                    }
-                }
-            ]
-        );
+    const handleDelete = () => {
+        setDeleteModalVisible(true);
     };
 
     return (
         <SafeAreaView style={styles.container}>
-            <View style={styles.receiptCard}>
-
-                {/* Header Icon */}
-                <View style={[styles.iconWrapper, { backgroundColor: isExpense ? '#FFF0ED' : '#F0F9F4' }]}>
-                    <Text style={styles.iconText}>{icon}</Text>
-                </View>
-
-                {/* Amount */}
-                <Text style={[styles.amount, { color: isExpense ? COLORS.danger : COLORS.success }]}>
-                    {isExpense ? '-' : '+'}₹{String(absAmount)}
-                </Text>
-
-                {/* Title */}
-                <Text style={styles.title}>
-                    {String(transaction.description || transaction.title || transaction.category || 'Untitled')}
-                </Text>
-
-                {/* Separator */}
-                <View style={styles.separator} />
-
-                {/* Details Grid */}
-                <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Status</Text>
-                    <View style={styles.statusBadge}>
-                        <Text style={styles.statusText}>Completed</Text>
-                    </View>
-                </View>
-
-                <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Date</Text>
-                    <Text style={styles.detailValue}>{formatDate(transaction.date)}</Text>
-                </View>
-
-                <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Category</Text>
-                    <Text style={styles.detailValue}>{cat}</Text>
-                </View>
-
-                <View style={styles.detailRow}>
-                    <Text style={styles.detailLabel}>Account</Text>
-                    <Text style={styles.detailValue}>{String(transaction.account || 'Zen Balance')}</Text>
-                </View>
-
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity
+                    onPress={() => navigation.goBack()}
+                    style={styles.backButton}
+                >
+                    <Ionicons name="arrow-back" size={24} color="#1E232C" />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Transaction Details</Text>
+                <View style={{ width: 40 }} />
             </View>
 
-            {/* Action Buttons */}
-            <View style={styles.actionContainer}>
-                <TouchableOpacity
-                    style={styles.editButton}
-                    onPress={() => navigation.navigate('AddTransaction', { transaction })}
-                    disabled={deleting}
-                >
-                    <MaterialIcons name="edit" size={20} color={COLORS.primary} style={{ marginRight: 8 }} />
-                    <Text style={styles.editButtonText}>Edit Details</Text>
-                </TouchableOpacity>
+            <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+                {/* Receipt Card */}
+                <View style={styles.receiptContainer}>
+                    <LinearGradient
+                        colors={['#FFFFFF', '#F9FAFB']}
+                        style={styles.receiptCard}
+                    >
+                        {/* Top Notch Effect */}
+                        <View style={styles.receiptTopBorder} />
 
-                <TouchableOpacity
-                    style={styles.deleteButton}
-                    onPress={handleDelete}
-                    disabled={deleting}
-                >
-                    {deleting ? (
-                        <ActivityIndicator size="small" color={COLORS.danger} />
-                    ) : (
-                        <>
-                            <MaterialIcons name="delete-outline" size={20} color={COLORS.danger} style={{ marginRight: 8 }} />
-                            <Text style={styles.deleteButtonText}>Delete</Text>
-                        </>
-                    )}
-                </TouchableOpacity>
-            </View>
+                        {/* Category Icon */}
+                        <View style={[styles.iconContainer, { backgroundColor: config.bg }]}>
+                            {config.family === 'MaterialCommunityIcons' ? (
+                                <MaterialCommunityIcons name={config.icon} size={32} color={config.color} />
+                            ) : config.family === 'Ionicons' ? (
+                                <Ionicons name={config.icon} size={32} color={config.color} />
+                            ) : (
+                                <Feather name={config.icon} size={32} color={config.color} />
+                            )}
+                        </View>
+
+                        <Text style={styles.categoryLabel}>
+                            {transaction.category_name || transaction.category || 'Other'}
+                        </Text>
+
+                        <Text style={[styles.amount, { color: isExpense ? '#1E232C' : '#2ABB8C' }]}>
+                            {isExpense ? '-' : '+'}₹{absAmount.toLocaleString('en-IN')}
+                        </Text>
+
+                        <Text style={styles.transactionTitle}>
+                            {transaction.title || transaction.description || 'No Description'}
+                        </Text>
+
+                        {/* Dashed Line Separator */}
+                        <View style={styles.dashedContainer}>
+                            {[...Array(20)].map((_, i) => (
+                                <View key={i} style={styles.dash} />
+                            ))}
+                        </View>
+
+                        {/* Details Grid */}
+                        <View style={styles.detailsGrid}>
+                            <View style={styles.detailItem}>
+                                <Text style={styles.detailLabel}>DATE & TIME</Text>
+                                <Text style={styles.detailValue}>{formatDate(transaction.date)}</Text>
+                            </View>
+
+                            <View style={styles.detailItem}>
+                                <Text style={styles.detailLabel}>PAYMENT METHOD</Text>
+                                <Text style={styles.detailValue}>{transaction.account || 'Main Wallet'}</Text>
+                            </View>
+
+                            <View style={styles.detailItem}>
+                                <Text style={styles.detailLabel}>STATUS</Text>
+                                <View style={styles.statusRow}>
+                                    <View style={styles.statusDot} />
+                                    <Text style={styles.statusText}>Completed</Text>
+                                </View>
+                            </View>
+
+                            {transaction.notes ? (
+                                <View style={styles.detailItem}>
+                                    <Text style={styles.detailLabel}>NOTES</Text>
+                                    <Text style={styles.detailValue}>{transaction.notes}</Text>
+                                </View>
+                            ) : null}
+                        </View>
+
+                        {/* Bottom Receipt Edge */}
+                        <View style={styles.receiptBottomBorder}>
+                            {[...Array(15)].map((_, i) => (
+                                <View key={i} style={styles.receiptZigZag} />
+                            ))}
+                        </View>
+                    </LinearGradient>
+                </View>
+
+                {/* Actions */}
+                <View style={styles.actionRow}>
+                    <TouchableOpacity
+                        style={styles.editButton}
+                        onPress={() => navigation.navigate('AddTransaction', { transaction })}
+                    >
+                        <LinearGradient
+                            colors={['#2ABB8C', '#23A67B']}
+                            style={styles.gradientButton}
+                        >
+                            <Feather name="edit-2" size={18} color="#FFFFFF" />
+                            <Text style={styles.buttonText}>Edit Details</Text>
+                        </LinearGradient>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={styles.deleteButton}
+                        onPress={handleDelete}
+                        disabled={deleting}
+                    >
+                        {deleting ? (
+                            <ActivityIndicator size="small" color="#FF3B30" />
+                        ) : (
+                            <>
+                                <Feather name="trash-2" size={18} color="#FF3B30" />
+                                <Text style={styles.deleteButtonText}>Delete</Text>
+                            </>
+                        )}
+                    </TouchableOpacity>
+                </View>
+            </ScrollView>
+
+            {/* Custom Delete Confirmation Modal */}
+            <Modal
+                visible={deleteModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setDeleteModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <Animated.View style={[styles.modalContent, { transform: [{ scale: scaleAnim }] }]}>
+                        <View style={styles.modalIconContainer}>
+                            <Feather name="alert-triangle" size={36} color="#FF3B30" />
+                        </View>
+
+                        <Text style={styles.modalTitle}>Delete Transaction?</Text>
+                        <Text style={styles.modalMessage}>
+                            Are you sure you want to delete this transaction? This action cannot be undone.
+                        </Text>
+
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity
+                                style={styles.modalCancelButton}
+                                onPress={() => setDeleteModalVisible(false)}
+                                disabled={deleting}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+
+                            <TouchableOpacity
+                                style={styles.modalDeleteButton}
+                                onPress={handleDeleteConfirm}
+                                disabled={deleting}
+                            >
+                                {deleting ? (
+                                    <ActivityIndicator size="small" color="#FFFFFF" />
+                                ) : (
+                                    <Text style={styles.modalDeleteText}>Delete</Text>
+                                )}
+                            </TouchableOpacity>
+                        </View>
+                    </Animated.View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -163,136 +287,267 @@ const TransactionDetailScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
-        padding: SPACING.lg,
+        backgroundColor: '#F5F6F8',
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingTop: 40,
+        paddingBottom: 15,
+        backgroundColor: '#FFFFFF',
+    },
+    backButton: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        backgroundColor: '#F7F8F9',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#1E232C',
+    },
+    scrollContent: {
+        padding: 20,
+        paddingBottom: 40,
+    },
+    receiptContainer: {
+        marginBottom: 30,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    receiptCard: {
+        borderRadius: 24,
+        padding: 30,
+        alignItems: 'center',
+        overflow: 'hidden',
+    },
+    receiptTopBorder: {
+        position: 'absolute',
+        top: 0,
+        width: 80,
+        height: 4,
+        backgroundColor: '#E6E8EB',
+        borderBottomLeftRadius: 4,
+        borderBottomRightRadius: 4,
+    },
+    iconContainer: {
+        width: 80,
+        height: 80,
+        borderRadius: 25,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 15,
+    },
+    categoryLabel: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#8E8E93',
+        textTransform: 'uppercase',
+        letterSpacing: 1,
+        marginBottom: 10,
+    },
+    amount: {
+        fontSize: 40,
+        fontWeight: '900',
+        letterSpacing: -1,
+        marginBottom: 10,
+    },
+    transactionTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#1E232C',
+        textAlign: 'center',
+        marginBottom: 25,
+    },
+    dashedContainer: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        width: '100%',
+        marginBottom: 25,
+    },
+    dash: {
+        width: 8,
+        height: 2,
+        backgroundColor: '#E6E8EB',
+        marginHorizontal: 3,
+    },
+    detailsGrid: {
+        width: '100%',
+    },
+    detailItem: {
+        marginBottom: 20,
+    },
+    detailLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#8E8E93',
+        letterSpacing: 0.5,
+        marginBottom: 6,
+    },
+    detailValue: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#1E232C',
+    },
+    statusRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    statusDot: {
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        backgroundColor: '#2ABB8C',
+        marginRight: 8,
+    },
+    statusText: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#2ABB8C',
+    },
+    receiptBottomBorder: {
+        position: 'absolute',
+        bottom: -5,
+        flexDirection: 'row',
+        width: '120%',
+    },
+    receiptZigZag: {
+        width: 25,
+        height: 25,
+        backgroundColor: '#F5F6F8',
+        transform: [{ rotate: '45deg' }],
+        marginHorizontal: -5,
+    },
+    actionRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 15,
+    },
+    editButton: {
+        flex: 2,
+        height: 56,
+        borderRadius: 16,
+        overflow: 'hidden',
+    },
+    gradientButton: {
+        flex: 1,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 10,
+    },
+    buttonText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    deleteButton: {
+        flex: 1,
+        height: 56,
+        borderRadius: 16,
+        backgroundColor: '#FFF1F0',
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 8,
+        borderWidth: 1,
+        borderColor: '#FFE4E2',
+    },
+    deleteButtonText: {
+        color: '#FF3B30',
+        fontSize: 16,
+        fontWeight: '700',
     },
     centerContainer: {
         flex: 1,
         justifyContent: 'center',
         alignItems: 'center',
-        backgroundColor: COLORS.background,
     },
     errorText: {
-        color: COLORS.textMuted,
         fontSize: 16,
+        color: '#8E8E93',
     },
-    receiptCard: {
-        backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.lg,
-        padding: SPACING.xl,
+    // Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+        justifyContent: 'center',
         alignItems: 'center',
-        elevation: 10,
-        shadowColor: COLORS.shadow,
+    },
+    modalContent: {
+        width: width * 0.85,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        padding: 24,
+        alignItems: 'center',
+        shadowColor: '#000',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.05,
-        shadowRadius: 15,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.02)',
-        marginBottom: SPACING.xl,
-        marginTop: SPACING.lg,
+        shadowOpacity: 0.15,
+        shadowRadius: 20,
+        elevation: 10,
     },
-    iconWrapper: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
+    modalIconContainer: {
+        width: 70,
+        height: 70,
+        borderRadius: 35,
+        backgroundColor: '#FFF1F0',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: SPACING.lg,
-        marginTop: -SPACING.xl - 40, // Pull it up over the edge of the card
-        elevation: 5,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 5 },
-        shadowOpacity: 0.1,
-        shadowRadius: 10,
-        borderWidth: 4,
-        borderColor: COLORS.background,
+        marginBottom: 16,
     },
-    iconText: {
-        fontSize: 36,
-    },
-    amount: {
-        fontSize: 36,
-        fontWeight: '800',
-        letterSpacing: -1,
-        marginBottom: SPACING.xs,
-    },
-    title: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: COLORS.textMuted,
-        marginBottom: SPACING.xl,
-    },
-    separator: {
-        height: 1,
-        backgroundColor: COLORS.border,
-        width: '100%',
-        marginBottom: SPACING.lg,
-    },
-    detailRow: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        width: '100%',
-        marginBottom: SPACING.md,
-    },
-    detailLabel: {
-        fontSize: 15,
-        color: COLORS.textMuted,
-        fontWeight: '500',
-    },
-    detailValue: {
-        fontSize: 15,
-        color: COLORS.text,
-        fontWeight: '600',
-    },
-    statusBadge: {
-        backgroundColor: '#E8F5E9',
-        paddingHorizontal: 12,
-        paddingVertical: 4,
-        borderRadius: 12,
-    },
-    statusText: {
-        color: '#2E7D32',
-        fontSize: 13,
+    modalTitle: {
+        fontSize: 20,
         fontWeight: '700',
+        color: '#1E232C',
+        marginBottom: 8,
     },
-    actionContainer: {
+    modalMessage: {
+        fontSize: 14,
+        color: '#8E8E93',
+        textAlign: 'center',
+        lineHeight: 20,
+        marginBottom: 24,
+    },
+    modalActions: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        gap: SPACING.md,
+        gap: 12,
+        width: '100%',
     },
-    editButton: {
+    modalCancelButton: {
         flex: 1,
-        flexDirection: 'row',
-        backgroundColor: '#F0F9F4',
-        paddingVertical: SPACING.md,
-        borderRadius: BORDER_RADIUS.md,
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: '#F5F6F8',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(57, 181, 74, 0.2)',
     },
-    editButtonText: {
-        color: COLORS.primary,
-        fontWeight: 'bold',
+    modalCancelText: {
+        color: '#8E8E93',
+        fontWeight: '600',
         fontSize: 16,
     },
-    deleteButton: {
+    modalDeleteButton: {
         flex: 1,
-        flexDirection: 'row',
-        backgroundColor: '#FFF0ED',
-        paddingVertical: SPACING.md,
-        borderRadius: BORDER_RADIUS.md,
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: '#FF3B30',
         justifyContent: 'center',
         alignItems: 'center',
-        borderWidth: 1,
-        borderColor: 'rgba(239, 68, 68, 0.2)',
     },
-    deleteButtonText: {
-        color: COLORS.danger,
-        fontWeight: 'bold',
+    modalDeleteText: {
+        color: '#FFFFFF',
+        fontWeight: '600',
         fontSize: 16,
-    },
+    }
 });
 
 export default TransactionDetailScreen;

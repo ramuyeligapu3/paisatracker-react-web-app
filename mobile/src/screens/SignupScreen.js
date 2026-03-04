@@ -1,6 +1,7 @@
 // src/screens/SignupScreen.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, SafeAreaView } from 'react-native';
+import { View, Text, StyleSheet, KeyboardAvoidingView, Platform, ScrollView, TouchableOpacity, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import api from '../api/api';
 import Button from '../components/Button';
@@ -13,6 +14,7 @@ const SignupScreen = ({ navigation }) => {
     const [displayName, setDisplayName] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
 
     const handleSignup = async () => {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -58,11 +60,11 @@ const SignupScreen = ({ navigation }) => {
                 style={styles.backButton}
                 onPress={() => navigation.goBack()}
             >
-                <Ionicons name="arrow-back-outline" size={24} color={COLORS.primary} />
+                <Ionicons name="chevron-back" size={28} color="#1E232C" />
             </TouchableOpacity>
 
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={{ flex: 1 }}
             >
                 <ScrollView
@@ -70,55 +72,81 @@ const SignupScreen = ({ navigation }) => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Premium Hero Section */}
-                    <View style={styles.heroSection}>
-                        <View style={styles.logoContainer}>
-                            <MaterialIcons name="person-add" size={48} color="#D4AF37" />
-                        </View>
-                        <Text style={styles.heroTitle}>Join Us</Text>
-                        <Text style={styles.heroSubtitle}>Start your financial zen journey</Text>
+                    {/* New Design Logo Section */}
+                    <View style={styles.headerSection}>
+                        <Text style={styles.title}>
+                            <Text style={{ color: '#2ABB8C' }}>Paisaa</Text>tracker
+                        </Text>
+                        <Text style={styles.sectionTitle}>Create Account</Text>
+                        <Text style={styles.subtitle}>Start your financial journey with us</Text>
                     </View>
 
-                    <View style={styles.formContainer}>
-                        <View style={styles.formCard}>
-                            <Input
+                    <View style={styles.formSection}>
+                        {error ? (
+                            <View style={styles.errorBox}>
+                                <Text style={styles.errorText}>{String(error)}</Text>
+                            </View>
+                        ) : null}
+
+                        {/* Full Name Input */}
+                        <View style={styles.inputWrapper}>
+                            <MaterialIcons name="person-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.textInput}
                                 placeholder="Full Name"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={displayName}
                                 onChangeText={setDisplayName}
                             />
-                            <Input
+                        </View>
+
+                        {/* Email Input */}
+                        <View style={[styles.inputWrapper, { marginTop: 15 }]}>
+                            <MaterialIcons name="mail-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.textInput}
                                 placeholder="Email Address"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={email}
                                 onChangeText={setEmail}
                                 autoCapitalize="none"
                                 keyboardType="email-address"
                             />
-                            <Input
+                        </View>
+
+                        <View style={[styles.inputWrapper, { marginTop: 15 }]}>
+                            <MaterialIcons name="lock-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.textInput}
                                 placeholder="Password"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={password}
                                 onChangeText={setPassword}
-                                secureTextEntry={true}
+                                secureTextEntry={!showPassword}
                             />
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                                <MaterialIcons
+                                    name={showPassword ? "visibility" : "visibility-off"}
+                                    size={20}
+                                    color={COLORS.textMuted}
+                                    style={styles.eyeIcon}
+                                />
+                            </TouchableOpacity>
+                        </View>
 
-                            {error ? (
-                                <View style={styles.errorContainer}>
-                                    <Text style={styles.errorText}>{String(error)}</Text>
-                                </View>
-                            ) : null}
+                        <Button
+                            title="Sign Up"
+                            onPress={handleSignup}
+                            loading={loading}
+                            style={styles.signupBtn}
+                            textStyle={styles.signupBtnText}
+                        />
 
-                            <Button
-                                title="Create Account"
-                                onPress={handleSignup}
-                                loading={loading}
-                                style={styles.signupBtn}
-                            />
-
-                            <View style={styles.footer}>
-                                <Text style={styles.footerText}>Already have an account? </Text>
-                                <TouchableOpacity onPress={() => navigation.navigate('Login')}>
-                                    <Text style={styles.loginText}>Sign In</Text>
-                                </TouchableOpacity>
-                            </View>
+                        <View style={styles.footer}>
+                            <Text style={styles.footerText}>Already have an account? </Text>
+                            <TouchableOpacity onPress={() => navigation.navigate('Login')}>
+                                <Text style={styles.loginLink}>Sign In</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
                 </ScrollView>
@@ -130,114 +158,124 @@ const SignupScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F8F9FA', // Consistent background
     },
     scrollContent: {
-        paddingBottom: SPACING.xl,
         flexGrow: 1,
-    },
-    heroSection: {
-        alignItems: 'center',
-        paddingTop: SPACING.xxl * 1.5,
-        paddingBottom: SPACING.xxl * 1.5,
-        backgroundColor: '#1A362B', // Premium dark green
-        borderBottomLeftRadius: 40,
-        borderBottomRightRadius: 40,
-        elevation: 10,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 15,
-        marginBottom: SPACING.xl,
-        width: '100%',
-    },
-    logoContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(212, 175, 55, 0.15)', // Gold tint
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: SPACING.md,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-    },
-    heroTitle: {
-        fontSize: 38,
-        fontWeight: '900',
-        color: 'white',
-        letterSpacing: -1,
-        marginBottom: 8,
-    },
-    heroSubtitle: {
-        fontSize: 16,
-        color: 'rgba(255,255,255,0.7)',
-        fontWeight: '500',
-        textAlign: 'center',
-        paddingHorizontal: SPACING.md,
-        marginBottom: SPACING.lg,
-    },
-    formContainer: {
-        width: '100%',
-        paddingHorizontal: SPACING.md,
-        marginTop: -SPACING.xxl, // Pulls the form up over the header background
-    },
-    formCard: {
-        backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.lg,
-        padding: SPACING.xl,
-        elevation: 8,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 15,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
+        paddingHorizontal: 24,
+        paddingTop: 100, // Slightly less than Login to accommodate 3 fields
+        paddingBottom: 40,
     },
     backButton: {
         position: 'absolute',
-        top: SPACING.xl,
-        left: SPACING.sm,
+        top: Platform.OS === 'ios' ? 50 : 20,
+        left: 20,
         zIndex: 10,
-        padding: SPACING.md,
-        width: 50,
-        height: 50,
+        width: 44,
+        height: 44,
         justifyContent: 'center',
         alignItems: 'center',
-        borderRadius: 25,
-        backgroundColor: 'rgba(255,255,255,0.1)',
+        backgroundColor: 'white',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+    },
+    headerSection: {
+        alignItems: 'center',
+        marginBottom: 40,
+    },
+    title: {
+        fontSize: 34,
+        fontWeight: '900',
+        color: '#1E232C',
+        marginBottom: 4,
+        letterSpacing: -0.5,
+    },
+    sectionTitle: {
+        fontSize: 22,
+        fontWeight: '700',
+        color: '#1E232C',
+        marginTop: 8,
+    },
+    subtitle: {
+        fontSize: 15,
+        color: COLORS.textMuted,
+        fontWeight: '500',
+        textAlign: 'center',
+        marginTop: 4,
+    },
+    formSection: {
+        width: '100%',
+        marginTop: 20,
+    },
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'white',
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+        borderRadius: 12,
+        paddingHorizontal: 16,
+        height: 56,
+    },
+    inputIcon: {
+        marginRight: 12,
+    },
+    textInput: {
+        flex: 1,
+        fontSize: 15,
+        color: '#1E232C',
+        height: '100%',
+    },
+    eyeIcon: {
+        marginLeft: 10,
     },
     signupBtn: {
-        marginTop: SPACING.md,
+        backgroundColor: '#2ABB8C', // Brand Teal
+        height: 56,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        elevation: 2,
+        shadowColor: '#2ABB8C',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 10,
+        marginTop: 30,
     },
-    errorContainer: {
-        backgroundColor: '#FFF5F5',
-        padding: SPACING.md,
-        borderRadius: BORDER_RADIUS.lg || 12,
-        marginBottom: SPACING.lg,
-        borderWidth: 1,
-        borderColor: '#FED7D7',
-    },
-    errorText: {
-        color: COLORS.danger,
-        textAlign: 'center',
-        fontSize: 14,
-        fontWeight: '600',
+    signupBtnText: {
+        color: 'white',
+        fontSize: 16,
+        fontWeight: 'bold',
     },
     footer: {
         flexDirection: 'row',
         justifyContent: 'center',
-        marginTop: SPACING.xl,
-        paddingBottom: SPACING.xl,
+        alignItems: 'center',
+        marginTop: 30,
     },
     footerText: {
         color: COLORS.textMuted,
         fontSize: 15,
     },
-    loginText: {
-        color: COLORS.primary,
+    loginLink: {
+        color: '#2ABB8C',
         fontSize: 15,
         fontWeight: 'bold',
+    },
+    errorBox: {
+        backgroundColor: '#FFF5F5',
+        padding: 15,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#FED7D7',
+        marginBottom: 10,
+    },
+    errorText: {
+        color: COLORS.danger,
+        fontSize: 13,
+        fontWeight: '600',
+        textAlign: 'center',
     },
 });
 

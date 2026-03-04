@@ -9,7 +9,7 @@ import { AuthProvider, useAuth } from './src/context/AuthContext';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
-import DashboardScreen from './src/screens/DashboardScreen';
+import MainTabNavigator from './src/navigation/MainTabNavigator';
 import AddTransactionScreen from './src/screens/AddTransactionScreen';
 import TransactionListScreen from './src/screens/TransactionListScreen';
 import TransactionDetailScreen from './src/screens/TransactionDetailScreen';
@@ -21,6 +21,7 @@ import RecurringScreen from './src/screens/RecurringScreen';
 import ReportsScreen from './src/screens/ReportsScreen';
 import ExportScreen from './src/screens/ExportScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
+import PersonalInfoScreen from './src/screens/PersonalInfoScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -56,24 +57,14 @@ const Navigation = () => {
       ) : (
         <>
           <Stack.Screen
-            name="Dashboard"
-            component={DashboardScreen}
-            options={({ navigation }) => ({
-              title: 'Paisaatracker',
-              headerRight: () => (
-                <TouchableOpacity
-                  onPress={() => navigation.navigate('Profile')}
-                  style={{ marginRight: 15 }}
-                >
-                  <MaterialIcons name="account-circle" size={28} color={COLORS.primary} />
-                </TouchableOpacity>
-              )
-            })}
+            name="MainTabs"
+            component={MainTabNavigator}
+            options={{ headerShown: false }}
           />
-          <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ title: 'Add Entry' }} />
-          <Stack.Screen name="TransactionList" component={TransactionListScreen} options={{ title: 'History' }} />
-          <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} options={{ title: 'Details', presentation: 'modal' }} />
-          <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'Account Settings' }} />
+          <Stack.Screen name="AddTransaction" component={AddTransactionScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="TransactionList" component={TransactionListScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} options={{ headerShown: false, presentation: 'modal' }} />
+          <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
           <Stack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
           <Stack.Screen name="Goals" component={GoalsScreen} options={{ title: 'Savings Goals' }} />
@@ -81,6 +72,7 @@ const Navigation = () => {
           <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Data Reports' }} />
           <Stack.Screen name="Export" component={ExportScreen} options={{ title: 'Data Exports' }} />
           <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Zen AI Insights' }} />
+          <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>

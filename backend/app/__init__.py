@@ -2,7 +2,7 @@ import os
 from fastapi import FastAPI,Request
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
-from starlette.staticfiles import StaticFiles
+from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from fastapi.responses import ORJSONResponse
 from backend.app.common.utils import *
@@ -51,12 +51,20 @@ app.add_middleware(
         "http://127.0.0.1:5174",   # ✅ ADD THIS
         "http://localhost:8000",
         "http://127.0.0.1:8000",
+        "http://localhost:8081",
+        "http://127.0.0.1:8081",
+        "http://192.168.1.10:8081",
         "https://paisaatracker.onrender.com",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# === Static Files ===
+import os
+os.makedirs("static", exist_ok=True)
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
 # === Routers ===

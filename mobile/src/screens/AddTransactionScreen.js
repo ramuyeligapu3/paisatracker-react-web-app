@@ -1,21 +1,146 @@
 // src/screens/AddTransactionScreen.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity, TextInput, Dimensions, Modal, KeyboardAvoidingView, Platform, DeviceEventEmitter } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import Input from '../components/Input';
+import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Button from '../components/Button';
 
+const { width } = Dimensions.get('window');
+
 const CATEGORIES = [
-    "Food & Dining", "Income", "Transportation", "Entertainment", "Bills & Utilities", "Other"
+    "Food & Dining", "Groceries", "Housing/Rent", "Transportation", "Fuel", "Income", "Entertainment", "Bills & Utilities", "Shopping", "Healthcare", "Education", "Other"
 ];
 
 const ACCOUNTS = ["Checking Account", "Savings Account", "Credit Card"];
 
+const SelectableRow = ({ icon, iconBg, label, value, onPress, color }) => (
+    <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
+        <View style={[styles.rowIconContainer, { backgroundColor: iconBg }]}>
+            <Feather name={icon} size={20} color={color || COLORS.primary} />
+        </View>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <View style={styles.rowValueContainer}>
+            <Text style={styles.rowValue} numberOfLines={1}>{value}</Text>
+            <Feather name="chevron-right" size={18} color="#A0AEC0" />
+        </View>
+    </TouchableOpacity>
+);
+
+const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
+    const [viewDate, setViewDate] = useState(new Date(currentDate));
+    const [selectedDate, setSelectedDate] = useState(currentDate);
+
+    const daysOfWeek = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+    const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+    const getDaysInMonth = (month, year) => new Date(year, month + 1, 0).getDate();
+    const getFirstDayOfMonth = (month, year) => new Date(year, month, 1).getDay();
+
+    const generateDays = () => {
+        const month = viewDate.getMonth();
+        const year = viewDate.getFullYear();
+        const daysInMonth = getDaysInMonth(month, year);
+        const firstDay = getFirstDayOfMonth(month, year);
+
+        const days = [];
+        // Fill empty slots for previous month
+        for (let i = 0; i < firstDay; i++) {
+            days.push({ day: null, key: `empty-${i}` });
+        }
+        // Fill actual days
+        for (let i = 1; i <= daysInMonth; i++) {
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(i).padStart(2, '0')}`;
+            days.push({ day: i, dateStr, key: dateStr });
+        }
+        return days;
+    };
+
+    const changeMonth = (offset) => {
+        const newDate = new Date(viewDate);
+        newDate.setMonth(newDate.getMonth() + offset);
+        setViewDate(newDate);
+    };
+
+    const isToday = (dateStr) => dateStr === new Date().toISOString().split('T')[0];
+    const isSelected = (dateStr) => dateStr === selectedDate;
+
+    return (
+        <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+            <View style={styles.modalOverlay}>
+                <View style={styles.calendarContainer}>
+                    {/* Calendar Header */}
+                    <View style={styles.calendarHeader}>
+                        <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.navBtn}>
+                            <Feather name="chevron-left" size={24} color="#1E232C" />
+                        </TouchableOpacity>
+                        <Text style={styles.calendarMonthYear}>
+                            {months[viewDate.getMonth()]} {viewDate.getFullYear()}
+                        </Text>
+                        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.navBtn}>
+                            <Feather name="chevron-right" size={24} color="#1E232C" />
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* Days of Week */}
+                    <View style={styles.daysOfWeekContainer}>
+                        {daysOfWeek.map((day, index) => (
+                            <Text key={index} style={styles.dayOfWeekText}>{day}</Text>
+                        ))}
+                    </View>
+
+                    {/* Days Grid */}
+                    <View style={styles.daysGrid}>
+                        {generateDays().map((item) => (
+                            <TouchableOpacity
+                                key={item.key}
+                                disabled={!item.day}
+                                style={[
+                                    styles.dayCell,
+                                    isSelected(item.dateStr) && styles.selectedDayCell,
+                                    item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayCell
+                                ]}
+                                onPress={() => setSelectedDate(item.dateStr)}
+                            >
+                                <Text style={[
+                                    styles.dayText,
+                                    isSelected(item.dateStr) && styles.selectedDayText,
+                                    item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayText,
+                                    !item.day && { color: 'transparent' }
+                                ]}>
+                                    {item.day}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+
+                    {/* Modal Footer */}
+                    <View style={styles.calendarFooter}>
+                        <TouchableOpacity style={styles.calendarCancelBtn} onPress={onClose}>
+                            <Text style={styles.calendarCancelText}>Cancel</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.calendarSelectBtn}
+                            onPress={() => {
+                                onSelect(selectedDate);
+                                onClose();
+                            }}
+                        >
+                            <Text style={styles.calendarSelectText}>Select Date</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </View>
+        </Modal>
+    );
+};
+
 const AddTransactionScreen = ({ route, navigation }) => {
     const { user } = useAuth();
     const { transaction } = route.params || {};
+    const noteInputRef = React.useRef(null);
+    const scrollViewRef = React.useRef(null);
 
     const [loading, setLoading] = useState(false);
 
@@ -46,6 +171,8 @@ const AddTransactionScreen = ({ route, navigation }) => {
         date: getInitialDate()
     });
 
+    const [dateModalVisible, setDateModalVisible] = useState(false);
+    const [successModalVisible, setSuccessModalVisible] = useState(false);
     const [errors, setErrors] = useState({});
 
     const validate = () => {
@@ -53,20 +180,24 @@ const AddTransactionScreen = ({ route, navigation }) => {
         const amountVal = parseFloat(form.amount);
         const dateRegex = /^\d{4}-\d{2}-\d{2}$/;
 
-        if (!form.description || form.description.trim().length === 0) {
-            newErrors.description = 'Description is required';
-        }
-
         if (isNaN(amountVal) || amountVal <= 0) {
-            newErrors.amount = 'Enter a valid positive amount';
+            newErrors.amount = 'Enter a valid amount';
         }
 
         if (!dateRegex.test(form.date)) {
-            newErrors.date = 'Use YYYY-MM-DD format';
+            newErrors.date = 'Invalid date';
+        }
+
+        if (!form.description || form.description.trim() === '') {
+            newErrors.description = 'Note is required';
         }
 
         setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
+        if (Object.keys(newErrors).length > 0) {
+            Alert.alert('Validation Error', Object.values(newErrors)[0]);
+            return false;
+        }
+        return true;
     };
 
     const handleSave = async () => {
@@ -80,7 +211,7 @@ const AddTransactionScreen = ({ route, navigation }) => {
 
             const payload = {
                 user_id: userId,
-                description: String(form.description),
+                description: String(form.description) || 'Transaction',
                 amount: finalAmount,
                 category: String(form.category),
                 account: String(form.account),
@@ -91,21 +222,26 @@ const AddTransactionScreen = ({ route, navigation }) => {
 
             let res;
             if (isEdit) {
-                // Update existing
                 res = await api.post(`/api/transactions/${transaction.id}`, payload);
             } else {
-                // Create new
                 res = await api.post('/api/transactions', payload);
             }
 
             if (res.data.success) {
-                Alert.alert('Success', isEdit ? 'Transaction updated!' : 'Transaction saved!');
-                // If editing, we might want to pop back to Dashboard to refresh or just go back
-                navigation.navigate('Dashboard');
+                DeviceEventEmitter.emit('refresh_transactions');
+                setSuccessModalVisible(true);
+                // Wait for modal to be seen before redirecting
+                setTimeout(() => {
+                    setSuccessModalVisible(false);
+                    navigation.reset({
+                        index: 0,
+                        routes: [{ name: 'MainTabs' }],
+                    });
+                }, 1800);
             }
         } catch (error) {
             console.log('[Add Transaction Error]:', error.response?.data || error.message);
-            Alert.alert('Error', transaction ? 'Failed to update transaction' : 'Failed to save transaction');
+            Alert.alert('Error', 'Failed to save transaction');
         } finally {
             setLoading(false);
         }
@@ -113,89 +249,151 @@ const AddTransactionScreen = ({ route, navigation }) => {
 
     return (
         <SafeAreaView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContent}>
-                <View style={styles.typeToggle}>
-                    <TouchableOpacity
-                        style={[styles.typeBtn, type === 'expense' && styles.typeBtnActiveExpense]}
-                        onPress={() => setType('expense')}
-                    >
-                        <Text style={[styles.typeText, type === 'expense' && styles.typeTextActive]}>Expense</Text>
+            <KeyboardAvoidingView
+                behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+                style={{ flex: 1 }}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 20}
+            >
+                {/* Custom Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                        <Feather name="arrow-left" size={24} color="#1E232C" />
                     </TouchableOpacity>
-                    <TouchableOpacity
-                        style={[styles.typeBtn, type === 'income' && styles.typeBtnActiveIncome]}
-                        onPress={() => setType('income')}
-                    >
-                        <Text style={[styles.typeText, type === 'income' && styles.typeTextActive]}>Income</Text>
-                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>{transaction ? 'Edit' : 'Add'} Transaction</Text>
+                    <View style={{ width: 40 }} />
                 </View>
 
-                <Input
-                    label="Description"
-                    placeholder="e.g. Morning Coffee"
-                    value={form.description}
-                    onChangeText={(v) => {
-                        setForm({ ...form, description: v });
-                        if (errors.description) setErrors({ ...errors, description: null });
-                    }}
-                    error={errors.description}
-                />
+                <ScrollView
+                    ref={scrollViewRef}
+                    style={{ flex: 1 }}
+                    contentContainerStyle={styles.scrollContent}
+                    showsVerticalScrollIndicator={false}
+                    keyboardShouldPersistTaps="handled"
+                    keyboardDismissMode="on-drag"
+                >
+                    {/* Amount Section */}
+                    <View style={styles.amountSection}>
+                        <Text style={styles.amountLabel}>Enter Amount</Text>
+                        <View style={styles.amountInputContainer}>
+                            <Text style={styles.currencySymbol}>₹</Text>
+                            <TextInput
+                                style={styles.amountInput}
+                                placeholder="0.00"
+                                keyboardType="decimal-pad"
+                                returnKeyType="next"
+                                blurOnSubmit={false}
+                                onSubmitEditing={() => noteInputRef.current?.focus()}
+                                value={form.amount}
+                                onChangeText={(v) => {
+                                    // Allow only numbers and dots
+                                    const filtered = v.replace(/[^0-9.]/g, '');
+                                    setForm({ ...form, amount: filtered });
+                                    if (errors.amount) setErrors({ ...errors, amount: null });
+                                }}
+                                autoFocus={!transaction}
+                            />
+                        </View>
+                    </View>
 
-                <Input
-                    label="Amount (₹)"
-                    placeholder="0.00"
-                    keyboardType="numeric"
-                    value={form.amount}
-                    onChangeText={(v) => {
-                        setForm({ ...form, amount: v });
-                        if (errors.amount) setErrors({ ...errors, amount: null });
-                    }}
-                    error={errors.amount}
-                />
+                    {/* Type Selector */}
+                    <View style={styles.typeSelector}>
+                        {['expense', 'income'].map((t) => (
+                            <TouchableOpacity
+                                key={t}
+                                style={[styles.typeBtn, type === t && styles.typeBtnActive]}
+                                onPress={() => setType(t)}
+                            >
+                                <Text style={[styles.typeText, type === t && styles.typeTextActive]}>
+                                    {t.charAt(0).toUpperCase() + t.slice(1)}
+                                </Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
 
-                <Input
-                    label="Date (YYYY-MM-DD)"
-                    placeholder="2024-03-24"
-                    value={form.date}
-                    onChangeText={(v) => {
-                        setForm({ ...form, date: v });
-                        if (errors.date) setErrors({ ...errors, date: null });
-                    }}
-                    error={errors.date}
-                />
+                    {/* Transaction Details */}
+                    <Text style={styles.sectionHeader}>Transaction Details</Text>
+                    <View style={styles.rowsContainer}>
+                        <SelectableRow
+                            icon="shopping-bag"
+                            iconBg="#EEF2FF"
+                            color="#4F46E5"
+                            label="Category"
+                            value={form.category}
+                            onPress={() => {
+                                const currentIndex = CATEGORIES.indexOf(form.category);
+                                const nextIndex = (currentIndex + 1) % CATEGORIES.length;
+                                setForm({ ...form, category: CATEGORIES[nextIndex] });
+                            }}
+                        />
 
-                <Text style={styles.label}>Category</Text>
-                <View style={styles.pickerContainer}>
-                    {CATEGORIES.map(cat => (
-                        <TouchableOpacity
-                            key={cat}
-                            style={[styles.chip, form.category === cat && styles.chipActive]}
-                            onPress={() => setForm({ ...form, category: cat })}
-                        >
-                            <Text style={[styles.chipText, form.category === cat && styles.chipTextActive]}>{cat}</Text>
-                        </TouchableOpacity>
-                    ))}
+                        <SelectableRow
+                            icon="calendar"
+                            iconBg="#FFF7ED"
+                            color="#F97316"
+                            label="Date"
+                            value={form.date === new Date().toISOString().split('T')[0] ? 'Today' : form.date}
+                            onPress={() => setDateModalVisible(true)}
+                        />
+
+                        <SelectableRow
+                            icon="credit-card"
+                            iconBg="#FAF5FF"
+                            color="#9333EA"
+                            label="Account"
+                            value={form.account}
+                            onPress={() => {
+                                const currentIndex = ACCOUNTS.indexOf(form.account);
+                                const nextIndex = (currentIndex + 1) % ACCOUNTS.length;
+                                setForm({ ...form, account: ACCOUNTS[nextIndex] });
+                            }}
+                        />
+
+                        <View style={styles.rowCard}>
+                            <View style={[styles.rowIconContainer, { backgroundColor: '#ECFDF5' }]}>
+                                <Feather name="file-text" size={20} color="#10B981" />
+                            </View>
+                            <Text style={[styles.rowLabel, { flex: 0, minWidth: 60 }]}>Note *</Text>
+                            <TextInput
+                                style={styles.rowTextInput}
+                                ref={noteInputRef}
+                                placeholder="Add note (Required)..."
+                                placeholderTextColor="#94A3B8"
+                                value={form.description}
+                                onChangeText={(val) => setForm({ ...form, description: val })}
+                                returnKeyType="done"
+                                onSubmitEditing={handleSave}
+                                blurOnSubmit={true}
+                                onFocus={() => {
+                                    setTimeout(() => {
+                                        scrollViewRef.current?.scrollToEnd({ animated: true });
+                                    }, 150); // slight delay to ensure keyboard is open
+                                }}
+                            />
+                        </View>
+                    </View>
+                </ScrollView>
+
+                <View style={styles.footer}>
+                    <Button
+                        title={transaction ? "Update Transaction" : "Save Transaction"}
+                        onPress={handleSave}
+                        loading={loading}
+                        style={styles.saveBtn}
+                    />
                 </View>
 
-                <Text style={styles.label}>Account</Text>
-                <View style={styles.pickerContainer}>
-                    {ACCOUNTS.map(acc => (
-                        <TouchableOpacity
-                            key={acc}
-                            style={[styles.chip, form.account === acc && styles.chipActive]}
-                            onPress={() => setForm({ ...form, account: acc })}
-                        >
-                            <Text style={[styles.chipText, form.account === acc && styles.chipTextActive]}>{acc}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                <Button
-                    title={transaction ? "Update Transaction" : "Save Transaction"}
-                    onPress={handleSave}
-                    loading={loading}
-                    style={{ marginTop: SPACING.lg }}
+                <DatePickerModal
+                    visible={dateModalVisible}
+                    onClose={() => setDateModalVisible(false)}
+                    onSelect={(date) => setForm({ ...form, date })}
+                    currentDate={form.date}
                 />
-            </ScrollView>
+
+                <SuccessModal
+                    visible={successModalVisible}
+                    onClose={() => setSuccessModalVisible(false)}
+                />
+            </KeyboardAvoidingView>
         </SafeAreaView>
     );
 };
@@ -203,71 +401,340 @@ const AddTransactionScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F8FBFF',
+    },
+    header: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: SPACING.lg,
+        paddingTop: 40,
+        paddingBottom: 20,
+    },
+    backBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        backgroundColor: '#FFFFFF',
+        alignItems: 'center',
+        justifyContent: 'center',
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 3,
+    },
+    headerTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#002244',
     },
     scrollContent: {
-        padding: SPACING.lg,
+        paddingHorizontal: SPACING.lg,
+        paddingBottom: SPACING.xl,
     },
-    typeToggle: {
+    amountSection: {
+        alignItems: 'center',
+        paddingVertical: 20,
+        minHeight: 120, // Pre-allocate space
+        justifyContent: 'center',
+    },
+    amountLabel: {
+        fontSize: 14,
+        color: '#718096',
+        marginBottom: 4,
+    },
+    amountInputContainer: {
         flexDirection: 'row',
-        backgroundColor: '#EBE9E1',
-        borderRadius: BORDER_RADIUS.md,
+        alignItems: 'center',
+    },
+    currencySymbol: {
+        fontSize: 32,
+        fontWeight: '600',
+        color: '#A0AEC0',
+        marginRight: 4,
+        marginTop: 4,
+    },
+    amountInput: {
+        fontSize: 48,
+        fontWeight: '800',
+        color: '#002244',
+        minWidth: 100,
+        textAlign: 'left',
+    },
+    typeSelector: {
+        flexDirection: 'row',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
         padding: 4,
-        marginBottom: SPACING.xl,
+        marginBottom: 24,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 3,
+        elevation: 2,
     },
     typeBtn: {
         flex: 1,
-        paddingVertical: 10,
+        paddingVertical: 12,
         alignItems: 'center',
-        borderRadius: BORDER_RADIUS.sm,
+        borderRadius: 12,
     },
-    typeBtnActiveExpense: {
-        backgroundColor: COLORS.danger,
-    },
-    typeBtnActiveIncome: {
-        backgroundColor: COLORS.success,
+    typeBtnActive: {
+        backgroundColor: '#10B981',
     },
     typeText: {
-        fontWeight: 'bold',
-        color: COLORS.textMuted,
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#718096',
     },
     typeTextActive: {
-        color: 'white',
+        color: '#FFFFFF',
     },
-    label: {
+    sectionHeader: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#002244',
+        marginBottom: 12,
+        marginTop: 8,
+    },
+    rowsContainer: {
+        marginBottom: 40,
+    },
+    rowCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 12,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 3,
+        elevation: 2,
+    },
+    rowIconContainer: {
+        width: 40,
+        height: 40,
+        borderRadius: 12,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    rowLabel: {
+        flex: 1,
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#1E232C',
+        marginLeft: 16,
+    },
+    rowValueContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    rowValue: {
         fontSize: 14,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        marginBottom: SPACING.sm,
-        marginTop: SPACING.md,
+        color: '#718096',
+        marginRight: 8,
+        maxWidth: 120,
     },
-    pickerContainer: {
+    noteContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        marginBottom: 12,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 3,
+        elevation: 2,
+    },
+    rowTextInput: {
+        fontSize: 16,
+        color: '#1E232C',
+        textAlign: 'left',
+        flex: 1,
+        paddingVertical: 10,
+        fontWeight: '600',
+        marginLeft: 10,
+    },
+    saveBtn: {
+        borderRadius: 16,
+        height: 56,
+        backgroundColor: '#10B981',
+        shadowColor: "#10B981",
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 8,
+        elevation: 4,
+    },
+    footer: {
+        paddingHorizontal: SPACING.lg,
+        paddingTop: 12,
+        paddingBottom: Platform.OS === 'ios' ? 10 : 20,
+        backgroundColor: '#F8FBFF',
+        borderTopWidth: 1,
+        borderTopColor: 'rgba(0,0,0,0.02)',
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        padding: 20,
+    },
+    calendarContainer: {
+        backgroundColor: 'white',
+        borderRadius: 24,
+        padding: 20,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    calendarHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    navBtn: {
+        padding: 8,
+        backgroundColor: '#F7F8F9',
+        borderRadius: 12,
+    },
+    calendarMonthYear: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        color: '#1E232C',
+    },
+    daysOfWeekContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 10,
+    },
+    dayOfWeekText: {
+        width: 40,
+        textAlign: 'center',
+        fontSize: 12,
+        fontWeight: 'bold',
+        color: '#A0AEC0',
+    },
+    daysGrid: {
         flexDirection: 'row',
         flexWrap: 'wrap',
-        marginBottom: SPACING.md,
+        justifyContent: 'space-between',
     },
-    chip: {
-        backgroundColor: COLORS.card,
-        paddingVertical: 8,
-        paddingHorizontal: 12,
-        borderRadius: 20,
-        marginRight: 8,
+    dayCell: {
+        width: 40,
+        height: 40,
+        justifyContent: 'center',
+        alignItems: 'center',
         marginBottom: 8,
+        borderRadius: 20,
+    },
+    selectedDayCell: {
+        backgroundColor: '#10B981',
+    },
+    todayDayCell: {
+        backgroundColor: '#F0FFF4',
         borderWidth: 1,
-        borderColor: COLORS.border,
+        borderColor: '#10B981',
     },
-    chipActive: {
-        backgroundColor: COLORS.primary,
-        borderColor: COLORS.primary,
+    dayText: {
+        fontSize: 14,
+        color: '#1E232C',
+        fontWeight: '500',
     },
-    chipText: {
-        color: COLORS.text,
-        fontSize: 13,
-    },
-    chipTextActive: {
+    selectedDayText: {
         color: 'white',
         fontWeight: 'bold',
     },
+    todayDayText: {
+        color: '#10B981',
+        fontWeight: 'bold',
+    },
+    calendarFooter: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        marginTop: 20,
+        borderTopWidth: 1,
+        borderTopColor: '#F7F8F9',
+        paddingTop: 20,
+    },
+    calendarCancelBtn: {
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        marginRight: 10,
+    },
+    calendarCancelText: {
+        color: '#718096',
+        fontWeight: '600',
+    },
+    calendarSelectBtn: {
+        backgroundColor: '#10B981',
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        borderRadius: 12,
+    },
+    calendarSelectText: {
+        color: 'white',
+        fontWeight: 'bold',
+    },
+    successModalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.6)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    successModalContent: {
+        backgroundColor: 'white',
+        borderRadius: 24,
+        padding: 30,
+        alignItems: 'center',
+        width: width * 0.8,
+        elevation: 10,
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+    },
+    successIconContainer: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: '#ECFDF5',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 20,
+    },
+    successTitle: {
+        fontSize: 22,
+        fontWeight: '700',
+        color: '#1E232C',
+        marginBottom: 8,
+    },
+    successMessage: {
+        fontSize: 16,
+        color: '#718096',
+        textAlign: 'center',
+    },
 });
+
+const SuccessModal = ({ visible, onClose }) => (
+    <Modal visible={visible} transparent animationType="fade">
+        <View style={styles.successModalOverlay}>
+            <View style={styles.successModalContent}>
+                <View style={styles.successIconContainer}>
+                    <Feather name="check-circle" size={48} color="#10B981" />
+                </View>
+                <Text style={styles.successTitle}>Success!</Text>
+                <Text style={styles.successMessage}>Transaction has been saved successfully.</Text>
+            </View>
+        </View>
+    </Modal>
+);
 
 export default AddTransactionScreen;

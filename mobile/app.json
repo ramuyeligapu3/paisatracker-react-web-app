@@ -21,7 +21,8 @@
         "backgroundColor": "#002D1E"
       },
       "edgeToEdgeEnabled": false,
-      "package": "com.ramuyeligapu3.mobile"
+      "package": "com.ramuyeligapu3.mobile",
+      "usesCleartextTraffic": true
     },
     "web": {
       "favicon": "./assets/favicon.png"

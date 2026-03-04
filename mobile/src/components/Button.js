@@ -1,7 +1,7 @@
-// src/components/Button.js
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, ActivityIndicator } from 'react-native';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
+import CreativeLoader from './CreativeLoader';
 
 const Button = ({ title, onPress, loading, variant = 'primary', style }) => {
     const isSecondary = variant === 'secondary';
@@ -30,7 +30,7 @@ const Button = ({ title, onPress, loading, variant = 'primary', style }) => {
             activeOpacity={0.8}
         >
             {loading === true ? (
-                <ActivityIndicator color={isOutline ? COLORS.primary : 'white'} />
+                <CreativeLoader size={26} color={isOutline ? COLORS.primary : 'white'} />
             ) : (
                 <Text style={[styles.baseText, getTextStyle()]}>{String(title)}</Text>
             )}

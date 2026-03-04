@@ -1,10 +1,10 @@
 // src/screens/LoginScreen.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, SafeAreaView, ScrollView, KeyboardAvoidingView, Platform, Image } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, Image, TextInput } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import Input from '../components/Input';
 import Button from '../components/Button';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
@@ -17,6 +17,7 @@ const LoginScreen = ({ navigation }) => {
     const [password, setPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
     const { login } = useAuth();
 
     const handleLogin = async () => {
@@ -83,7 +84,7 @@ const LoginScreen = ({ navigation }) => {
     return (
         <SafeAreaView style={styles.container}>
             <KeyboardAvoidingView
-                behavior={Platform.OS === 'ios' ? 'padding' : 'padding'}
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
                 style={{ flex: 1 }}
             >
                 <ScrollView
@@ -91,80 +92,101 @@ const LoginScreen = ({ navigation }) => {
                     keyboardShouldPersistTaps="handled"
                     showsVerticalScrollIndicator={false}
                 >
-                    {/* Premium Hero Section */}
-                    <View style={styles.heroSection}>
-                        <View style={styles.logoContainer}>
-                            <MaterialIcons name="account-balance-wallet" size={48} color="#D4AF37" />
-                        </View>
-                        <Text style={styles.heroTitle}>Paisaatracker</Text>
-                        <Text style={styles.heroSubtitle}>Welcome back to your Zen space.</Text>
-                        <View style={styles.proBadgeContainer}>
-                            <MaterialIcons name="workspace-premium" size={12} color="#D4AF37" />
-                            <Text style={styles.proBadgeText}>PRO</Text>
-                        </View>
+                    {/* New Design Logo Section */}
+                    <View style={styles.headerSection}>
+                        <Text style={styles.title}>
+                            <Text style={{ color: '#2ABB8C' }}>Paisaa</Text>tracker
+                        </Text>
+                        <Text style={styles.subtitle}>Manage your finances seamlessly</Text>
                     </View>
 
-                    <View style={styles.formContainer}>
-                        <View style={styles.formCard}>
-                            {error ? (
-                                <View style={styles.errorContainer}>
-                                    <Text style={styles.errorText}>{String(error)}</Text>
-                                </View>
-                            ) : null}
+                    <View style={styles.formSection}>
+                        {error ? (
+                            <View style={styles.errorBox}>
+                                <Text style={styles.errorText}>{String(error)}</Text>
+                            </View>
+                        ) : null}
 
-                            <Input
-                                placeholder="Email Address"
+                        <Text style={styles.inputLabel}>Email or Phone Number</Text>
+                        <View style={styles.inputWrapper}>
+                            <MaterialIcons name="mail-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.textInput}
+                                placeholder="rahulkumar@example.com"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={email}
                                 onChangeText={setEmail}
                                 autoCapitalize="none"
                                 keyboardType="email-address"
                             />
+                        </View>
 
-                            <Input
-                                placeholder="Password"
+                        <Text style={styles.inputLabel}>Password</Text>
+                        <View style={styles.inputWrapper}>
+                            <MaterialIcons name="lock-outline" size={20} color={COLORS.textMuted} style={styles.inputIcon} />
+                            <TextInput
+                                style={styles.textInput}
+                                placeholder="••••••••••••"
+                                placeholderTextColor={COLORS.textMuted}
                                 value={password}
                                 onChangeText={setPassword}
-                                secureTextEntry
+                                secureTextEntry={!showPassword}
                             />
-
-                            <Button
-                                title="Sign In"
-                                onPress={handleLogin}
-                                loading={loading}
-                                style={styles.signInBtn}
-                            />
-
-                            <TouchableOpacity
-                                style={styles.forgotPassBelow}
-                                onPress={() => navigation.navigate('ForgotPassword')}
-                            >
-                                <Text style={styles.forgotPassText}>Forgot Password?</Text>
+                            <TouchableOpacity onPress={() => setShowPassword(!showPassword)}>
+                                <MaterialIcons
+                                    name={showPassword ? "visibility" : "visibility-off"}
+                                    size={20}
+                                    color={COLORS.textMuted}
+                                    style={styles.eyeIcon}
+                                />
                             </TouchableOpacity>
+                        </View>
 
-                            <View style={styles.divider}>
-                                <View style={styles.dividerLine} />
-                                <Text style={styles.dividerText}>OR</Text>
-                                <View style={styles.dividerLine} />
-                            </View>
+                        <TouchableOpacity
+                            style={styles.forgotPassContainer}
+                            onPress={() => navigation.navigate('ForgotPassword')}
+                        >
+                            <Text style={styles.forgotPassText}>Forgot Password?</Text>
+                        </TouchableOpacity>
 
+                        <Button
+                            title="Log In"
+                            onPress={handleLogin}
+                            loading={loading}
+                            style={styles.loginBtn}
+                            textStyle={styles.loginBtnText}
+                        />
+
+                        <View style={styles.divider}>
+                            <View style={styles.dividerLine} />
+                            <Text style={styles.dividerText}>Or continue with</Text>
+                            <View style={styles.dividerLine} />
+                        </View>
+
+                        <View style={styles.socialRow}>
                             <TouchableOpacity
-                                style={styles.googleButton}
+                                style={styles.socialButton}
                                 onPress={() => promptAsync()}
                                 disabled={loading || !request}
                             >
                                 <Image
                                     source={{ uri: 'https://cdn1.iconfinder.com/data/icons/google-s-logo/150/Google_Icons-09-512.png' }}
-                                    style={styles.googleIcon}
+                                    style={styles.socialIcon}
                                 />
-                                <Text style={styles.googleButtonText}>Continue with Google</Text>
+                                <Text style={styles.socialButtonText}>Google</Text>
                             </TouchableOpacity>
 
-                            <View style={styles.footer}>
-                                <Text style={styles.footerText}>New here? </Text>
-                                <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
-                                    <Text style={styles.signupLink}>Create Account</Text>
-                                </TouchableOpacity>
-                            </View>
+                            <TouchableOpacity style={styles.socialButton}>
+                                <MaterialIcons name="apple" size={24} color="black" style={styles.socialIcon} />
+                                <Text style={styles.socialButtonText}>Apple</Text>
+                            </TouchableOpacity>
+                        </View>
+
+                        <View style={styles.footer}>
+                            <Text style={styles.footerText}>Don't have an account? </Text>
+                            <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+                                <Text style={styles.signupLink}>Sign Up</Text>
+                            </TouchableOpacity>
                         </View>
                     </View>
                 </ScrollView>
@@ -176,179 +198,159 @@ const LoginScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F8F9FA', // Light off-white background from design
     },
     scrollContent: {
-        paddingBottom: SPACING.xl,
         flexGrow: 1,
+        paddingHorizontal: 24,
+        paddingTop: 120,
+        paddingBottom: 40,
     },
-    heroSection: {
+    headerSection: {
         alignItems: 'center',
-        paddingTop: SPACING.xxl,
-        paddingBottom: SPACING.xxl * 1.5,
-        backgroundColor: '#1A362B', // Premium dark green
-        borderBottomLeftRadius: 40,
-        borderBottomRightRadius: 40,
-        elevation: 10,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
-        shadowRadius: 15,
-        marginBottom: SPACING.xl,
-        width: '100%',
+        marginBottom: 40,
     },
-    logoContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 40,
-        backgroundColor: 'rgba(212, 175, 55, 0.15)', // Gold tint
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginBottom: SPACING.md,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-    },
-    heroTitle: {
-        fontSize: 38,
+    title: {
+        fontSize: 34,
         fontWeight: '900',
-        color: 'white',
-        letterSpacing: -1,
-        marginBottom: 8,
+        color: '#1E232C',
+        marginBottom: 4,
+        letterSpacing: -0.5,
     },
-    heroSubtitle: {
-        fontSize: 16,
-        color: 'rgba(255,255,255,0.7)',
+    subtitle: {
+        fontSize: 15,
+        color: COLORS.textMuted,
         fontWeight: '500',
-        textAlign: 'center',
-        paddingHorizontal: SPACING.md,
-        marginBottom: SPACING.lg,
+        marginTop: 4,
     },
-    proBadgeContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(212, 175, 55, 0.15)',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-    },
-    proBadgeText: {
-        color: '#D4AF37',
-        fontSize: 12,
-        fontWeight: '900',
-        marginLeft: 6,
-        letterSpacing: 1,
-    },
-    formContainer: {
+    formSection: {
         width: '100%',
-        paddingHorizontal: SPACING.md,
-        marginTop: -SPACING.xxl, // Pulls the form up over the header background
     },
-    formCard: {
-        backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.lg,
-        padding: SPACING.xl,
-        elevation: 8,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.08,
-        shadowRadius: 15,
-        borderWidth: 1,
-        borderColor: 'rgba(0,0,0,0.03)',
-    },
-    errorContainer: {
-        backgroundColor: '#FFF5F5',
-        padding: SPACING.md,
-        borderRadius: BORDER_RADIUS.lg || 12,
-        marginBottom: SPACING.lg,
-        borderWidth: 1,
-        borderColor: '#FED7D7',
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-    errorText: {
-        color: COLORS.danger,
-        flex: 1,
+    inputLabel: {
         fontSize: 14,
         fontWeight: '600',
+        color: '#1E232C',
+        marginBottom: 10,
+        marginTop: 20,
     },
-    forgotPassBelow: {
-        alignSelf: 'center',
-        marginTop: SPACING.lg,
-        padding: 4,
+    inputWrapper: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'white',
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+        borderRadius: 12,
+        paddingHorizontal: 16,
+        height: 56,
+    },
+    inputIcon: {
+        marginRight: 12,
+    },
+    textInput: {
+        flex: 1,
+        fontSize: 15,
+        color: '#1E232C',
+        height: '100%',
+    },
+    eyeIcon: {
+        marginLeft: 10,
+    },
+    forgotPassContainer: {
+        alignSelf: 'flex-end',
+        marginTop: 15,
+        marginBottom: 30,
     },
     forgotPassText: {
-        color: COLORS.primary,
-        fontSize: 15,
-        fontWeight: 'bold',
+        color: '#2ABB8C', // Teal color for links
+        fontWeight: '600',
+        fontSize: 14,
     },
-    signInBtn: {
-        height: 58,
-        borderRadius: BORDER_RADIUS.lg || 12,
-        shadowColor: COLORS.primary,
+    loginBtn: {
+        backgroundColor: '#2ABB8C', // Updated to Brand Teal
+        height: 56,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+        elevation: 2,
+        shadowColor: '#2ABB8C',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.2,
-        shadowRadius: 8,
-        elevation: 4,
+        shadowRadius: 10,
     },
-    footer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
-        marginTop: SPACING.xl,
-        paddingBottom: SPACING.xl,
-    },
-    footerText: {
-        color: COLORS.textMuted,
+    loginBtnText: {
+        color: 'white',
         fontSize: 16,
-    },
-    signupLink: {
-        color: COLORS.primary,
-        fontSize: 16,
-        fontWeight: '800',
+        fontWeight: 'bold',
     },
     divider: {
         flexDirection: 'row',
         alignItems: 'center',
-        marginVertical: 24,
+        marginVertical: 35,
     },
     dividerLine: {
         flex: 1,
-        height: 1.5,
-        backgroundColor: COLORS.border,
-        opacity: 0.5,
+        height: 1,
+        backgroundColor: '#E8ECF4',
     },
     dividerText: {
-        marginHorizontal: 16,
+        marginHorizontal: 15,
         color: COLORS.textMuted,
-        fontWeight: '700',
-        fontSize: 13,
-        letterSpacing: 1,
+        fontSize: 14,
+        fontWeight: '500',
     },
-    googleButton: {
+    socialRow: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 40,
+    },
+    socialButton: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: COLORS.card,
-        borderWidth: 1.5,
-        borderColor: COLORS.border,
-        borderRadius: BORDER_RADIUS.lg || 12,
-        height: 58,
-        elevation: 1,
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 4,
+        backgroundColor: 'white',
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+        borderRadius: 12,
+        width: '48%',
+        height: 56,
     },
-    googleIcon: {
+    socialIcon: {
         width: 24,
         height: 24,
-        marginRight: 12,
+        marginRight: 10,
     },
-    googleButtonText: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: COLORS.text,
+    socialButtonText: {
+        fontSize: 15,
+        fontWeight: '600',
+        color: '#1E232C',
+    },
+    footer: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    footerText: {
+        color: COLORS.textMuted,
+        fontSize: 15,
+    },
+    signupLink: {
+        color: '#2ABB8C',
+        fontSize: 15,
+        fontWeight: 'bold',
+    },
+    errorBox: {
+        backgroundColor: '#FFF5F5',
+        padding: 15,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#FED7D7',
+        marginBottom: 10,
+    },
+    errorText: {
+        color: COLORS.danger,
+        fontSize: 13,
+        fontWeight: '600',
+        textAlign: 'center',
     },
 });
 

@@ -1,8 +1,8 @@
 // src/theme/theme.js
 
 export const COLORS = {
-    primary: '#4E7A5E', // Deep Sage
-    primaryHover: '#3D614A',
+    primary: '#2ABB8C', // Brand Teal
+    primaryHover: '#23A67B',
     secondary: '#D6CFC1', // Warm Sand/Wheat
     accent: '#E88D67', // Soft Terracotta/Coral
     accentHover: '#D07B55',
@@ -18,11 +18,28 @@ export const COLORS = {
     glass: 'rgba(255, 255, 255, 0.7)',
     primaryGlass: 'rgba(78, 122, 94, 0.1)',
 
-    text: '#2D3A3A', // Deep Green-Grey
-    textMuted: '#7A8C8C', // Muted Green-Grey
+    text: '#1E232C', // Darker text for titles
+    textMuted: '#8391A1', // Muted text for subtitles
 
-    border: '#E2E6E4',
+    border: '#E8ECF4',
     shadow: 'rgba(0, 0, 0, 0.05)',
+
+    // Dashboard specific colors
+    primaryBlue: '#2ABB8C', // Updated to Brand Teal
+    primaryLight: '#E6F8F0', // Light teal background
+    btnLight: '#F2FAF7',
+
+    // Transaction Icon Colors
+    iconBgOrange: '#FFF0E6',
+    iconFgOrange: '#FF8A33',
+    iconBgGreen: '#E6F8F0',
+    iconFgGreen: '#00C853',
+    iconBgPurple: '#F4E6FF',
+    iconFgPurple: '#A433FF',
+    iconBgBlue: '#E6EEFF',
+    iconFgBlue: '#3366FF',
+    iconBgGray: '#F5F5F5',
+    iconFgGray: '#808080',
 };
 
 export const DARK_COLORS = {
