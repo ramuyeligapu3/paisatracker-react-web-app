@@ -529,9 +529,19 @@ class TransactionRepository:
         ]
 
         collection = TransactionModel.get_pymongo_collection()
-        cursor = collection.aggregate(pipeline)
-        results = await cursor.to_list(length=1)
-        
+
+        # Build hist_pipeline here so both queries can run in parallel via asyncio.gather
+        hist_pipeline = [
+            {"$match": {"user_id.$id": uid, "date": {"$lt": start_date}}},
+            {"$group": {"_id": hist_group_by, "netSavings": {"$sum": "$amount"}}}
+        ]
+
+        # ⚡ Run main charts pipeline + savings-percentile pipeline IN PARALLEL
+        results, hist_results = await asyncio.gather(
+            collection.aggregate(pipeline).to_list(length=1),
+            collection.aggregate(hist_pipeline).to_list(length=None)
+        )
+
         if not results:
             return {"totalIncome": 0, "totalExpenses": 0, "netSavings": 0, "pieData": [], "barData": []}
 
@@ -542,19 +552,16 @@ class TransactionRepository:
         total_expenses = abs(totals[0]["totalExpenses"]) if totals and totals[0]["totalExpenses"] else 0
         last_income = abs(last_totals[0]["totalIncome"]) if last_totals and last_totals[0]["totalIncome"] else 0
         last_expenses = abs(last_totals[0]["totalExpenses"]) if last_totals and last_totals[0]["totalExpenses"] else 0
-        
+
         def calc_change(current, last):
             if last == 0: return 0 if current == 0 else 100
             return round(((current - last) / last) * 100, 1)
-            
+
         income_change = calc_change(total_income, last_income)
         expense_change = calc_change(total_expenses, last_expenses)
         current_net_savings = total_income - total_expenses
 
-        # Percentile
-        hist_pipeline = [{"$match": {"user_id.$id": uid, "date": {"$lt": start_date}}}, {"$group": {"_id": hist_group_by, "netSavings": {"$sum": "$amount"}}}]
-        hist_cursor = collection.aggregate(hist_pipeline)
-        hist_results = await hist_cursor.to_list(length=None)
+        # Percentile — computed from hist_results fetched in parallel above
         past_savings = [r.get("netSavings", 0) for r in hist_results]
         if len(past_savings) > 0:
             better_count = sum(1 for s in past_savings if s < current_net_savings)

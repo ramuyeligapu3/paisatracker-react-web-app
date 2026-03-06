@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions, Image, Modal, DeviceEventEmitter, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { COLORS, SPACING } from '../theme/theme';
 import { Feather, MaterialIcons, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import CreativeLoader from '../components/CreativeLoader';
 import DashboardSkeleton from '../components/DashboardSkeleton';
+import * as SecureStore from 'expo-secure-store';
 
 const { width } = Dimensions.get('window');
 
@@ -61,13 +62,26 @@ const formatCurrency = (amount) => {
     });
 };
 
+const PROFILE_CACHE_KEY = 'cached_profile';
+
 const DashboardScreen = ({ navigation }) => {
     const { user } = useAuth();
     const [stats, setStats] = useState({ balance: 0, income: 0, expenses: 0 });
     const [transactions, setTransactions] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);       // true only on very first mount → shows skeleton
+    const [isUpdating, setIsUpdating] = useState(false); // true on month/year changes → soft overlay
     const [refreshing, setRefreshing] = useState(false);
     const [profile, setProfile] = useState({});
+    const isFirstLoad = useRef(true);
+
+    // Load cached profile immediately on mount so header never shows "?" / "Zen User"
+    useEffect(() => {
+        SecureStore.getItemAsync(PROFILE_CACHE_KEY).then(cached => {
+            if (cached) {
+                try { setProfile(JSON.parse(cached)); } catch (_) { }
+            }
+        });
+    }, []);
 
     // Date Picker Modal State
     const [isDatePickerVisible, setDatePickerVisible] = useState(false);
@@ -94,8 +108,13 @@ const DashboardScreen = ({ navigation }) => {
 
     const fetchData = useCallback(async () => {
         try {
-            setLoading(true);
-            const userId = await user; // Assuming user in context is the userId from SecureStore
+            if (isFirstLoad.current) {
+                setLoading(true);       // Full skeleton only on first ever load
+            } else {
+                setIsUpdating(true);    // Soft overlay for month/year changes
+            }
+
+            const userId = await user;
 
             // Run API calls in parallel for better performance
             const [profileRes, statsRes, transRes] = await Promise.all([
@@ -110,7 +129,10 @@ const DashboardScreen = ({ navigation }) => {
 
             // Handle Profile
             if (profileRes.data.success) {
-                setProfile(profileRes.data.data || {});
+                const profileData = profileRes.data.data || {};
+                setProfile(profileData);
+                // Cache profile so header shows real name instantly on next app open
+                SecureStore.setItemAsync(PROFILE_CACHE_KEY, JSON.stringify(profileData)).catch(() => { });
             }
 
             // Handle Stats
@@ -132,7 +154,9 @@ const DashboardScreen = ({ navigation }) => {
         } catch (err) {
             console.log('[Dashboard Fetch Error]:', err?.message);
         } finally {
+            isFirstLoad.current = false;
             setLoading(false);
+            setIsUpdating(false);
             setRefreshing(false);
         }
     }, [user, selectedMonth, selectedYear]);
@@ -220,6 +244,7 @@ const DashboardScreen = ({ navigation }) => {
                                     style={styles.dateFilterBtn}
                                     onPress={openDatePicker}
                                     activeOpacity={0.7}
+                                    disabled={isUpdating}
                                 >
                                     <Text style={styles.dateFilterText}>
                                         {MONTH_LABELS[selectedMonth - 1]} {selectedYear}
@@ -227,9 +252,22 @@ const DashboardScreen = ({ navigation }) => {
                                     <Feather name="chevron-down" size={16} color="#FFFFFF" style={{ marginLeft: 4 }} />
                                 </TouchableOpacity>
                             </View>
-                            <Text style={styles.balanceValue}>₹ {formatCurrency(stats.balance)}</Text>
 
-                            <View style={styles.statsRow}>
+                            {/* Show stale balance with subtle spinner overlay while updating */}
+                            <View>
+                                <Text style={[styles.balanceValue, isUpdating && { opacity: 0.4 }]}>
+                                    ₹ {formatCurrency(stats.balance)}
+                                </Text>
+                                {isUpdating && (
+                                    <ActivityIndicator
+                                        size="small"
+                                        color="#FFFFFF"
+                                        style={{ position: 'absolute', right: 0, top: 12 }}
+                                    />
+                                )}
+                            </View>
+
+                            <View style={[styles.statsRow, isUpdating && { opacity: 0.4 }]}>
                                 <View style={styles.statBox}>
                                     <View style={[styles.statIconWrap, { backgroundColor: 'rgba(255,255,255,0.2)' }]}>
                                         <Feather name="arrow-down-left" size={16} color="#FFFFFF" />

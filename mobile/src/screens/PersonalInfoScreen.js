@@ -1,6 +1,6 @@
 // src/screens/PersonalInfoScreen.js
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather } from '@expo/vector-icons';
 import api from '../api/api';
@@ -73,10 +73,11 @@ const PersonalInfoScreen = ({ navigation }) => {
                 {/* Profile Picture Section */}
                 <View style={styles.profilePicSection}>
                     <View style={styles.avatarWrapper}>
-                        <Image
-                            source={{ uri: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?ixlib=rb-1.2.1&auto=format&fit=crop&w=256&q=80' }}
-                            style={styles.avatar}
-                        />
+                        <View style={styles.avatar}>
+                            <Text style={styles.avatarLetter}>
+                                {profile.display_name?.charAt(0).toUpperCase() || profile.email?.charAt(0).toUpperCase() || '?'}
+                            </Text>
+                        </View>
                         <TouchableOpacity style={styles.editIconWrapper}>
                             <Feather name="camera" size={14} color="#FFFFFF" />
                         </TouchableOpacity>
@@ -153,6 +154,14 @@ const styles = StyleSheet.create({
         borderRadius: 50,
         borderWidth: 4,
         borderColor: '#F3F4F6',
+        backgroundColor: '#2ABB8C',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    avatarLetter: {
+        fontSize: 38,
+        fontWeight: 'bold',
+        color: '#FFFFFF',
     },
     editIconWrapper: {
         position: 'absolute',
@@ -161,7 +170,7 @@ const styles = StyleSheet.create({
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: '#0EA5E9', // Skyblue
+        backgroundColor: '#2ABB8C',
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 2,
@@ -194,7 +203,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     saveButton: {
-        backgroundColor: '#0EA5E9', // Skyblue
+        backgroundColor: '#2ABB8C',
         height: 56,
         borderRadius: 12,
         justifyContent: 'center',

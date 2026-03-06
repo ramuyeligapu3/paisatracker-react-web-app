@@ -219,7 +219,12 @@ const ChartsScreen = ({ navigation }) => {
 
     // Initial load vs updates
     useEffect(() => {
-        fetchData(loading);
+        fetchData(true); // First load always shows skeleton
+    }, []);
+
+    // Filter/date changes: soft update (no skeleton)
+    useEffect(() => {
+        if (!loading) fetchData(false);
     }, [timeFilter]);
 
     useEffect(() => {
@@ -254,39 +259,79 @@ const ChartsScreen = ({ navigation }) => {
                 </TouchableOpacity>
             </View>
 
-            <ScrollView
-                contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
-                showsVerticalScrollIndicator={false}
-            >
-                <DateFilter timeFilter={timeFilter} setTimeFilter={setTimeFilter} />
+            {/* Wrap content in a View so we can overlay a spinner during soft updates */}
+            <View style={{ flex: 1 }}>
+                <ScrollView
+                    contentContainerStyle={styles.scrollContent}
+                    refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+                    showsVerticalScrollIndicator={false}
+                    scrollEnabled={!dataUpdating}
+                >
+                    {/* Dim content while updating */}
+                    <View style={{ opacity: dataUpdating ? 0.35 : 1 }}>
+                        <DateFilter timeFilter={timeFilter} setTimeFilter={setTimeFilter} />
 
-                <NetSavingsCard
-                    timeFilter={timeFilter}
-                    selectedDate={selectedDate}
-                    totalIncome={totalIncome}
-                    totalSpent={totalSpent}
-                    savingsPercentile={savingsPercentile}
-                    incomeChange={incomeChange}
-                    expenseChange={expenseChange}
-                />
+                        <NetSavingsCard
+                            timeFilter={timeFilter}
+                            selectedDate={selectedDate}
+                            totalIncome={totalIncome}
+                            totalSpent={totalSpent}
+                            savingsPercentile={savingsPercentile}
+                            incomeChange={incomeChange}
+                            expenseChange={expenseChange}
+                        />
 
-                <WeeklyBarChart
-                    timeFilter={timeFilter}
-                    selectedDate={selectedDate}
-                    setSelectedDate={setSelectedDate}
-                    totalSpent={totalSpent}
-                    expenseChange={expenseChange}
-                    barData={barData}
-                />
+                        <WeeklyBarChart
+                            timeFilter={timeFilter}
+                            selectedDate={selectedDate}
+                            setSelectedDate={setSelectedDate}
+                            totalSpent={totalSpent}
+                            expenseChange={expenseChange}
+                            barData={barData}
+                        />
 
-                <CategoryDonutAndList
-                    pieData={pieData}
-                    totalSpent={totalSpent}
-                />
+                        <CategoryDonutAndList
+                            pieData={pieData}
+                            totalSpent={totalSpent}
+                        />
 
-                <HighlightsCard />
-            </ScrollView>
+                        <HighlightsCard
+                            totalIncome={totalIncome}
+                            totalSpent={totalSpent}
+                            incomeChange={incomeChange}
+                            expenseChange={expenseChange}
+                            pieData={pieData}
+                            timeFilter={timeFilter}
+                            savingsPercentile={savingsPercentile}
+                        />
+                    </View>
+                </ScrollView>
+
+                {/* Centred spinner overlay during filter/date changes */}
+                {dataUpdating && (
+                    <View style={{
+                        position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
+                        justifyContent: 'center', alignItems: 'center', pointerEvents: 'none'
+                    }}>
+                        <View style={{
+                            backgroundColor: '#FFFFFF',
+                            borderRadius: 16,
+                            padding: 16,
+                            shadowColor: '#000',
+                            shadowOffset: { width: 0, height: 4 },
+                            shadowOpacity: 0.08,
+                            shadowRadius: 12,
+                            elevation: 6,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: 10
+                        }}>
+                            <ActivityIndicator size="small" color={COLORS.primary} />
+                            <Text style={{ color: COLORS.textMuted, fontSize: 13, fontWeight: '600' }}>Updating...</Text>
+                        </View>
+                    </View>
+                )}
+            </View>
         </SafeAreaView>
     );
 };
@@ -830,44 +875,101 @@ const CategoryDonutAndList = ({ pieData, totalSpent }) => {
     );
 };
 
-const HighlightsCard = () => (
-    <View style={styles.chartCard}>
-        <View style={styles.sectionHeaderRow}>
-            <Text style={styles.sectionHeader}>Highlights</Text>
-            <Text style={styles.autoGenText}>Auto-generated</Text>
-        </View>
+const HighlightsCard = ({ totalIncome, totalSpent, incomeChange, expenseChange, pieData, timeFilter, savingsPercentile }) => {
+    const netSavings = totalIncome - totalSpent;
+    const savingsRate = totalIncome > 0 ? ((netSavings / totalIncome) * 100).toFixed(1) : 0;
+    const isSaving = netSavings >= 0;
 
-        <View style={styles.highlightRow}>
-            <View style={styles.highlightInfo}>
-                <Text style={styles.highlightTitle}>Best spending streak</Text>
-                <Text style={styles.highlightMain}>9 days under your daily limit</Text>
+    // Top spending category
+    const topCat = pieData && pieData.length > 0 ? pieData[0] : null;
+
+    // Income trend label
+    const incomeTrend = incomeChange > 0 ? `+${incomeChange}% vs last ${timeFilter.toLowerCase()}` : incomeChange < 0 ? `${incomeChange}% vs last ${timeFilter.toLowerCase()}` : 'Same as last period';
+    const expenseTrend = expenseChange > 0 ? `+${expenseChange}% vs last ${timeFilter.toLowerCase()}` : expenseChange < 0 ? `${expenseChange}% vs last ${timeFilter.toLowerCase()}` : 'Same as last period';
+
+    const getStreakLabel = () => {
+        if (savingsPercentile >= 80) return 'Top saver 🏆';
+        if (savingsPercentile >= 60) return 'Great discipline';
+        if (savingsPercentile >= 40) return 'On track 👍';
+        return 'Room to improve';
+    };
+
+    const noData = totalIncome === 0 && totalSpent === 0;
+
+    if (noData) {
+        return (
+            <View style={styles.chartCard}>
+                <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionHeader}>Highlights</Text>
+                    <Text style={styles.autoGenText}>Auto-generated</Text>
+                </View>
+                <Text style={[styles.emptyText, { paddingVertical: 16 }]}>No data available for this period</Text>
             </View>
-            <View style={styles.highlightBadge}>
-                <Text style={styles.highlightBadgeText}>Great discipline</Text>
+        );
+    }
+
+    return (
+        <View style={styles.chartCard}>
+            <View style={styles.sectionHeaderRow}>
+                <Text style={styles.sectionHeader}>Highlights</Text>
+                <Text style={styles.autoGenText}>Auto-generated</Text>
+            </View>
+
+            {/* Highlight 1: Savings Rate */}
+            <View style={styles.highlightRow}>
+                <View style={styles.highlightInfo}>
+                    <Text style={styles.highlightTitle}>{isSaving ? 'Savings rate' : 'Over budget'}</Text>
+                    <Text style={styles.highlightMain}>
+                        {isSaving
+                            ? `${savingsRate}% of income saved`
+                            : `₹${Math.abs(netSavings).toLocaleString(undefined, { maximumFractionDigits: 0 })} over budget`
+                        }
+                    </Text>
+                </View>
+                <View style={[styles.highlightBadge, { backgroundColor: isSaving ? '#ECFDF5' : '#FEF2F2' }]}>
+                    <Text style={[styles.highlightBadgeText, { color: isSaving ? '#10B981' : '#EF4444' }]}>
+                        {getStreakLabel()}
+                    </Text>
+                </View>
+            </View>
+
+            <View style={styles.dividerLight} />
+
+            {/* Highlight 2: Top Spending Category */}
+            {topCat ? (
+                <View style={styles.highlightRow}>
+                    <View style={styles.highlightInfo}>
+                        <Text style={styles.highlightTitle}>Top spending category</Text>
+                        <Text style={styles.highlightMain}>
+                            {topCat.name}  ·  ₹{topCat.value.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                        </Text>
+                    </View>
+                    <Text style={styles.highlightRightTextPositive}>{topCat.percentage}% of spend</Text>
+                </View>
+            ) : (
+                <View style={styles.highlightRow}>
+                    <View style={styles.highlightInfo}>
+                        <Text style={styles.highlightTitle}>Top spending category</Text>
+                        <Text style={styles.highlightMain}>No expenses this period</Text>
+                    </View>
+                </View>
+            )}
+
+            <View style={styles.dividerLight} />
+
+            {/* Highlight 3: Income vs Expense trend */}
+            <View style={styles.highlightRow}>
+                <View style={styles.highlightInfo}>
+                    <Text style={styles.highlightTitle}>Income trend</Text>
+                    <Text style={styles.highlightMain}>{incomeTrend}</Text>
+                </View>
+                <Text style={[styles.highlightRightTextLink, { color: expenseChange <= 0 ? '#10B981' : '#EF4444' }]}>
+                    Spend {expenseTrend}
+                </Text>
             </View>
         </View>
-
-        <View style={styles.dividerLight} />
-
-        <View style={styles.highlightRow}>
-            <View style={styles.highlightInfo}>
-                <Text style={styles.highlightTitle}>Monthly savings rate</Text>
-                <Text style={styles.highlightMain}>20.2% of income saved</Text>
-            </View>
-            <Text style={styles.highlightRightTextPositive}>+4.1% vs avg</Text>
-        </View>
-
-        <View style={styles.dividerLight} />
-
-        <View style={styles.highlightRow}>
-            <View style={styles.highlightInfo}>
-                <Text style={styles.highlightTitle}>Goals on track</Text>
-                <Text style={styles.highlightMain}>3 / 4 financial goals</Text>
-            </View>
-            <Text style={styles.highlightRightTextLink}>Almost there</Text>
-        </View>
-    </View>
-);
+    );
+};
 
 const styles = StyleSheet.create({
     container: {

@@ -34,7 +34,7 @@ const Navigation = () => {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={{ marginTop: 20, color: COLORS.primary, fontWeight: 'bold' }}>Booting Zen...</Text>
+        <Text style={{ marginTop: 20, color: COLORS.primary, fontWeight: 'bold' }}>Paisa Tracker...</Text>
       </View>
     );
   }
