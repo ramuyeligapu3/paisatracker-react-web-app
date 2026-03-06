@@ -1,6 +1,7 @@
 // src/screens/ProfileScreen.js
-import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator, Switch, Dimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch, Dimensions, Animated } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
@@ -13,8 +14,27 @@ const ProfileScreen = ({ navigation }) => {
     const [profile, setProfile] = useState({ email: '', display_name: '' });
     const [darkMode, setDarkMode] = useState(false);
 
+    // Animation value for skeleton
+    const pulseAnim = useRef(new Animated.Value(0.3)).current;
+
     useEffect(() => {
         fetchProfile();
+
+        // Start skeleton pulse animation
+        Animated.loop(
+            Animated.sequence([
+                Animated.timing(pulseAnim, {
+                    toValue: 1,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+                Animated.timing(pulseAnim, {
+                    toValue: 0.3,
+                    duration: 800,
+                    useNativeDriver: true,
+                }),
+            ])
+        ).start();
     }, []);
 
     const fetchProfile = async () => {
@@ -42,6 +62,8 @@ const ProfileScreen = ({ navigation }) => {
                 if (isSwitch) return;
                 if (title === 'Personal Information') {
                     navigation.navigate('PersonalInfo');
+                } else if (title === 'Security & Privacy') {
+                    navigation.navigate('SecurityPrivacy');
                 } else {
                     handleAction(title);
                 }
@@ -56,7 +78,7 @@ const ProfileScreen = ({ navigation }) => {
                 <Switch
                     value={switchValue}
                     onValueChange={onSwitchChange}
-                    trackColor={{ false: '#E5E7EB', true: '#1DA1F2' }}
+                    trackColor={{ false: '#E5E7EB', true: '#10B981' }} // Changed #1DA1F2 to #10B981 (Green)
                     thumbColor="#FFFFFF"
                     style={{ transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }] }}
                 />
@@ -68,8 +90,51 @@ const ProfileScreen = ({ navigation }) => {
 
     if (loading) {
         return (
-            <SafeAreaView style={styles.centerContainer}>
-                <ActivityIndicator size="large" color="#1DA1F2" />
+            <SafeAreaView style={styles.container}>
+                <View style={styles.header}>
+                    <TouchableOpacity style={styles.backButton} disabled>
+                        <Feather name="arrow-left" size={24} color="#D1D5DB" />
+                    </TouchableOpacity>
+                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 24, opacity: pulseAnim }]} />
+                    <View style={[styles.settingsBtn, { borderColor: '#E5E7EB' }]}>
+                        <Feather name="settings" size={20} color="#D1D5DB" />
+                    </View>
+                </View>
+
+                <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={false}>
+                    <View style={styles.profileInfoContainer}>
+                        <Animated.View style={[styles.skeletonAvatar, { opacity: pulseAnim }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 150, height: 20, marginBottom: 8, opacity: pulseAnim }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 200, height: 16, marginBottom: 16, opacity: pulseAnim }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 120, height: 24, borderRadius: 12, opacity: pulseAnim }]} />
+                    </View>
+
+                    <Animated.View style={[styles.skeletonBanner, { opacity: pulseAnim }]} />
+
+                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim }]} />
+                    <View style={styles.sectionCard}>
+                        <View style={styles.settingRow}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                        </View>
+                    </View>
+
+                    <Animated.View style={[styles.skeletonBlock, { width: 100, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim }]} />
+                    <View style={styles.sectionCard}>
+                        <View style={[styles.settingRow, styles.settingRowBorder]}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                        </View>
+                        <View style={[styles.settingRow, styles.settingRowBorder]}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                        </View>
+                        <View style={styles.settingRow}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                        </View>
+                    </View>
+                </ScrollView>
             </SafeAreaView>
         );
     }
@@ -77,6 +142,9 @@ const ProfileScreen = ({ navigation }) => {
     return (
         <SafeAreaView style={styles.container}>
             <View style={styles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+                    <Feather name="arrow-left" size={24} color="#111827" />
+                </TouchableOpacity>
                 <Text style={styles.headerTitle}>Profile</Text>
                 <TouchableOpacity style={styles.settingsBtn} onPress={() => handleAction('Settings')}>
                     <Feather name="settings" size={20} color="#4B5563" />
@@ -155,10 +223,16 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         justifyContent: 'space-between',
         alignItems: 'center',
-        paddingHorizontal: 24,
-        paddingTop: 16,
-        paddingBottom: 8,
+        paddingHorizontal: 20,
+        paddingTop: 8,
+        paddingBottom: 12,
         backgroundColor: '#F9FAFB',
+    },
+    backButton: {
+        width: 36,
+        height: 36,
+        justifyContent: 'center',
+        alignItems: 'flex-start',
     },
     headerTitle: {
         fontSize: 18,
@@ -179,12 +253,6 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingBottom: 40,
         paddingTop: 20,
-    },
-    centerContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: '#F9FAFB',
     },
     profileInfoContainer: {
         alignItems: 'center',
@@ -343,6 +411,30 @@ const styles = StyleSheet.create({
         color: '#EF4444',
         fontWeight: '700',
         fontSize: 14,
+    },
+    skeletonBlock: {
+        backgroundColor: '#E5E7EB',
+        borderRadius: 8,
+    },
+    skeletonAvatar: {
+        width: 90,
+        height: 90,
+        borderRadius: 45,
+        backgroundColor: '#E5E7EB',
+        marginBottom: 16,
+    },
+    skeletonBanner: {
+        height: 80,
+        backgroundColor: '#E5E7EB',
+        borderRadius: 12,
+        marginBottom: 32,
+    },
+    skeletonIcon: {
+        width: 36,
+        height: 36,
+        borderRadius: 8,
+        backgroundColor: '#E5E7EB',
+        marginRight: 16,
     },
 });
 

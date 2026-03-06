@@ -5,23 +5,24 @@ import { useNavigation } from '@react-navigation/native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 
-const CATEGORY_ICONS = {
-    'Food & Dining': 'food-fork-drink',
-    'Groceries': 'cart-outline',
-    'Housing/Rent': 'home-city-outline',
-    'Home': 'home-outline',
-    'Shopping': 'shopping-outline',
-    'Bills & Utilities': 'receipt',
-    'Transportation': 'car',
-    'Fuel': 'gas-station',
-    'Travel': 'airplane',
-    'Entertainment': 'movie-outline',
-    'Healthcare': 'hospital-box-outline',
-    'Education': 'school-outline',
-    'Income': 'cash-multiple',
-    'Salary': 'briefcase-outline',
-    'Investment': 'chart-line',
-    'Other': 'package-variant-closed',
+const CATEGORY_STYLES = {
+    'Food & Dining': { icon: 'silverware-fork-knife', bg: '#FFF7ED', fg: '#F97316' },
+    'Groceries': { icon: 'cart-outline', bg: '#FFFBEB', fg: '#F59E0B' },
+    'Housing/Rent': { icon: 'home-variant-outline', bg: '#EEF2FF', fg: '#4F46E5' },
+    'Home': { icon: 'home-variant-outline', bg: '#EEF2FF', fg: '#4F46E5' },
+    'Shopping': { icon: 'shopping-outline', bg: '#FFF1F2', fg: '#E11D48' },
+    'Bills & Utilities': { icon: 'receipt', bg: '#EFF6FF', fg: '#2563EB' },
+    'Transportation': { icon: 'car-side', bg: '#FEF2F2', fg: '#EF4444' },
+    'Fuel': { icon: 'gas-station', bg: '#FFF7ED', fg: '#F97316' },
+    'Travel': { icon: 'car-side', bg: '#FEF2F2', fg: '#EF4444' },
+    'Entertainment': { icon: 'gamepad-variant-outline', bg: '#F0FDFA', fg: '#0D9488' },
+    'Healthcare': { icon: 'medical-bag', bg: '#FFF1F2', fg: '#E11D48' },
+    'Education': { icon: 'school-outline', bg: '#F5F3FF', fg: '#7C3AED' },
+    'Income': { icon: 'bank-transfer-in', bg: '#F0FDF4', fg: '#10B981' },
+    'Salary': { icon: 'bank-transfer-in', bg: '#F0FDF4', fg: '#10B981' },
+    'Investment': { icon: 'piggy-bank-outline', bg: '#F0F9FF', fg: '#0EA5E9' },
+    'Savings & Investment': { icon: 'piggy-bank-outline', bg: '#F0F9FF', fg: '#0EA5E9' },
+    'Other': { icon: 'tag-outline', bg: '#F9FAFB', fg: '#6B7280' },
 };
 
 const TransactionItem = ({ transaction }) => {
@@ -29,10 +30,12 @@ const TransactionItem = ({ transaction }) => {
     const isExpense = transaction.type === 'expense' || (transaction.amount < 0);
     const absAmount = Math.abs(transaction.amount || 0);
 
-    const getIcon = () => {
+    const getStyle = () => {
         const cat = transaction.category || 'Other';
-        return CATEGORY_ICONS[cat] || (isExpense ? 'cash-minus' : 'cash-plus');
+        return CATEGORY_STYLES[cat] || (isExpense ? { icon: 'cash-minus', bg: '#FFF0ED', fg: COLORS.danger } : { icon: 'cash-plus', bg: '#F0F9F4', fg: COLORS.success });
     };
+
+    const catStyle = getStyle();
 
     const formatDate = (dateString) => {
         try {
@@ -53,8 +56,8 @@ const TransactionItem = ({ transaction }) => {
             onPress={() => navigation.navigate('TransactionDetail', { transaction })}
         >
             <View style={styles.left}>
-                <View style={[styles.iconContainer, { backgroundColor: isExpense ? '#FFF0ED' : '#F0F9F4' }]}>
-                    <MaterialCommunityIcons name={getIcon()} size={24} color={isExpense ? COLORS.danger : COLORS.success} />
+                <View style={[styles.iconContainer, { backgroundColor: catStyle.bg }]}>
+                    <MaterialCommunityIcons name={catStyle.icon} size={24} color={catStyle.fg} />
                 </View>
                 <View>
                     <Text style={styles.title} numberOfLines={1}>
@@ -71,8 +74,8 @@ const TransactionItem = ({ transaction }) => {
                 <Text style={[styles.amount, { color: isExpense ? COLORS.danger : COLORS.success }]}>
                     {isExpense ? '-' : '+'}₹{String(absAmount)}
                 </Text>
-                <View style={[styles.categoryBadge, { backgroundColor: isExpense ? '#FDECEC' : '#EDF7F1' }]}>
-                    <Text style={[styles.categoryText, { color: isExpense ? COLORS.danger : COLORS.success }]}>
+                <View style={[styles.categoryBadge, { backgroundColor: catStyle.bg }]}>
+                    <Text style={[styles.categoryText, { color: catStyle.fg }]}>
                         {String(transaction.category || 'Other')}
                     </Text>
                 </View>

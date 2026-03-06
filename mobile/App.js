@@ -6,6 +6,8 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { AppLockProvider, useAppLock } from './src/context/AppLockContext';
+import AppLockScreen from './src/screens/AppLockScreen';
 import LoginScreen from './src/screens/LoginScreen';
 import SignupScreen from './src/screens/SignupScreen';
 import ForgotPasswordScreen from './src/screens/ForgotPasswordScreen';
@@ -16,12 +18,15 @@ import TransactionDetailScreen from './src/screens/TransactionDetailScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ChartsScreen from './src/screens/ChartsScreen';
 import BudgetsScreen from './src/screens/BudgetsScreen';
+import BudgetPlanningScreen from './src/screens/BudgetPlanningScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
 import RecurringScreen from './src/screens/RecurringScreen';
 import ReportsScreen from './src/screens/ReportsScreen';
 import ExportScreen from './src/screens/ExportScreen';
 import InsightsScreen from './src/screens/InsightsScreen';
 import PersonalInfoScreen from './src/screens/PersonalInfoScreen';
+import SecurityPrivacyScreen from './src/screens/SecurityPrivacyScreen';
+import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -29,6 +34,7 @@ const Stack = createStackNavigator();
 
 const Navigation = () => {
   const { user, loading } = useAuth();
+  const { requirePassword } = useAppLock();
 
   if (loading) {
     return (
@@ -48,7 +54,7 @@ const Navigation = () => {
         animationEnabled: false, // Disable animations for instant toggling
       }}
     >
-      {!user ? (
+      {!user || requirePassword ? (
         <>
           <Stack.Screen name="Login" component={LoginScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Signup" component={SignupScreen} options={{ headerShown: false }} />
@@ -67,25 +73,39 @@ const Navigation = () => {
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
           <Stack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
+          <Stack.Screen name="BudgetPlanning" component={BudgetPlanningScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Goals" component={GoalsScreen} options={{ title: 'Savings Goals' }} />
           <Stack.Screen name="Recurring" component={RecurringScreen} options={{ title: 'Subscriptions' }} />
           <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Data Reports' }} />
           <Stack.Screen name="Export" component={ExportScreen} options={{ title: 'Data Exports' }} />
           <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Zen AI Insights' }} />
           <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="SecurityPrivacy" component={SecurityPrivacyScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>
   );
 };
 
+// Gate component: shows lock screen overlay if app is locked
+const AppLockGate = ({ children }) => {
+  const { isLocked } = useAppLock();
+  if (isLocked) return <AppLockScreen />;
+  return children;
+};
+
 export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <NavigationContainer>
-          <Navigation />
-        </NavigationContainer>
+        <AppLockProvider>
+          <AppLockGate>
+            <NavigationContainer>
+              <Navigation />
+            </NavigationContainer>
+          </AppLockGate>
+        </AppLockProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

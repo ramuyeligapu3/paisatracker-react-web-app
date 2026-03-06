@@ -292,7 +292,7 @@ const DashboardScreen = ({ navigation }) => {
                         {/* Quick Actions */}
                         <View style={styles.actionsRow}>
                             {renderActionBtn('zap', 'AI Insights', () => showComingSoon('AI Insights'))}
-                            {renderActionBtn('pie-chart', 'Budget', () => showComingSoon('Budget'))}
+                            {renderActionBtn('pie-chart', 'Budget', () => navigation.navigate('BudgetPlanning'))}
                             {renderActionBtn('target', 'Goals', () => showComingSoon('Goals'))}
                             {renderActionBtn('more-horizontal', 'More', () => showComingSoon('More'))}
                         </View>

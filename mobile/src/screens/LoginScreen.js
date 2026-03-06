@@ -1,14 +1,17 @@
 // src/screens/LoginScreen.js
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, Image, TextInput } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TouchableOpacity, ScrollView, KeyboardAvoidingView, Platform, Image, TextInput, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
+import { useAppLock } from '../context/AppLockContext';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 import Button from '../components/Button';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Google from 'expo-auth-session/providers/google';
 import * as WebBrowser from 'expo-web-browser';
+import * as LocalAuthentication from 'expo-local-authentication';
+import * as SecureStore from 'expo-secure-store';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -18,7 +21,69 @@ const LoginScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [showPassword, setShowPassword] = useState(false);
+    const [biometricAvailable, setBiometricAvailable] = useState(false);
     const { login } = useAuth();
+    const { unlock } = useAppLock();
+
+    // Check biometric availability on mount and auto-prompt if previously enabled
+    useEffect(() => {
+        const checkAndPromptBiometrics = async () => {
+            try {
+                const hasHardware = await LocalAuthentication.hasHardwareAsync();
+                const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+                const biometricsEnabled = await SecureStore.getItemAsync('biometricsEnabled');
+
+                if (hasHardware && isEnrolled && biometricsEnabled === 'true') {
+                    setBiometricAvailable(true);
+                    // Auto-prompt after a short delay so the screen mounts first
+                    setTimeout(() => handleBiometricLogin(), 500);
+                }
+            } catch (e) {
+                console.log('[Biometric Check Error]:', e);
+            }
+        };
+        checkAndPromptBiometrics();
+    }, []);
+
+    const handleBiometricLogin = async () => {
+        try {
+            const result = await LocalAuthentication.authenticateAsync({
+                promptMessage: 'Login with Fingerprint',
+                cancelLabel: 'Use Password',
+                disableDeviceFallback: false,
+            });
+
+            if (result.success) {
+                setLoading(true);
+                setError('');
+                // Use the stored refresh token to get a new access token silently
+                const refreshToken = await SecureStore.getItemAsync('refreshToken');
+                if (!refreshToken) {
+                    setError('Session expired. Please log in with your password.');
+                    setLoading(false);
+                    return;
+                }
+                const res = await api.post('/auth/refresh', {}, {
+                    headers: { 'Cookie': `refreshToken=${refreshToken}` },
+                });
+                if (res.data.success) {
+                    const { accessToken } = res.data.data;
+                    const userId = await SecureStore.getItemAsync('userId');
+                    const userRole = await SecureStore.getItemAsync('userRole');
+                    await login(userId, accessToken, userRole, refreshToken);
+                    unlock(); // Clear requirePassword state if they were on fallback login
+                } else {
+                    setError('Biometric login failed. Please use your password.');
+                }
+            }
+        } catch (err) {
+            console.log('[Biometric Login Error]:', err);
+            setError('Biometric authentication failed. Please use your password.');
+        } finally {
+            setLoading(false);
+        }
+    };
+
 
     const handleLogin = async () => {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -40,6 +105,7 @@ const LoginScreen = ({ navigation }) => {
             if (res.data.success) {
                 const { userId, accessToken, role, refreshToken } = res.data.data;
                 await login(userId, accessToken, role, refreshToken);
+                unlock(); // Clear requirePassword state if they were on fallback login
             } else {
                 setError(res.data.message || 'Login failed');
             }
@@ -68,8 +134,9 @@ const LoginScreen = ({ navigation }) => {
         try {
             const res = await api.post('/auth/google', { credential: idToken });
             if (res.data.success) {
-                const { userId, accessToken, role } = res.data.data;
-                await login(userId, accessToken, role);
+                const { userId, accessToken, role, refreshToken } = res.data.data;
+                await login(userId, accessToken, role, refreshToken);
+                unlock(); // Clear requirePassword state if they were on fallback login
             } else {
                 setError(res.data.message || 'Google Login failed');
             }
@@ -156,6 +223,17 @@ const LoginScreen = ({ navigation }) => {
                             style={styles.loginBtn}
                             textStyle={styles.loginBtnText}
                         />
+
+                        {biometricAvailable && (
+                            <TouchableOpacity
+                                style={styles.biometricButton}
+                                onPress={handleBiometricLogin}
+                                disabled={loading}
+                            >
+                                <MaterialCommunityIcons name="fingerprint" size={32} color="#2ABB8C" />
+                                <Text style={styles.biometricText}>Use Fingerprint</Text>
+                            </TouchableOpacity>
+                        )}
 
                         <View style={styles.divider}>
                             <View style={styles.dividerLine} />
@@ -351,6 +429,24 @@ const styles = StyleSheet.create({
         fontSize: 13,
         fontWeight: '600',
         textAlign: 'center',
+    },
+    biometricButton: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginTop: 18,
+        marginBottom: 4,
+        paddingVertical: 12,
+        flexDirection: 'row',
+        gap: 10,
+        backgroundColor: '#EFF9F5',
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#C3EBDB',
+    },
+    biometricText: {
+        color: '#2ABB8C',
+        fontSize: 15,
+        fontWeight: '600',
     },
 });
 

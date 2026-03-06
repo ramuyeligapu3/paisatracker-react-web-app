@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Optional, List
 
 
 class BudgetSet(BaseModel):
@@ -13,3 +13,14 @@ class BudgetWithSpent(BaseModel):
     category: str
     budget_amount: float
     spent_amount: float
+
+
+class BulkBudgetEntry(BaseModel):
+    category: str
+    amount: float
+
+
+class BulkBudgetSet(BaseModel):
+    month: int
+    year: int
+    budgets: List[BulkBudgetEntry]

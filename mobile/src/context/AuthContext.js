@@ -43,6 +43,11 @@ export const AuthProvider = ({ children }) => {
         if (refreshToken) {
             await SecureStore.setItemAsync('refreshToken', String(refreshToken));
         }
+        // Enable biometric login for future sessions ONLY if they haven't disabled it
+        const currentBioSetting = await SecureStore.getItemAsync('biometricsEnabled');
+        if (currentBioSetting === null) {
+            await SecureStore.setItemAsync('biometricsEnabled', 'true');
+        }
 
         // ONLY update state after SecureStore is ready
         // This prevents App.js from redirecting before the token is available to headers
@@ -54,10 +59,9 @@ export const AuthProvider = ({ children }) => {
         console.log('[AuthContext] Logout triggered. Clearing session...');
         setUser(null);
         setRole(null);
-        await SecureStore.deleteItemAsync('userId');
+        // Only clear the short-lived access token — keep refreshToken, userId,
+        // userRole, and biometricsEnabled so fingerprint login still works
         await SecureStore.deleteItemAsync('accessToken');
-        await SecureStore.deleteItemAsync('refreshToken');
-        await SecureStore.deleteItemAsync('userRole');
     }, []);
 
     useEffect(() => {

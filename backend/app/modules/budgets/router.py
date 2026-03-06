@@ -4,7 +4,7 @@ from typing import Optional
 from backend.app.common.utils import *
 from backend.app.modules.budgets.service import BudgetService
 from backend.app.modules.budgets.repository import BudgetRepository
-from backend.app.modules.budgets.schemas import BudgetSet
+from backend.app.modules.budgets.schemas import BudgetSet, BulkBudgetSet
 from backend.app.modules.transactions.repository import TransactionRepository
 
 budget_router = APIRouter()
@@ -37,3 +37,13 @@ async def set_budget(
 ):
     await service.set_budget(current_user, body.category, body.month, body.year, body.amount)
     return ORJSONResponse(status_code=200, content=response(True, None, "Budget updated"))
+
+
+@budget_router.post("/budgets/bulk")
+async def post_bulk_budgets(
+    body: BulkBudgetSet,
+    current_user: str = Depends(get_current_user),
+    service: BudgetService = Depends(get_budget_service),
+):
+    await service.bulk_set_budgets(current_user, body.month, body.year, [b.dict() for b in body.budgets])
+    return ORJSONResponse(status_code=200, content=response(True, None, "Budgets updated bulk"))

@@ -7,7 +7,7 @@ import { COLORS } from '../theme/theme';
 // Import Screens (we'll reuse your existing screens)
 import DashboardScreen from '../screens/DashboardScreen';
 import ChartsScreen from '../screens/ChartsScreen';
-import BudgetsScreen from '../screens/BudgetsScreen';
+import BudgetPlanningScreen from '../screens/BudgetPlanningScreen';
 import TransactionListScreen from '../screens/TransactionListScreen';
 
 const Tab = createBottomTabNavigator();
@@ -72,23 +72,11 @@ const MainTabNavigator = ({ navigation }) => {
             />
             <Tab.Screen
                 name="WalletTab"
-                component={BudgetsScreen}
+                component={BudgetPlanningScreen}
                 options={{
                     tabBarLabel: 'Wallet',
                     tabBarIcon: ({ color, size }) => (
                         <Ionicons name="wallet-outline" size={24} color={color} />
-                    ),
-                    tabBarButton: (props) => (
-                        <TouchableOpacity
-                            {...props}
-                            onPress={() => {
-                                Alert.alert(
-                                    '🚀 Coming Soon!',
-                                    'Wallet is under development. Stay tuned!',
-                                    [{ text: 'Got it!', style: 'default' }]
-                                );
-                            }}
-                        />
                     ),
                 }}
             />

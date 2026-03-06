@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: SPACING.lg,
-        paddingTop: 40,
+        paddingTop: 60,
         paddingBottom: 20,
     },
     backBtn: {

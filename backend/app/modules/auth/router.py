@@ -131,7 +131,12 @@ async def google_login(request: Request, body: dict, service: AuthService = Depe
     user_data = await service.google_login(credential)
     res = ORJSONResponse(
         status_code=200, 
-        content=response(True, {"userId": user_data.get("userId"), "accessToken": user_data.get("accessToken"), "role": user_data.get("role")}, "Login Successful")
+        content=response(True, {
+            "userId": user_data.get("userId"), 
+            "accessToken": user_data.get("accessToken"), 
+            "role": user_data.get("role"),
+            "refreshToken": user_data.get("refreshToken")
+        }, "Login Successful")
     )
     
     is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL

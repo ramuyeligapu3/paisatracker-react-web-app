@@ -11,46 +11,68 @@ const { width } = Dimensions.get('window');
 
 const getCategoryStyles = (category) => {
     const cat = category?.toLowerCase() || '';
-    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FEF3C7', color: '#F59E0B', icon: 'food-fork-drink' };
+
+    // Income (Green)
+    if (cat.includes('income') || cat.includes('salary')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F0FDF4', color: '#10B981', icon: 'bank-transfer-in' };
     }
+
+    // Food (Orange)
+    if (cat.includes('food') || cat.includes('din') || cat.includes('restaur')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFF7ED', color: '#F97316', icon: 'silverware-fork-knife' };
+    }
+
+    // Groceries (Amber)
     if (cat.includes('grocer')) {
-        return { family: 'MaterialCommunityIcons', bg: '#ECFCCB', color: '#84CC16', icon: 'cart-outline' };
+        return { family: 'MaterialCommunityIcons', bg: '#FFFBEB', color: '#F59E0B', icon: 'cart-outline' };
     }
+
+    // Housing (Indigo/Blue)
     if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
-        return { family: 'MaterialCommunityIcons', bg: '#DBEAFE', color: '#3B82F6', icon: 'home-city-outline' };
+        return { family: 'MaterialCommunityIcons', bg: '#EEF2FF', color: '#4F46E5', icon: 'home-variant-outline' };
     }
-    if (cat.includes('transport') || cat.includes('car')) {
-        return { family: 'MaterialCommunityIcons', bg: '#EDE9FE', color: '#8B5CF6', icon: 'car-outline' };
+
+    // Transportation (Red)
+    if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FEF2F2', color: '#EF4444', icon: 'car-side' };
     }
+
+    // Fuel (Orange/Red)
     if (cat.includes('fuel') || cat.includes('gas')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFE4E6', color: '#F43F5E', icon: 'gas-station' };
+        return { family: 'MaterialCommunityIcons', bg: '#FFF7ED', color: '#F97316', icon: 'gas-station' };
     }
-    if (cat.includes('travel')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFEDD5', color: '#F97316', icon: 'airplane' };
+
+    // Shopping (Rose/Pink)
+    if (cat.includes('shop') || cat.includes('cloth')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFF1F2', color: '#E11D48', icon: 'shopping-outline' };
     }
-    if (cat.includes('utilit') || cat.includes('bill')) {
-        return { family: 'MaterialCommunityIcons', bg: '#E0F2FE', color: '#0284C7', icon: 'receipt' };
+
+    // Utilities & Bills (Blue)
+    if (cat.includes('bill') || cat.includes('utilit') || cat.includes('phone')) {
+        return { family: 'MaterialCommunityIcons', bg: '#EFF6FF', color: '#2563EB', icon: 'receipt' };
     }
-    if (cat.includes('entertain') || cat.includes('movie')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FCE7F3', color: '#EC4899', icon: 'movie-outline' };
+
+    // Entertainment (Cyan/Teal)
+    if (cat.includes('entertain') || cat.includes('mov') || cat.includes('game')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F0FDFA', color: '#0D9488', icon: 'gamepad-variant-outline' };
     }
-    if (cat.includes('shop')) {
-        return { family: 'MaterialCommunityIcons', bg: '#CCFBF1', color: '#14B8A6', icon: 'shopping-outline' };
+
+    // Health (Rose/Pink)
+    if (cat.includes('health') || cat.includes('med') || cat.includes('doctor')) {
+        return { family: 'MaterialCommunityIcons', bg: '#FFF1F2', color: '#E11D48', icon: 'medical-bag' };
     }
-    if (cat.includes('health') || cat.includes('medical')) {
-        return { family: 'MaterialCommunityIcons', bg: '#D1FAE5', color: '#10B981', icon: 'hospital-box-outline' };
+
+    // Education (Purple)
+    if (cat.includes('edu') || cat.includes('school')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F5F3FF', color: '#7C3AED', icon: 'school-outline' };
     }
-    if (cat.includes('educat')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FEF9C3', color: '#EAB308', icon: 'school-outline' };
+
+    // Savings & Investment (Sky)
+    if (cat.includes('save') || cat.includes('invest')) {
+        return { family: 'MaterialCommunityIcons', bg: '#F0F9FF', color: '#0EA5E9', icon: 'piggy-bank-outline' };
     }
-    if (cat.includes('salary') || cat.includes('income')) {
-        return { family: 'MaterialCommunityIcons', bg: '#E0E7FF', color: '#6366F1', icon: 'cash-multiple' };
-    }
-    if (cat.includes('invest')) {
-        return { family: 'MaterialCommunityIcons', bg: '#F3E8FF', color: '#A855F7', icon: 'chart-line' };
-    }
-    return { family: 'MaterialCommunityIcons', bg: '#F3F4F6', color: '#6B7280', icon: 'dots-horizontal' };
+
+    return { family: 'MaterialCommunityIcons', bg: '#F9FAFB', color: '#6B7280', icon: 'tag-outline' };
 };
 
 const TransactionDetailScreen = ({ route, navigation }) => {
@@ -294,7 +316,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 40,
+        paddingTop: 60,
         paddingBottom: 15,
         backgroundColor: '#FFFFFF',
     },

@@ -240,7 +240,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 40,
+        paddingTop: 60,
         paddingBottom: 15,
         backgroundColor: '#FFFFFF',
     },

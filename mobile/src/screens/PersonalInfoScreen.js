@@ -61,7 +61,7 @@ const PersonalInfoScreen = ({ navigation }) => {
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                    <Feather name="chevron-left" size={24} color="#1F2937" />
+                    <Feather name="arrow-left" size={24} color="#1F2937" />
                 </TouchableOpacity>
                 <View style={styles.headerTitleContainer}>
                     <Text style={styles.headerTitle}>Profile Info</Text>
