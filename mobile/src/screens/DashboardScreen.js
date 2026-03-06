@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions, Image, Modal, DeviceEventEmitter } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions, Image, Modal, DeviceEventEmitter, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
@@ -162,6 +162,14 @@ const DashboardScreen = ({ navigation }) => {
         fetchData();
     };
 
+    const showComingSoon = (feature) => {
+        Alert.alert(
+            '🚀 Coming Soon!',
+            `${feature} is under development. Stay tuned!`,
+            [{ text: 'Got it!', style: 'default' }]
+        );
+    };
+
     const renderActionBtn = (icon, label, onPress) => (
         <TouchableOpacity style={styles.actionBtn} onPress={onPress}>
             <View style={styles.actionIconContainer}>
@@ -245,10 +253,10 @@ const DashboardScreen = ({ navigation }) => {
 
                         {/* Quick Actions */}
                         <View style={styles.actionsRow}>
-                            {renderActionBtn('send', 'Send', () => { })}
-                            {renderActionBtn('download', 'Receive', () => { })}
-                            {renderActionBtn('plus', 'Add Money', () => { })}
-                            {renderActionBtn('more-horizontal', 'More', () => { })}
+                            {renderActionBtn('zap', 'AI Insights', () => showComingSoon('AI Insights'))}
+                            {renderActionBtn('pie-chart', 'Budget', () => showComingSoon('Budget'))}
+                            {renderActionBtn('target', 'Goals', () => showComingSoon('Goals'))}
+                            {renderActionBtn('more-horizontal', 'More', () => showComingSoon('More'))}
                         </View>
 
                         {/* Recent Activity Header */}

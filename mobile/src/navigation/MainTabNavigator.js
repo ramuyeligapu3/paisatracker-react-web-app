@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TouchableOpacity, StyleSheet, Text } from 'react-native';
+import { View, TouchableOpacity, StyleSheet, Text, Alert } from 'react-native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { Ionicons, Feather, MaterialIcons } from '@expo/vector-icons';
 import { COLORS } from '../theme/theme';
@@ -77,6 +77,18 @@ const MainTabNavigator = ({ navigation }) => {
                     tabBarLabel: 'Wallet',
                     tabBarIcon: ({ color, size }) => (
                         <Ionicons name="wallet-outline" size={24} color={color} />
+                    ),
+                    tabBarButton: (props) => (
+                        <TouchableOpacity
+                            {...props}
+                            onPress={() => {
+                                Alert.alert(
+                                    '🚀 Coming Soon!',
+                                    'Wallet is under development. Stay tuned!',
+                                    [{ text: 'Got it!', style: 'default' }]
+                                );
+                            }}
+                        />
                     ),
                 }}
             />

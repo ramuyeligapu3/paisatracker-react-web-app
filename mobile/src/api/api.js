@@ -7,7 +7,7 @@ const getBaseUrl = () => {
     // Local Development URL
     // Use http://10.0.2.2:8000 for Android emulator
     // Use your local IP (e.g., http://192.168.1.x:8000) for physical device with Expo Go
-    const url = 'http://192.168.1.10:8000';
+    const url = 'https://paisaatracker.onrender.com';
 
     console.log('[API] Target Base URL:', url);
     return url;
