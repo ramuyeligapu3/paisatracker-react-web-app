@@ -5,7 +5,7 @@ import './Footer.css';
 const Footer = () => {
   return (
     <footer className="footer">
-      © {new Date().getFullYear()} Paisa Tracker. All rights reserved.
+      &copy; {new Date().getFullYear()} Paisaatracker. All rights reserved.
     </footer>
   );
 };

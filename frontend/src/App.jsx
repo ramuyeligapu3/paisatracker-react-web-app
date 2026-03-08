@@ -6,6 +6,7 @@ import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import TransactionPage from './pages/transactions/TransactionPage';
 import Layout from './layout/Layout';
 import DashboardPage from './pages/DashboardPage';
+import StatsPage from './pages/StatsPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
 import SettingsPage from './pages/SettingsPage';
 import LogoutPage from './pages/LogoutPage';
@@ -24,6 +25,7 @@ const App = () => {
         <Route element={<ProtectedRoute />}>
           <Route path="/" element={<Layout />}>
             <Route index element={<DashboardPage />} />
+            <Route path="stats" element={<StatsPage />} />
             <Route path="transactions" element={<TransactionPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="logout" element={<LogoutPage />} />

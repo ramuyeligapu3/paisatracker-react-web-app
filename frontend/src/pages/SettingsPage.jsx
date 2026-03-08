@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { MdSettings, MdPerson, MdLock } from "react-icons/md";
 import Toast from "../components/Toast";
 import { getProfile, updateProfile, changePassword } from "../apis/profileApi";
 import "./SettingsPage.css";
@@ -88,7 +89,7 @@ const SettingsPage = () => {
     return (
       <div className="settings-page">
         <div className="settings-page-header">
-          <h2><span className="settings-icon" aria-hidden>⚙️</span> Settings</h2>
+          <h2><MdSettings size={32} color="var(--primary-color)" /> Settings</h2>
           <p className="settings-subtitle">Manage your account and preferences</p>
         </div>
         <div className="settings-loading">
@@ -101,13 +102,13 @@ const SettingsPage = () => {
   return (
     <div className="settings-page">
       <header className="settings-page-header">
-        <h2><span className="settings-icon" aria-hidden>⚙️</span> Settings</h2>
+        <h2><MdSettings size={32} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} /> Settings</h2>
         <p className="settings-subtitle">Manage your account and preferences</p>
       </header>
 
       <div className="settings-grid">
         <div className="settings-card">
-          <h3><span className="card-icon" aria-hidden>👤</span> Profile</h3>
+          <h3><MdPerson size={24} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} /> Profile</h3>
           <div className="settings-field">
             <label>Email</label>
             <input type="text" value={profile.email || ""} readOnly disabled />
@@ -153,46 +154,46 @@ const SettingsPage = () => {
         </div>
 
         <div className="settings-card settings-card-password">
-          <h3><span className="card-icon" aria-hidden>🔒</span> Change password</h3>
-        <form onSubmit={handleChangePassword}>
-          <div className="settings-field">
-            <label>Current password</label>
-            <input
-              type="password"
-              placeholder="Enter current password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-            />
-          </div>
-          <div className="settings-field">
-            <label>New password</label>
-            <input
-              type="password"
-              placeholder="At least 6 characters"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              minLength={6}
-            />
-          </div>
-          <div className="settings-field">
-            <label>Confirm new password</label>
-            <input
-              type="password"
-              placeholder="Confirm new password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              minLength={6}
-            />
-          </div>
-          <button
-            type="submit"
-            className="settings-save-btn"
-            disabled={changingPassword || !currentPassword || !newPassword || !confirmPassword}
-          >
-            {changingPassword ? "Updating…" : "Change password"}
-          </button>
-        </form>
+          <h3><MdLock size={24} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} /> Change password</h3>
+          <form onSubmit={handleChangePassword}>
+            <div className="settings-field">
+              <label>Current password</label>
+              <input
+                type="password"
+                placeholder="Enter current password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+              />
+            </div>
+            <div className="settings-field">
+              <label>New password</label>
+              <input
+                type="password"
+                placeholder="At least 6 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                minLength={6}
+              />
+            </div>
+            <div className="settings-field">
+              <label>Confirm new password</label>
+              <input
+                type="password"
+                placeholder="Confirm new password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                minLength={6}
+              />
+            </div>
+            <button
+              type="submit"
+              className="settings-save-btn"
+              disabled={changingPassword || !currentPassword || !newPassword || !confirmPassword}
+            >
+              {changingPassword ? "Updating…" : "Change password"}
+            </button>
+          </form>
         </div>
       </div>
 

@@ -159,72 +159,26 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-container">
-      <div className="dashboard-header">
-        <span>Dashboard</span>
-        <div className="dashboard-filters">
-          <select value={selectedMonth} onChange={(e) => setSelectedMonth(+e.target.value)}>
-            {Array.from({ length: 12 }, (_, i) => (
-              <option key={i + 1} value={i + 1}>
-                {new Date(0, i).toLocaleString("default", { month: "long" })}
-              </option>
-            ))}
-          </select>
+      <Stats
+        summary={summary}
+        currency={currency}
+        selectedMonth={selectedMonth}
+        setSelectedMonth={setSelectedMonth}
+        selectedYear={selectedYear}
+        setSelectedYear={setSelectedYear}
+      />
+      <Actions />
 
-          <select value={selectedYear} onChange={(e) => setSelectedYear(+e.target.value)}>
-            {Array.from({ length: 6 }, (_, i) => {
-              const year = new Date().getFullYear() + 1 - i;
-              return (
-                <option key={year} value={year}>
-                  {year}
-                </option>
-              );
-            })}
-          </select>
-        </div>
+      <Transactions transactions={recentTransactions} currency={currency} />
+
+      {/* Hidden Extra Desktop Widgets (for backward compatibility) */}
+      <div style={{ display: 'none' }}>
+        <TipsCard summary={summary} />
+        <BudgetsCard selectedMonth={selectedMonth} selectedYear={selectedYear} />
+        <GoalsCard currency={currency} />
+        <RecurringCard currency={currency} categories={["Bills & Utilities", "Entertainment", "Income", "Shopping", "Other"]} />
+        <Charts data={categoryData} dailyData={dailySpending} summary={summary} loading={false} />
       </div>
-
-      {!summary && !loadingCategories ? (
-        <div className="dashboard-empty">
-          <p className="dashboard-empty-title">Welcome to Paisaatracker</p>
-          <p className="dashboard-empty-text">Add your first transaction to see your dashboard come to life.</p>
-          <button type="button" className="dashboard-empty-btn" onClick={handleAddTransaction}>
-            Add transaction
-          </button>
-        </div>
-      ) : (
-        <>
-          <Stats summary={summary} currency={currency} />
-          <div className="dashboard-tips-budgets">
-            <TipsCard summary={summary} />
-            <BudgetsCard selectedMonth={selectedMonth} selectedYear={selectedYear} />
-            <GoalsCard currency={currency} />
-          </div>
-          <RecurringCard currency={currency} categories={["Bills & Utilities", "Entertainment", "Income", "Shopping", "Other"]} />
-          <Charts data={categoryData} dailyData={dailySpending} summary={summary} loading={loadingCategories} />
-        </>
-      )}
-
-      <div className="bottom-section">
-        <Transactions transactions={recentTransactions} currency={currency} />
-        <Actions
-          onAddTransaction={handleAddTransaction}
-          onExport={handleExport}
-          currentMonth={selectedMonth}
-          currentYear={selectedYear}
-        />
-      </div>
-
-      {showExportModal && (
-        <ExportModal
-          show={showExportModal}
-          onClose={() => setShowExportModal(false)}
-          startDate={exportStartDate}
-          endDate={exportEndDate}
-          setStartDate={setExportStartDate}
-          setEndDate={setExportEndDate}
-          onGenerate={handleGenerateReport}
-        />
-      )}
 
       {/* ✅ Toast */}
       <Toast show={toast.show} message={toast.message} type={toast.type} />

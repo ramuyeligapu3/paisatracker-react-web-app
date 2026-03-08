@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { MdAdminPanelSettings } from "react-icons/md";
 import api from '../../apis/api';
 import './AdminDashboard.css';
 import Toast from '../../components/Toast';
@@ -86,7 +87,7 @@ const AdminDashboard = () => {
     return (
         <div className="admin-container">
             <header className="admin-header">
-                <h1>Admin Command Center 👑</h1>
+                <h1><MdAdminPanelSettings size={40} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} /> Admin Command Center</h1>
                 <p>System-wide overview and management</p>
             </header>
 

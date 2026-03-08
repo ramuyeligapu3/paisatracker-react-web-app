@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import BottomNav from '../components/BottomNav';
 import Footer from '../components/Footer';
 import './Layout.css';
 
@@ -28,18 +29,17 @@ const Layout = () => {
   };
 
   return (
-    <div className="container">
+    <div className="container" style={{ paddingBottom: '80px' }}>
       <Navbar
-        sidebarOpen={sidebarOpen}
-        toggleSidebar={toggleSidebar}
         handleMenuClick={handleMenuClick}
       />
 
-      <main className={`main-content ${sidebarOpen ? 'sidebar-open' : ''}`}>
+      <main className="main-content">
         <Outlet />
       </main>
 
       <Footer />
+      <BottomNav />
     </div>
   );
 };

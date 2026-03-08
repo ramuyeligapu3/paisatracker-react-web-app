@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getRecurring, deleteRecurring, createRecurring } from "../../apis/recurringApi";
+import { MdAutorenew } from "react-icons/md";
 
 const CURRENCY_SYMBOLS = { INR: "₹", USD: "$", EUR: "€" };
 const FREQUENCIES = ["weekly", "monthly"];
@@ -87,7 +88,7 @@ const RecurringCard = ({ currency = "INR", categories = DEFAULT_CATEGORIES }) =>
     <div className="recurring-card card">
       <div className="card-header">
         <span className="card-title">Recurring</span>
-        <span aria-hidden="true">🔄</span>
+        <MdAutorenew size={24} color="var(--primary-color)" />
       </div>
       <p className="recurring-subtitle">Subscriptions & repeating transactions</p>
       <div className="recurring-list">
