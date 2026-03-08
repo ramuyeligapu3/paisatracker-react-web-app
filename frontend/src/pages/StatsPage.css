@@ -1,0 +1,469 @@
+/* frontend/src/pages/StatsPage.css */
+.stats-page-container {
+    padding: 1rem;
+    max-width: 800px;
+    margin: 0 auto;
+    animation: fadeIn 0.4s ease-out;
+    background-color: var(--background-color);
+    padding-bottom: 90px;
+}
+
+.stats-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.stats-header-row h2 {
+    font-size: 20px;
+    font-weight: bold;
+    color: var(--text-color);
+}
+
+.calendar-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 18px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background-color: var(--card-color);
+    border: 1px solid var(--border-color);
+    cursor: pointer;
+}
+
+.stats-segment-control {
+    display: flex;
+    background-color: #F3F4F6;
+    border-radius: 12px;
+    padding: 4px;
+    margin-bottom: 20px;
+    height: 44px;
+}
+
+.stats-segment {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.stats-segment.active {
+    background-color: var(--card-color);
+    color: var(--text-color);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+}
+
+/* Cards */
+.stats-savings-card,
+.stats-chart-card,
+.stats-donut-card {
+    background-color: var(--card-color);
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 24px;
+    border: 1px solid var(--border-color);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.02);
+}
+
+.savings-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+}
+
+.savings-amount-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+}
+
+.savings-amount {
+    font-size: 32px;
+    font-weight: bold;
+    color: var(--text-color);
+}
+
+.savings-badge {
+    display: flex;
+    align-items: center;
+    background-color: #ECFDF5;
+    padding: 4px 8px;
+    border-radius: 12px;
+}
+
+.savings-badge-text {
+    color: #10B981;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+.savings-split-row {
+    display: flex;
+    gap: 12px;
+}
+
+.savings-split-box {
+    flex: 1;
+    padding: 16px;
+    border-radius: 12px;
+}
+
+.split-title {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.split-amount {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-color);
+    margin-bottom: 4px;
+}
+
+.split-subtext-pos {
+    font-size: 10px;
+    color: #10B981;
+    font-weight: 600;
+}
+
+.split-subtext-neg {
+    font-size: 10px;
+    color: #EF4444;
+    font-weight: 600;
+}
+
+/* Charts Card */
+.chart-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 20px;
+}
+
+.chart-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text-muted);
+    letter-spacing: 0.5px;
+    margin-bottom: 4px;
+}
+
+.chart-total-row {
+    display: flex;
+    align-items: center;
+}
+
+.total-amount {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text-color);
+}
+
+.header-day-badge {
+    background-color: #F3F4F6;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-left: 10px;
+    font-size: 11px;
+    color: var(--text-muted);
+    font-weight: 700;
+    letter-spacing: 0.5px;
+}
+
+.trend-badge {
+    display: flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 12px;
+}
+
+.trend-text {
+    font-size: 11px;
+    font-weight: bold;
+    margin-left: 4px;
+}
+
+.bar-chart-container {
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    overflow-x: auto;
+    padding-bottom: 10px;
+    padding-left: calc(50% - 25px);
+    /* Allows centering of first and last items */
+    padding-right: calc(50% - 25px);
+    scroll-behavior: smooth;
+    scroll-snap-type: x mandatory;
+}
+
+.bar-chart-container::-webkit-scrollbar {
+    display: none;
+}
+
+.bar-slot {
+    flex: 0 0 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    cursor: pointer;
+    scroll-snap-align: center;
+}
+
+.bar-track {
+    width: 22px;
+    height: 150px;
+    background-color: #F3F4F6;
+    border-radius: 20px;
+    display: flex;
+    align-items: flex-end;
+    margin-bottom: 8px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    width: 100%;
+    border-radius: 20px;
+    transition: height 0.3s ease;
+}
+
+.bar-label {
+    font-size: 10px;
+    text-align: center;
+}
+
+.chart-footer-label {
+    text-align: center;
+    font-size: 13px;
+    color: var(--primary-color);
+    font-weight: 700;
+    margin-top: 12px;
+}
+
+/* Category Donut */
+.section-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+}
+
+.section-header {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.see-all-text {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--primary-color);
+    cursor: pointer;
+}
+
+.donut-top-section {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+
+.donut-wrapper {
+    position: relative;
+    flex: 1.2;
+}
+
+.donut-center-text {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+}
+
+.donut-center-label {
+    font-size: 10px;
+    color: var(--text-muted);
+    font-weight: bold;
+    margin-bottom: 2px;
+}
+
+.donut-center-value {
+    font-size: 14px;
+    color: var(--text-color);
+    font-weight: bold;
+}
+
+.pie-legend-side {
+    flex: 1;
+    padding-left: 10px;
+}
+
+.legend-side-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+.legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 4px;
+    margin-right: 8px;
+}
+
+.legend-side-label {
+    font-size: 12px;
+    color: var(--text-color);
+    font-weight: 500;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.legend-side-percent {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.divider {
+    height: 1px;
+    background-color: var(--border-color);
+    margin: 16px 0;
+}
+
+.divider-light {
+    height: 1px;
+    background-color: var(--border-color);
+    margin: 8px 0;
+}
+
+.stats-category-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.stats-category-item:last-child {
+    border-bottom: none;
+}
+
+.stats-cat-left {
+    display: flex;
+    align-items: center;
+}
+
+.stats-cat-icon-bg {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin-right: 12px;
+}
+
+.stats-cat-name {
+    font-weight: 700;
+    font-size: 14px;
+    color: var(--text-color);
+    margin-bottom: 2px;
+}
+
+.stats-cat-subtext {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.stats-cat-right {
+    text-align: right;
+}
+
+.stats-cat-amount {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-color);
+    margin-bottom: 2px;
+}
+
+.stats-cat-percent {
+    font-size: 12px;
+    color: var(--text-muted);
+}
+
+.stats-empty-text {
+    text-align: center;
+    color: var(--text-muted);
+    font-style: italic;
+    padding: 20px;
+}
+
+/* Highlights Card */
+.highlight-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+}
+
+.highlight-info {
+    flex: 1;
+}
+
+.highlight-title {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.highlight-main {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-color);
+}
+
+.highlight-badge {
+    padding: 6px 10px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.highlight-right-positive {
+    color: #10B981;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.highlight-right-link {
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.auto-gen-text {
+    font-size: 11px;
+    color: var(--text-muted);
+}
+
+.stats-content-updating {
+    transition: opacity 0.3s ease;
+}
+
+.stats-content-updating.loading {
+    opacity: 0.5;
+    pointer-events: none;
+}

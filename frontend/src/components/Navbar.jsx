@@ -1,85 +1,54 @@
-// frontend/src/components/Navbar.jsx
-import React from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
-import { useAuth } from '../context/AuthContext';
+import { getProfile } from '../apis/profileApi';
 import './Navbar.css';
 
-const Navbar = ({ sidebarOpen, toggleSidebar, handleMenuClick }) => {
-  const location = useLocation();
+const Navbar = ({ handleMenuClick }) => {
   const { isDark, toggleTheme } = useTheme();
-  const { role } = useAuth();
+  const [profileInitial, setProfileInitial] = useState('U');
 
-  const menuItems = [
-    { label: 'Dashboard', link: '/', icon: '🏠' },
-    { label: 'Transactions', link: '/transactions', icon: '💰' },
-    { label: 'Settings', link: '/settings', icon: '⚙️' },
-  ];
-
-  if (role === 'admin') {
-    menuItems.push({ label: 'Admin', link: '/admin', icon: '👑' });
-  }
-
-  menuItems.push({ label: 'Logout', link: '/logout', icon: '🚪' });
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const res = await getProfile();
+        if (res.success && res.data) {
+          const name = res.data.display_name || res.data.email || 'User';
+          setProfileInitial(name.charAt(0).toUpperCase());
+        }
+      } catch (err) {
+        // fail silently for nav
+      }
+    };
+    fetchProfile();
+  }, []);
 
   return (
     <>
       <div className="navbar">
-        <div className="hamburger" onClick={toggleSidebar}>
-          <div className="bar"></div>
-          <div className="bar"></div>
-          <div className="bar"></div>
+        <div className="navbar-title">
+          <span style={{ color: 'var(--primary-color)' }}>Paisaa</span>tracker
         </div>
-        <div className="navbar-title">Paisaatracker</div>
 
-        <button
-          type="button"
-          className="theme-toggle"
-          onClick={toggleTheme}
-          title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-          aria-label={isDark ? 'Light mode' : 'Dark mode'}
-        >
-          {isDark ? '☀️' : '🌙'}
-        </button>
+        <div className="nav-profile-right">
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            aria-label={isDark ? 'Light mode' : 'Dark mode'}
+          >
+            {isDark ? '☀️' : '🌙'}
+          </button>
 
-        <div className="nav-links">
-          {menuItems.map((item) => (
-            <a
-              key={item.label}
-              href={item.link}
-              className={`nav-link ${location.pathname === item.link ? 'active' : ''}`}
-              onClick={(e) => {
-                e.preventDefault();
-                handleMenuClick(item.link);
-              }}
-            >
-              <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
-              {item.label}
-            </a>
-          ))}
+          <div
+            className="navbar-profile-avatar"
+            onClick={() => handleMenuClick('/settings')}
+            title="Profile & Settings"
+          >
+            <span>{profileInitial}</span>
+          </div>
         </div>
-      </div>
-
-      {/* Sidebar for mobile */}
-      {sidebarOpen && <div className="overlay" onClick={toggleSidebar} />}
-      <div className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
-        <ul>
-          {menuItems.map((item) => (
-            <li key={item.label}>
-              <a
-                href={item.link}
-                className={location.pathname === item.link ? 'active' : ''}
-                onClick={(e) => {
-                  e.preventDefault();
-                  handleMenuClick(item.link);
-                }}
-              >
-                <span style={{ fontSize: '1.2rem' }}>{item.icon}</span>
-                {item.label}
-              </a>
-            </li>
-          ))}
-        </ul>
       </div>
     </>
   );

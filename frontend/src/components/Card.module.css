@@ -3,9 +3,8 @@
   flex: 1;
   min-width: 240px;
   max-width: 100%;
-  padding: 2rem;
-  border-radius: 24px;
-  /* Organic Bubbly Radius */
+  padding: 1.5rem;
+  border-radius: var(--border-radius);
   background-color: var(--card-color);
   box-shadow: var(--card-shadow);
   border: 1px solid var(--border-color);
@@ -56,19 +55,15 @@
   width: fit-content;
 }
 
-/* Card Accents - Softer application */
 .card--green {
-  background: linear-gradient(to bottom right, #ffffff, #f0fdf4);
   border-bottom: 4px solid var(--primary-color);
 }
 
 .card--red {
-  background: linear-gradient(to bottom right, #ffffff, #fef2f2);
   border-bottom: 4px solid var(--danger-color);
 }
 
 .card--blue {
-  background: linear-gradient(to bottom right, #ffffff, #eff6ff);
   border-bottom: 4px solid var(--info-color);
 }
 

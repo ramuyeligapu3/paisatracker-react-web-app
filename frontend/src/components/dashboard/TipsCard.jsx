@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { MdLightbulbOutline } from "react-icons/md";
 
 const TIPS = [
   "Set a monthly budget for your top categories to stay on track.",
@@ -28,7 +29,7 @@ const TipsCard = ({ summary }) => {
     <div className="tips-card card">
       <div className="card-header">
         <span className="card-title">Quick tip</span>
-        <span aria-hidden="true">💡</span>
+        <MdLightbulbOutline size={24} color="var(--warning-color)" />
       </div>
       <p className="tips-text">{TIPS[tipIndex]}</p>
       {isOnTrack && (

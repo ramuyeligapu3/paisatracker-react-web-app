@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getBudgets, setBudget } from "../../apis/budgetApi";
+import { MdTrackChanges } from "react-icons/md";
 
 const CATEGORY_OPTIONS = [
   "Food & Dining",
@@ -66,7 +67,7 @@ const BudgetsCard = ({ selectedMonth, selectedYear, onRefresh }) => {
     <div className="budgets-card card">
       <div className="card-header">
         <span className="card-title">Budgets</span>
-        <span aria-hidden="true">🎯</span>
+        <MdTrackChanges size={24} color="var(--primary-color)" />
       </div>
       <p className="budgets-subtitle">Spending vs budget for selected month</p>
       <div className="budgets-list">

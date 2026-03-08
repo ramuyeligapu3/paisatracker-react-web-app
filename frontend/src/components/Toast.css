@@ -1,8 +1,7 @@
 /* frontend/src/components/Toast.css */
 .toast {
   padding: 1rem 1.5rem;
-  border-radius: 50px;
-  /* Pill shape */
+  border-radius: var(--border-radius);
   font-weight: 600;
   box-shadow: 0 10px 40px -10px rgba(0, 0, 0, 0.2);
   position: fixed;
@@ -20,11 +19,9 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--card-color);
   color: var(--text-color);
-  border: 1px solid rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--border-color);
   min-width: 300px;
   justify-content: center;
 }

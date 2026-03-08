@@ -55,3 +55,13 @@ export const getDailySpendingAnalytics = async (
   );
   return res.data;
 };
+
+export const getChartsData = async (userId, timeFilter, selectedDate) => {
+  const params = { time_filter: timeFilter };
+  if (['Day', 'Week', 'Month', 'Year'].includes(timeFilter)) {
+    params.selected_date = selectedDate;
+  }
+  const res = await api.get(`/api/transactions/charts-data/${userId}`, { params });
+  return res.data;
+};
+

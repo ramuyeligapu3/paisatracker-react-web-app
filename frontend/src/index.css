@@ -6,63 +6,48 @@
   line-height: 1.6;
   font-weight: 400;
 
-  /* Organic Zen Palette */
-  --primary-color: #4E7A5E;
-  /* Deep Sage */
-  --primary-hover: #3D614A;
+  /* Brand Teal Palette */
+  --primary-color: #2ABB8C;
+  --primary-hover: #1f946d;
   --secondary-color: #D6CFC1;
-  /* Warm Sand/Wheat */
 
   --accent-color: #E88D67;
-  /* Soft Terracotta/Coral */
   --accent-hover: #D07B55;
 
-  --success-color: #83B692;
-  /* Soft Green */
-  --danger-color: #E27D60;
-  /* Soft Red */
+  --success-color: #2ABB8C;
+  --danger-color: #ff4d4f;
   --warning-color: #F3C969;
-  /* Warm Yellow */
   --info-color: #85ADC8;
-  /* Muted Blue */
 
   /* Backgrounds & Surfaces */
-  --background-color: #F7F6F2;
-  /* Warm Eggshell */
+  --background-color: #F8F9FA;
   --card-color: #FFFFFF;
   --surface-hover: #F0EFEB;
 
   /* Text */
-  --text-color: #2D3A3A;
-  /* Deep Green-Grey */
-  --text-muted: #7A8C8C;
-  /* Muted Green-Grey */
+  --text-color: #1E232C;
+  --text-muted: #8A8A8E;
 
   /* Borders & Shapes */
-  --border-color: rgba(45, 58, 58, 0.08);
-  --border-radius: 20px;
-  /* Bubbly/Friendly */
-  --card-shadow: 0 10px 30px -10px rgba(78, 122, 94, 0.1);
-  --hover-shadow: 0 20px 40px -12px rgba(78, 122, 94, 0.2);
+  --border-color: #E8ECF4;
+  --border-radius: 12px;
+  --card-shadow: 0 4px 12px rgba(42, 187, 140, 0.05);
+  --hover-shadow: 0 8px 24px rgba(42, 187, 140, 0.1);
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --background-color: #1A1F1C;
-  /* Deep Forest Green */
-  --card-color: #242B27;
-  /* Dark Sage */
-  --surface-hover: #2C3530;
+  --background-color: #121212;
+  --card-color: #1E1E1E;
+  --surface-hover: #2C2C2C;
 
-  --text-color: #E1E8E4;
-  /* Soft Sage White */
-  --text-muted: #8BA094;
-  /* Medium Sage */
+  --text-color: #F8F9FA;
+  --text-muted: #8A8A8E;
 
-  --border-color: rgba(225, 232, 228, 0.1);
-  --card-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.4);
-  --hover-shadow: 0 20px 40px -12px rgba(0, 0, 0, 0.5);
+  --border-color: #333333;
+  --card-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  --hover-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 
   color-scheme: dark;
 }
@@ -133,20 +118,19 @@ button {
   font-weight: 600;
   font-size: 0.95rem;
   padding: 0.75rem 1.5rem;
-  border-radius: 50px;
-  /* Pill shape */
+  border-radius: var(--border-radius);
   border: none;
   cursor: pointer;
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   background-color: var(--primary-color);
   color: white;
-  box-shadow: 0 4px 12px rgba(78, 122, 94, 0.3);
+  box-shadow: 0 4px 12px rgba(42, 187, 140, 0.2);
 }
 
 button:hover {
   background-color: var(--primary-hover);
   transform: translateY(-2px);
-  box-shadow: 0 8px 16px rgba(78, 122, 94, 0.4);
+  box-shadow: 0 8px 16px rgba(42, 187, 140, 0.3);
 }
 
 button:active {
@@ -171,27 +155,20 @@ textarea {
   font-family: inherit;
   color: var(--text-color);
   background-color: var(--card-color);
-  border: 2px solid transparent;
-  /* Prepare for focus */
-  border-radius: 16px;
+  border: 1px solid var(--border-color);
+  border-radius: var(--border-radius);
   background-clip: padding-box;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+  box-shadow: none;
   transition: all 0.3s ease;
   box-sizing: border-box;
-}
-
-/* Simulate border with box-shadow to be softer */
-input,
-select,
-textarea {
-  box-shadow: inset 0 0 0 1px var(--border-color);
 }
 
 input:focus,
 select:focus,
 textarea:focus {
   outline: none;
-  box-shadow: inset 0 0 0 2px var(--primary-color);
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 4px rgba(42, 187, 140, 0.1);
   background-color: var(--card-color);
 }
 

@@ -1,7 +1,7 @@
 import api from './api';
 
-export const signup = async (email, password) => {
-  const res = await api.post('/auth/signup', { email, password });
+export const signup = async (email, password, display_name) => {
+  const res = await api.post('/auth/signup', { email, password, display_name });
   return res.data;
 };
 

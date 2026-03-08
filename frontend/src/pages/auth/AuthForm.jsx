@@ -1,5 +1,5 @@
 // frontend/src/pages/auth/AuthForm.jsx
-import { FaEye, FaEyeSlash } from 'react-icons/fa';
+import { MdOutlineEmail, MdOutlineLock, MdOutlinePerson, MdVisibility, MdVisibilityOff } from 'react-icons/md';
 import React, { useState, useEffect } from 'react';
 import './AuthForm.css';
 import Toast from '../../components/Toast';
@@ -11,6 +11,7 @@ import { GoogleLogin } from '@react-oauth/google';
 const AuthForm = ({ view, onSwitchView }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
@@ -18,7 +19,6 @@ const AuthForm = ({ view, onSwitchView }) => {
   const navigate = useNavigate();
   const { login: authLogin } = useAuth();
 
-  // Clear errors when switching between login/signup/forgot views
   useEffect(() => {
     setErrors({});
   }, [view]);
@@ -33,6 +33,12 @@ const AuthForm = ({ view, onSwitchView }) => {
   const validateForm = () => {
     let newErrors = {};
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (view === 'signup') {
+      if (!displayName || displayName.trim().length < 2) {
+        newErrors.displayName = 'Please enter a valid full name';
+      }
+    }
 
     if (!email) {
       newErrors.email = 'Email is required';
@@ -84,7 +90,7 @@ const AuthForm = ({ view, onSwitchView }) => {
           }, 2000);
         }
       } else if (view === 'signup') {
-        res = await signup(email, password);
+        res = await signup(email, password, displayName);
         showToast(res.message, 'success');
         if (res.success) {
           onSwitchView('login');
@@ -101,52 +107,86 @@ const AuthForm = ({ view, onSwitchView }) => {
 
   return (
     <div className="auth-form-container">
-      <h2 className="auth-form-title">
-        {view === 'login' && 'Sign in to your account'}
-        {view === 'signup' && 'Create an account'}
-        {view === 'forgot' && 'Reset Password'}
-      </h2>
+      <div className="auth-header-section">
+        <h2 className="auth-form-title">
+          <span style={{ color: 'var(--primary-color)' }}>Paisaa</span>tracker
+        </h2>
+        {view === 'signup' && <h3 className="auth-form-section-title">Create Account</h3>}
+        <p className="auth-form-subtitle">
+          {view === 'login' && 'Manage your finances seamlessly'}
+          {view === 'signup' && 'Start your financial journey with us'}
+          {view === 'forgot' && 'Reset Password'}
+        </p>
+      </div>
 
       <form onSubmit={handleSubmit} noValidate>
+        {view === 'signup' && (
+          <div className="auth-form-group">
+            <div className={`input-wrapper ${errors.displayName ? 'error' : ''}`}>
+              <MdOutlinePerson className="input-icon" size={20} />
+              <input
+                type="text"
+                placeholder="Full Name"
+                value={displayName}
+                onChange={(e) => {
+                  setDisplayName(e.target.value);
+                  if (errors.displayName) setErrors({ ...errors, displayName: null });
+                }}
+              />
+            </div>
+            {errors.displayName && <span className="error-text">{errors.displayName}</span>}
+          </div>
+        )}
+
         <div className="auth-form-group">
-          <label>Email Address</label>
-          <input
-            type="email"
-            placeholder="Enter your email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (errors.email) setErrors({ ...errors, email: null });
-            }}
-            className={errors.email ? 'error' : ''}
-          />
+          {view === 'login' && <label className="input-label">Email Address</label>}
+          <div className={`input-wrapper ${errors.email ? 'error' : ''}`}>
+            <MdOutlineEmail className="input-icon" size={20} />
+            <input
+              type="email"
+              placeholder={view === 'login' ? "rahulkumar@example.com" : "Email Address"}
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (errors.email) setErrors({ ...errors, email: null });
+              }}
+            />
+          </div>
           {errors.email && <span className="error-text">{errors.email}</span>}
         </div>
 
         {view !== 'forgot' && (
-          <div className="auth-form-group password-group">
-            <label>Password</label>
-            <div className="password-input-wrapper">
+          <div className="auth-form-group">
+            {view === 'login' && <label className="input-label">Password</label>}
+            <div className={`input-wrapper ${errors.password ? 'error' : ''}`}>
+              <MdOutlineLock className="input-icon" size={20} />
               <input
                 type={showPassword ? 'text' : 'password'}
-                placeholder="Enter your password"
+                placeholder={view === 'login' ? "••••••••••••" : "Password"}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   if (errors.password) setErrors({ ...errors, password: null });
                 }}
-                className={errors.password ? 'error' : ''}
               />
               <span className="toggle-icon" onClick={togglePasswordVisibility}>
-                {showPassword ? <FaEye /> : <FaEyeSlash />}
+                {showPassword ? <MdVisibility /> : <MdVisibilityOff />}
               </span>
             </div>
             {errors.password && <span className="error-text">{errors.password}</span>}
           </div>
         )}
 
+        {view === 'login' && (
+          <div className="forgot-pass-container">
+            <button type="button" className="forgot-pass-text" onClick={() => onSwitchView('forgot')}>
+              Forgot Password?
+            </button>
+          </div>
+        )}
+
         <button type="submit" className="auth-form-button">
-          {view === 'login' && 'Sign In'}
+          {view === 'login' && 'Log In'}
           {view === 'signup' && 'Sign Up'}
           {view === 'forgot' && 'Send reset link'}
         </button>
@@ -155,7 +195,7 @@ const AuthForm = ({ view, onSwitchView }) => {
       {view !== 'forgot' && (
         <>
           <div className="google-login-separator">
-            <hr /> <span>OR</span> <hr />
+            <hr /> <span>Or continue with</span> <hr />
           </div>
 
           <div className="google-login-wrapper">
@@ -166,7 +206,7 @@ const AuthForm = ({ view, onSwitchView }) => {
               shape="pill"
               size="large"
               text="continue_with"
-              width="100%" // Fluid width for mobile responsiveness
+              width="100%"
               useOneTap={false}
             />
           </div>
@@ -175,25 +215,20 @@ const AuthForm = ({ view, onSwitchView }) => {
 
       <div className="auth-form-footer">
         {view === 'login' && (
-          <>
-            <p>
-              Don't have an account?{' '}
-              <button onClick={() => onSwitchView('signup')}>Sign up for free</button>
-            </p>
-            <p>
-              <button onClick={() => onSwitchView('forgot')}>Forgot password?</button>
-            </p>
-          </>
+          <p>
+            Don't have an account?{' '}
+            <button type="button" onClick={() => onSwitchView('signup')}>Sign Up</button>
+          </p>
         )}
         {view === 'signup' && (
           <p>
             Already have an account?{' '}
-            <button onClick={() => onSwitchView('login')}>Sign in</button>
+            <button type="button" onClick={() => onSwitchView('login')}>Sign In</button>
           </p>
         )}
         {view === 'forgot' && (
           <p>
-            <button onClick={() => onSwitchView('login')}>Back to Sign In</button>
+            <button type="button" onClick={() => onSwitchView('login')}>Back to Sign In</button>
           </p>
         )}
       </div>
@@ -204,4 +239,3 @@ const AuthForm = ({ view, onSwitchView }) => {
 };
 
 export default AuthForm;
-

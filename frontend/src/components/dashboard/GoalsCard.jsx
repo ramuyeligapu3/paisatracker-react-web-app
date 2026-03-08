@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { getGoals, createGoal, updateGoal, deleteGoal } from "../../apis/goalsApi";
+import { MdFlag } from "react-icons/md";
 
 const CURRENCY_SYMBOLS = { INR: "₹", USD: "$", EUR: "€" };
 
@@ -89,7 +90,7 @@ const GoalsCard = ({ currency = "INR", onRefresh }) => {
     <div className="goals-card card">
       <div className="card-header">
         <span className="card-title">Savings goals</span>
-        <span aria-hidden="true">🎯</span>
+        <MdFlag size={24} color="var(--primary-color)" />
       </div>
       <div className="goals-list">
         {goals.length === 0 && !adding && (

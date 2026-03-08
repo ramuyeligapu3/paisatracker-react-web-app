@@ -1,42 +1,40 @@
 // frontend/src/components/dashboard/Actions.jsx
-import React, { useState } from "react";
-import { sendMonthlySummaryEmail } from "../../apis/dashboardApi";
+import React from "react";
+import { MdAutoAwesome, MdPieChart, MdTrackChanges, MdMoreHoriz } from "react-icons/md";
+import { useNavigate } from "react-router-dom";
 
-const Actions = ({ onAddTransaction, onExport, currentMonth, currentYear }) => {
-  const [sending, setSending] = useState(false);
-  const [sentMessage, setSentMessage] = useState(null);
+const Actions = () => {
+  const navigate = useNavigate();
 
-  const handleSendSummary = async () => {
-    setSending(true);
-    setSentMessage(null);
-    try {
-      const res = await sendMonthlySummaryEmail(currentMonth, currentYear);
-      setSentMessage(res.message || "Summary sent to your email.");
-    } catch (err) {
-      setSentMessage(err.response?.data?.message || "Could not send email.");
-    } finally {
-      setSending(false);
-    }
+  const handleAction = (label) => {
+    alert(`🚀 Coming Soon!\n${label} is under development. Stay tuned!`);
   };
 
   return (
-    <div className="actions">
-      <div className="section-title">Quick Actions</div>
-      <div className="quick-actions">
-        <button className="action-btn" onClick={onAddTransaction}>➕ Add Transaction</button>
-        <button className="action-btn" onClick={onExport}>📊 Export Data</button>
-        <button
-          className="action-btn"
-          onClick={handleSendSummary}
-          disabled={sending}
-        >
-          {sending ? "Sending…" : "📧 Send monthly summary to email"}
-        </button>
-        {sentMessage && (
-          <p className="action-feedback" style={{ marginTop: 8, fontSize: 14, color: "var(--text-muted)" }}>
-            {sentMessage}
-          </p>
-        )}
+    <div className="quick-actions-mobile-row">
+      <div className="action-mobile-btn" onClick={() => handleAction("AI Insights")}>
+        <div className="action-mobile-icon-wrap">
+          <MdAutoAwesome size={24} color="#1E232C" />
+        </div>
+        <div className="action-mobile-label">AI Insights</div>
+      </div>
+      <div className="action-mobile-btn" onClick={() => navigate("/budget")}>
+        <div className="action-mobile-icon-wrap">
+          <MdPieChart size={24} color="#1E232C" />
+        </div>
+        <div className="action-mobile-label">Budget</div>
+      </div>
+      <div className="action-mobile-btn" onClick={() => handleAction("Goals")}>
+        <div className="action-mobile-icon-wrap">
+          <MdTrackChanges size={24} color="#1E232C" />
+        </div>
+        <div className="action-mobile-label">Goals</div>
+      </div>
+      <div className="action-mobile-btn" onClick={() => handleAction("More")}>
+        <div className="action-mobile-icon-wrap">
+          <MdMoreHoriz size={24} color="#1E232C" />
+        </div>
+        <div className="action-mobile-label">More</div>
       </div>
     </div>
   );
