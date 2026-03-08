@@ -7,6 +7,8 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import CreativeLoader from '../components/CreativeLoader';
+import BudgetSkeleton from '../components/BudgetSkeleton';
 import { LinearGradient } from 'expo-linear-gradient';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
@@ -252,23 +254,14 @@ const BudgetPlanningScreen = ({ navigation }) => {
         <View style={styles.header}>
             <View style={styles.headerTitleRow}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerIconButton}>
-                    <Feather name="arrow-left" size={20} color="#1E293B" />
+                    <Feather name="arrow-left" size={24} color="#1E232C" />
                 </TouchableOpacity>
-                <Text style={styles.mainTitle}>Budget Planning</Text>
+                <Text style={styles.mainTitle}>Budget</Text>
                 <TouchableOpacity
                     style={styles.headerIconButton}
                     onPress={() => setShowAddModal(true)}
                 >
-                    <Feather name="plus" size={20} color="#1E293B" />
-                </TouchableOpacity>
-            </View>
-            <View style={styles.navRow}>
-                <TouchableOpacity onPress={() => changeMonth(-1)}>
-                    <Feather name="chevron-left" size={18} color="#8E99A6" />
-                </TouchableOpacity>
-                <Text style={styles.headerMonthText}>{MONTHS[selectedMonth - 1]} {selectedYear}</Text>
-                <TouchableOpacity onPress={() => changeMonth(1)}>
-                    <Feather name="chevron-right" size={18} color="#8E99A6" />
+                    <Feather name="plus" size={24} color="#1E232C" />
                 </TouchableOpacity>
             </View>
         </View>
@@ -287,7 +280,15 @@ const BudgetPlanningScreen = ({ navigation }) => {
                 style={styles.overallBudgetCard}
             >
                 <View style={styles.overallTopRow}>
-                    <Text style={[styles.overallLabel, { color: 'rgba(255, 255, 255, 0.8)' }]}>OVERALL BUDGET</Text>
+                    <View style={styles.cardNavRow}>
+                        <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.cardNavBtn}>
+                            <Feather name="chevron-left" size={18} color="#FFFFFF" />
+                        </TouchableOpacity>
+                        <Text style={styles.cardMonthText}>{MONTHS[selectedMonth - 1].substring(0, 3)} {selectedYear}</Text>
+                        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.cardNavBtn}>
+                            <Feather name="chevron-right" size={18} color="#FFFFFF" />
+                        </TouchableOpacity>
+                    </View>
                     <View style={[styles.percentageBadge, { backgroundColor: badgeBg }]}>
                         <Text style={[styles.percentageBadgeText, { color: badgeColor }]}>{Math.round(totalPercentage)}% Used</Text>
                     </View>
@@ -381,12 +382,12 @@ const BudgetPlanningScreen = ({ navigation }) => {
     };
 
     return (
-        <SafeAreaView style={[styles.container, { paddingTop: Math.max(8, insets.top - 15) }]}>
+        <SafeAreaView style={styles.container} edges={['top']}>
             {renderHeader()}
 
             <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContainer}>
                 {loading ? (
-                    <View style={styles.centerLoader}><ActivityIndicator size="large" color="#2196F3" /></View>
+                    <BudgetSkeleton />
                 ) : (
                     <>
                         {renderSummaryCard()}
@@ -571,36 +572,25 @@ const styles = StyleSheet.create({
         backgroundColor: '#F5F9FF',
     },
     header: {
+        backgroundColor: '#FFFFFF',
         paddingHorizontal: 20,
-        paddingTop: 8,
-        paddingBottom: 4,
+        paddingTop: 10,
+        paddingBottom: 15,
     },
     headerTitleRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
         alignItems: 'center',
         marginBottom: 8,
     },
     mainTitle: {
-        fontSize: 18,
-        fontWeight: '800',
-        color: '#1E293B',
-        letterSpacing: -0.2,
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#1E232C',
+        marginLeft: 15,
+        flex: 1,
     },
     headerIconButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#FFFFFF',
-        justifyContent: 'center',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#F1F5F9',
-        shadowColor: '#000',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-        elevation: 1,
+        padding: 5,
     },
     navRow: {
         flexDirection: 'row',
@@ -612,6 +602,24 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: '#1E293B',
         marginHorizontal: 12,
+    },
+    cardNavRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: 'rgba(255, 255, 255, 0.15)',
+        borderRadius: 12,
+        paddingHorizontal: 4,
+        paddingVertical: 2,
+    },
+    cardNavBtn: {
+        padding: 6,
+    },
+    cardMonthText: {
+        fontSize: 13,
+        fontWeight: '700',
+        color: '#FFFFFF',
+        marginHorizontal: 8,
+        textTransform: 'uppercase',
     },
     scrollContainer: {
         paddingHorizontal: 20,
@@ -705,7 +713,7 @@ const styles = StyleSheet.create({
     },
     manageLink: {
         fontSize: 14,
-        color: '#3B82F6',
+        color: '#10B981',
         fontWeight: '700',
     },
     catCard: {

@@ -10,7 +10,18 @@ import Button from '../components/Button';
 const { width } = Dimensions.get('window');
 
 const CATEGORIES = [
-    "Food & Dining", "Groceries", "Housing/Rent", "Transportation", "Fuel", "Income", "Entertainment", "Bills & Utilities", "Shopping", "Healthcare", "Education", "Other"
+    { name: "Food & Dining", icon: "coffee", color: "#F59E0B", bg: "#FEF3C7" },
+    { name: "Groceries", icon: "shopping-cart", color: "#84CC16", bg: "#ECFCCB" },
+    { name: "Housing/Rent", icon: "home", color: "#3B82F6", bg: "#DBEAFE" },
+    { name: "Transportation", icon: "truck", color: "#8B5CF6", bg: "#EDE9FE" },
+    { name: "Fuel", icon: "zap", color: "#F43F5E", bg: "#FFE4E6" },
+    { name: "Income", icon: "dollar-sign", color: "#10B981", bg: "#D1FAE5" },
+    { name: "Entertainment", icon: "tv", color: "#EC4899", bg: "#FCE7F3" },
+    { name: "Bills & Utilities", icon: "file-text", color: "#0284C7", bg: "#E0F2FE" },
+    { name: "Shopping", icon: "shopping-bag", color: "#14B8A6", bg: "#CCFBF1" },
+    { name: "Healthcare", icon: "activity", color: "#10B981", bg: "#D1FAE5" },
+    { name: "Education", icon: "book", color: "#EAB308", bg: "#FEF9C3" },
+    { name: "Other", icon: "more-horizontal", color: "#6B7280", bg: "#F3F4F6" }
 ];
 
 const ACCOUNTS = ["Checking Account", "Savings Account", "Credit Card"];
@@ -26,6 +37,43 @@ const SelectableRow = ({ icon, iconBg, label, value, onPress, color }) => (
             <Feather name="chevron-right" size={18} color="#A0AEC0" />
         </View>
     </TouchableOpacity>
+);
+
+const CategoryModal = ({ visible, onClose, onSelect, currentCategory }) => (
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+        <View style={styles.modalOverlayBottom}>
+            <View style={styles.categoryContainer}>
+                <View style={styles.modalHeader}>
+                    <Text style={styles.modalTitle}>Select Category</Text>
+                    <TouchableOpacity onPress={onClose} style={styles.modalCloseBtn}>
+                        <Feather name="x" size={24} color="#1E232C" />
+                    </TouchableOpacity>
+                </View>
+                <ScrollView showsVerticalScrollIndicator={false}>
+                    <View style={styles.categoryGrid}>
+                        {CATEGORIES.map((cat) => (
+                            <TouchableOpacity
+                                key={cat.name}
+                                style={[
+                                    styles.categoryItem,
+                                    currentCategory === cat.name && styles.selectedCategoryItem
+                                ]}
+                                onPress={() => {
+                                    onSelect(cat.name);
+                                    onClose();
+                                }}
+                            >
+                                <View style={[styles.categoryIconContainer, { backgroundColor: cat.bg }]}>
+                                    <Feather name={cat.icon} size={24} color={cat.color} />
+                                </View>
+                                <Text style={styles.categoryItemText} numberOfLines={1}>{cat.name}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </View>
+                </ScrollView>
+            </View>
+        </View>
+    </Modal>
 );
 
 const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
@@ -68,17 +116,17 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-            <View style={styles.modalOverlay}>
+            <View style={styles.modalOverlayCenter}>
                 <View style={styles.calendarContainer}>
                     {/* Calendar Header */}
                     <View style={styles.calendarHeader}>
-                        <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.navBtn}>
+                        <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.calendarNavBtn}>
                             <Feather name="chevron-left" size={24} color="#1E232C" />
                         </TouchableOpacity>
                         <Text style={styles.calendarMonthYear}>
                             {months[viewDate.getMonth()]} {viewDate.getFullYear()}
                         </Text>
-                        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.navBtn}>
+                        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.calendarNavBtn}>
                             <Feather name="chevron-right" size={24} color="#1E232C" />
                         </TouchableOpacity>
                     </View>
@@ -166,12 +214,13 @@ const AddTransactionScreen = ({ route, navigation }) => {
     const [form, setForm] = useState({
         description: transaction?.description || transaction?.title || '',
         amount: transaction ? String(Math.abs(transaction.amount)) : '',
-        category: transaction?.category || CATEGORIES[0],
+        category: transaction?.category || CATEGORIES[0].name,
         account: transaction?.account || ACCOUNTS[0],
         date: getInitialDate()
     });
 
     const [dateModalVisible, setDateModalVisible] = useState(false);
+    const [categoryModalVisible, setCategoryModalVisible] = useState(false);
     const [successModalVisible, setSuccessModalVisible] = useState(false);
     const [errors, setErrors] = useState({});
 
@@ -314,16 +363,12 @@ const AddTransactionScreen = ({ route, navigation }) => {
                     <Text style={styles.sectionHeader}>Transaction Details</Text>
                     <View style={styles.rowsContainer}>
                         <SelectableRow
-                            icon="shopping-bag"
-                            iconBg="#EEF2FF"
-                            color="#4F46E5"
+                            icon={CATEGORIES.find(c => c.name === form.category)?.icon || "shopping-bag"}
+                            iconBg={CATEGORIES.find(c => c.name === form.category)?.bg || "#EEF2FF"}
+                            color={CATEGORIES.find(c => c.name === form.category)?.color || "#4F46E5"}
                             label="Category"
                             value={form.category}
-                            onPress={() => {
-                                const currentIndex = CATEGORIES.indexOf(form.category);
-                                const nextIndex = (currentIndex + 1) % CATEGORIES.length;
-                                setForm({ ...form, category: CATEGORIES[nextIndex] });
-                            }}
+                            onPress={() => setCategoryModalVisible(true)}
                         />
 
                         <SelectableRow
@@ -389,6 +434,13 @@ const AddTransactionScreen = ({ route, navigation }) => {
                     currentDate={form.date}
                 />
 
+                <CategoryModal
+                    visible={categoryModalVisible}
+                    onClose={() => setCategoryModalVisible(false)}
+                    onSelect={(cat) => setForm({ ...form, category: cat })}
+                    currentCategory={form.category}
+                />
+
                 <SuccessModal
                     visible={successModalVisible}
                     onClose={() => setSuccessModalVisible(false)}
@@ -406,28 +458,19 @@ const styles = StyleSheet.create({
     header: {
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: SPACING.lg,
-        paddingTop: 60,
-        paddingBottom: 20,
+        paddingHorizontal: 20,
+        paddingTop: 35,
+        paddingBottom: 15,
+        backgroundColor: '#FFFFFF',
     },
     backBtn: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
-        backgroundColor: '#FFFFFF',
-        alignItems: 'center',
-        justifyContent: 'center',
-        shadowColor: "#000",
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 4,
-        elevation: 3,
+        padding: 5,
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
-        color: '#002244',
+        fontSize: 20,
+        fontWeight: 'bold',
+        color: '#1E232C',
+        marginLeft: 15,
     },
     scrollContent: {
         paddingHorizontal: SPACING.lg,
@@ -456,11 +499,12 @@ const styles = StyleSheet.create({
         marginTop: 4,
     },
     amountInput: {
-        fontSize: 48,
-        fontWeight: '800',
-        color: '#002244',
+        fontSize: 54,
+        fontWeight: '900',
+        color: '#1E232C',
         minWidth: 100,
         textAlign: 'left',
+        letterSpacing: -1,
     },
     typeSelector: {
         flexDirection: 'row',
@@ -578,7 +622,12 @@ const styles = StyleSheet.create({
         borderTopWidth: 1,
         borderTopColor: 'rgba(0,0,0,0.02)',
     },
-    modalOverlay: {
+    modalOverlayBottom: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'flex-end',
+    },
+    modalOverlayCenter: {
         flex: 1,
         backgroundColor: 'rgba(0,0,0,0.5)',
         justifyContent: 'center',
@@ -600,7 +649,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: 20,
     },
-    navBtn: {
+    calendarNavBtn: {
         padding: 8,
         backgroundColor: '#F7F8F9',
         borderRadius: 12,
@@ -693,32 +742,120 @@ const styles = StyleSheet.create({
         backgroundColor: 'white',
         borderRadius: 24,
         padding: 30,
+        width: '80%',
         alignItems: 'center',
-        width: width * 0.8,
-        elevation: 10,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 10 },
         shadowOpacity: 0.1,
         shadowRadius: 20,
+        elevation: 10,
     },
     successIconContainer: {
         width: 80,
         height: 80,
         borderRadius: 40,
-        backgroundColor: '#ECFDF5',
-        alignItems: 'center',
+        backgroundColor: '#F0FFF4',
         justifyContent: 'center',
+        alignItems: 'center',
         marginBottom: 20,
     },
     successTitle: {
         fontSize: 22,
-        fontWeight: '700',
+        fontWeight: 'bold',
         color: '#1E232C',
-        marginBottom: 8,
+        marginBottom: 10,
     },
     successMessage: {
-        fontSize: 16,
-        color: '#718096',
+        fontSize: 15,
+        color: '#10B981',
+        textAlign: 'center',
+        fontWeight: '600',
+    },
+    successModalContent: {
+        backgroundColor: 'white',
+        borderRadius: 24,
+        padding: 30,
+        width: '80%',
+        alignItems: 'center',
+        shadowColor: "#000",
+        shadowOffset: { width: 0, height: 10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    successIconContainer: {
+        width: 80,
+        height: 80,
+        borderRadius: 40,
+        backgroundColor: '#F0FFF4',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 20,
+    },
+    successTitle: {
+        fontSize: 22,
+        fontWeight: 'bold',
+        color: '#1E232C',
+        marginBottom: 10,
+    },
+    successMessage: {
+        fontSize: 15,
+        color: '#10B981',
+        textAlign: 'center',
+        fontWeight: '600',
+    },
+    categoryContainer: {
+        backgroundColor: 'white',
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        padding: 24,
+        maxHeight: '80%',
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 24,
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: '800',
+        color: '#1E232C',
+    },
+    modalCloseBtn: {
+        padding: 8,
+        backgroundColor: '#F7F8F9',
+        borderRadius: 12,
+    },
+    categoryGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+    },
+    categoryItem: {
+        width: (width - 80) / 3,
+        alignItems: 'center',
+        marginBottom: 24,
+        padding: 12,
+        borderRadius: 16,
+    },
+    selectedCategoryItem: {
+        backgroundColor: '#F0FFF4',
+        borderWidth: 1,
+        borderColor: '#10B981',
+    },
+    categoryIconContainer: {
+        width: 56,
+        height: 56,
+        borderRadius: 18,
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginBottom: 8,
+    },
+    categoryItemText: {
+        fontSize: 12,
+        fontWeight: '600',
+        color: '#1E232C',
         textAlign: 'center',
     },
 });
