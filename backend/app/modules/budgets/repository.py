@@ -25,6 +25,14 @@ class BudgetRepository:
         await budget.insert()
         return budget
 
+    async def delete_all_for_month(self, user_id: str, month: int, year: int):
+        uid = ObjectId(user_id)
+        await BudgetModel.find(
+            BudgetModel.user_id.id == uid,
+            BudgetModel.month == month,
+            BudgetModel.year == year,
+        ).delete()
+
     async def get_budgets_for_month(self, user_id: str, month: int, year: int) -> List[BudgetModel]:
         uid = ObjectId(user_id)
         return await BudgetModel.find(

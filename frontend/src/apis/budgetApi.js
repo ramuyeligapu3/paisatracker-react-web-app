@@ -12,3 +12,8 @@ export const setBudget = async (category, month, year, amount) => {
   const res = await api.put('/api/budgets', { category, month, year, amount });
   return res.data;
 };
+
+export const bulkSetBudgets = async (month, year, budgets) => {
+  const res = await api.post('/api/budgets/bulk', { month, year, budgets });
+  return res.data;
+};
