@@ -1,10 +1,12 @@
 /* frontend/src/components/Loader/Loader.css */
+
+/* ─── Backdrop ─────────────────────────────────────────── */
 .app-loader {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.5rem;
+  gap: 1rem;
   padding: 2rem;
   background-color: var(--background-color);
 }
@@ -12,61 +14,111 @@
 .app-loader--fullscreen {
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 9990;
   min-height: 100vh;
 }
 
-.app-loader__spinner {
+/* ─── Spinner scene ────────────────────────────────────── */
+.app-loader__scene {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 64px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-/* Organic Pulse Animation */
+/* Single smooth arc ring */
 .app-loader__ring {
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 4px solid transparent;
-  border-top-color: var(--primary-color);
-  border-right-color: var(--accent-color);
-  animation: spin 1s linear infinite;
+  border: 3px solid rgba(42, 187, 140, 0.15);
+  border-top-color: #2ABB8C;
+  animation: smoothSpin 1s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-.app-loader__ring::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 50%;
-  border: 4px solid transparent;
-  border-bottom-color: var(--secondary-color);
-  opacity: 0.5;
-  animation: spin 2s linear infinite reverse;
-}
-
-.app-loader__message {
-  margin: 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--text-color);
-  letter-spacing: 0.5px;
-  animation: pulse 1.5s ease-in-out infinite;
-}
-
-@keyframes spin {
+@keyframes smoothSpin {
   to {
     transform: rotate(360deg);
   }
 }
 
-@keyframes pulse {
+/* Center ₹ — gently breathes */
+.app-loader__center {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2ABB8C, #22c994);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 16px rgba(42, 187, 140, 0.25);
+  animation: breathe 2.5s ease-in-out infinite;
+}
+
+@keyframes breathe {
 
   0%,
   100% {
-    opacity: 0.6;
+    opacity: 0.85;
+    transform: scale(1);
   }
 
   50% {
     opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+.app-loader__rupee {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: #fff;
+  line-height: 1;
+}
+
+/* ─── Brand wordmark ───────────────────────────────────── */
+.app-loader__brand {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  display: flex;
+  align-items: baseline;
+  gap: 0.05em;
+}
+
+.app-loader__paisa {
+  background: linear-gradient(135deg, #2ABB8C, #3dd9a0);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.app-loader__tracker {
+  -webkit-text-fill-color: var(--text-color);
+  color: var(--text-color);
+}
+
+/* ─── Message ──────────────────────────────────────────── */
+.app-loader__message {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+  animation: fadeInOut 2s ease-in-out infinite;
+}
+
+@keyframes fadeInOut {
+
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 0.9;
   }
 }

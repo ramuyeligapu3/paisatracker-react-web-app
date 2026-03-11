@@ -1,5 +1,5 @@
 // frontend/src/App.jsx
-import React from 'react';
+import React, { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import AuthPage from './pages/auth/AuthPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
@@ -13,12 +13,16 @@ import LogoutPage from './pages/LogoutPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import { useAuth } from './context/AuthContext';
+import SplashLoader from './components/SplashLoader';
 
 const App = () => {
   const { user } = useAuth();
+  const [showSplash, setShowSplash] = useState(true);
 
   return (
     <>
+      {showSplash && <SplashLoader onFinish={() => setShowSplash(false)} />}
+
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -36,7 +40,6 @@ const App = () => {
           </Route>
         </Route>
       </Routes>
-
     </>
   );
 };

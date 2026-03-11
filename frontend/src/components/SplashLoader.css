@@ -1,0 +1,409 @@
+/* frontend/src/components/SplashLoader.css */
+
+/* ─── Root ──────────────────────────────────────────────── */
+.splash-root {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(145deg, #f0fdf8 0%, #ffffff 50%, #f5f5f5 100%);
+  overflow: hidden;
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+
+.splash-fadeout {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+/* ─── Background Orbs ───────────────────────────────────── */
+.splash-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+  animation: orbFloat 6s ease-in-out infinite alternate;
+}
+
+.splash-orb-1 {
+  width: 420px;
+  height: 420px;
+  background: radial-gradient(circle, rgba(42, 187, 140, 0.25) 0%, transparent 70%);
+  top: -120px;
+  left: -120px;
+  animation-delay: 0s;
+}
+
+.splash-orb-2 {
+  width: 320px;
+  height: 320px;
+  background: radial-gradient(circle, rgba(42, 187, 140, 0.12) 0%, transparent 70%);
+  bottom: -80px;
+  right: -60px;
+  animation-delay: -2s;
+}
+
+.splash-orb-3 {
+  width: 240px;
+  height: 240px;
+  background: radial-gradient(circle, rgba(42, 187, 140, 0.08) 0%, transparent 70%);
+  top: 50%;
+  right: 20%;
+  animation-delay: -4s;
+}
+
+@keyframes orbFloat {
+  from {
+    transform: translate(0, 0) scale(1);
+  }
+
+  to {
+    transform: translate(30px, 20px) scale(1.08);
+  }
+}
+
+/* ─── Floating Particles ────────────────────────────────── */
+.splash-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.splash-particle {
+  position: absolute;
+  bottom: -20px;
+  color: #2ABB8C;
+  animation: particleRise linear infinite;
+  user-select: none;
+}
+
+@keyframes particleRise {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(0.6);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  80% {
+    opacity: 0.6;
+  }
+
+  100% {
+    transform: translateY(-110vh) rotate(360deg) scale(1.2);
+    opacity: 0;
+  }
+}
+
+/* ─── Main Content ──────────────────────────────────────── */
+.splash-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2.2rem;
+  z-index: 1;
+  padding: 2rem;
+}
+
+/* ─── Logo ──────────────────────────────────────────────── */
+.splash-logo-wrap {
+  position: relative;
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: logoPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes logoPop {
+  0% {
+    transform: scale(0) rotate(-30deg);
+    opacity: 0;
+  }
+
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.splash-logo-burst {
+  animation: logoPop 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) forwards,
+    logoPulse 2s ease-in-out 0.9s infinite;
+}
+
+@keyframes logoPulse {
+
+  0%,
+  100% {
+    filter: drop-shadow(0 0 12px rgba(42, 187, 140, 0.5));
+  }
+
+  50% {
+    filter: drop-shadow(0 0 28px rgba(42, 187, 140, 0.85));
+  }
+}
+
+/* Rings */
+.splash-logo-ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 2px solid rgba(42, 187, 140, 0.25);
+  animation: ringRotate 8s linear infinite;
+}
+
+.splash-ring-outer {
+  width: 140px;
+  height: 140px;
+  animation-direction: normal;
+}
+
+.splash-ring-mid {
+  width: 110px;
+  height: 110px;
+  border-color: rgba(232, 141, 103, 0.2);
+  border-style: dashed;
+  animation-direction: reverse;
+  animation-duration: 5s;
+}
+
+@keyframes ringRotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Center icon */
+.splash-logo-icon {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2ABB8C 0%, #22c994 50%, #1aad80 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 0 0 6px rgba(42, 187, 140, 0.15),
+    0 8px 32px rgba(42, 187, 140, 0.4),
+    inset 0 2px 4px rgba(255, 255, 255, 0.15);
+  z-index: 2;
+}
+
+.splash-rupee-symbol {
+  font-size: 2.4rem;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  line-height: 1;
+}
+
+/* Orbiting coins */
+.splash-orbit-coin {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #2ABB8C, #1aad80);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 4px 12px rgba(42, 187, 140, 0.4);
+  animation: orbitCoin 3s linear infinite;
+  animation-delay: calc(var(--orbit-i) * -0.75s);
+  transform-origin: center;
+}
+
+@keyframes orbitCoin {
+  0% {
+    transform: rotate(0deg) translateX(66px) rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg) translateX(66px) rotate(-360deg);
+  }
+}
+
+/* ─── Brand Text ────────────────────────────────────────── */
+.splash-brand {
+  text-align: center;
+  animation: fadeSlideUp 0.8s ease 0.3s both;
+}
+
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.splash-brand-title {
+  font-size: 2.8rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  margin-bottom: 0.4rem;
+  font-family: 'Outfit', sans-serif;
+}
+
+.splash-brand-paisa {
+  background: linear-gradient(135deg, #2ABB8C 0%, #3dd9a0 50%, #2ABB8C 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  filter: brightness(1.15);
+}
+
+.splash-brand-tracker {
+  -webkit-text-fill-color: #1a1a2e;
+  color: #1a1a2e;
+  font-weight: 900;
+}
+
+.splash-brand-tagline {
+  font-size: 0.95rem;
+  color: rgba(30, 35, 44, 0.5);
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin: 0;
+}
+
+/* ─── Progress Bar ──────────────────────────────────────── */
+.splash-progress-wrap {
+  width: 260px;
+  animation: fadeSlideUp 0.8s ease 0.5s both;
+}
+
+.splash-progress-track {
+  position: relative;
+  height: 4px;
+  border-radius: 99px;
+  background: rgba(42, 187, 140, 0.15);
+  overflow: visible;
+}
+
+.splash-progress-fill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #2ABB8C, #52ddb0, #2ABB8C);
+  background-size: 200% 100%;
+  animation: progressShimmer 1.5s linear infinite;
+  transition: width 0.1s linear;
+  box-shadow: 0 0 10px rgba(42, 187, 140, 0.6);
+}
+
+@keyframes progressShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.splash-progress-glow {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #52ddb0;
+  box-shadow: 0 0 12px 4px rgba(82, 221, 176, 0.8);
+  pointer-events: none;
+}
+
+.splash-progress-pct {
+  text-align: right;
+  margin-top: 0.4rem;
+  font-size: 0.75rem;
+  color: rgba(30, 35, 44, 0.45);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ─── Tips ──────────────────────────────────────────────── */
+.splash-tips-wrap {
+  height: 1.6rem;
+  overflow: hidden;
+  animation: fadeSlideUp 0.8s ease 0.7s both;
+}
+
+.splash-tip {
+  font-size: 0.875rem;
+  color: rgba(30, 35, 44, 0.55);
+  text-align: center;
+  animation: tipFadeIn 0.5s ease both;
+  margin: 0;
+}
+
+@keyframes tipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ─── Bottom Wave ───────────────────────────────────────── */
+.splash-wave {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 80px;
+  pointer-events: none;
+  animation: waveSlide 0.8s ease 0.2s both;
+}
+
+@keyframes waveSlide {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* ─── Responsive ────────────────────────────────────────── */
+@media (max-width: 480px) {
+  .splash-brand-title {
+    font-size: 2.2rem;
+  }
+
+  .splash-logo-wrap {
+    width: 120px;
+    height: 120px;
+  }
+
+  .splash-logo-icon {
+    width: 62px;
+    height: 62px;
+  }
+
+  .splash-rupee-symbol {
+    font-size: 2rem;
+  }
+}
