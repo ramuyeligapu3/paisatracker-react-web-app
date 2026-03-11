@@ -31,6 +31,7 @@ const Navbar = ({ handleMenuClick }) => {
         </div>
 
         <div className="nav-profile-right">
+          {/* Theme toggle — hidden for now
           <button
             type="button"
             className="theme-toggle"
@@ -40,6 +41,7 @@ const Navbar = ({ handleMenuClick }) => {
           >
             {isDark ? '☀️' : '🌙'}
           </button>
+          */}
 
           <div
             className="navbar-profile-avatar"
