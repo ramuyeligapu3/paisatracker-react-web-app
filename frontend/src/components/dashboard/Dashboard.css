@@ -2,8 +2,8 @@
 
 /* Remove local roots to enforce global theme */
 .dashboard-container {
-  padding: 2rem;
-  max-width: 1400px;
+  padding: 1.5rem;
+  max-width: 1000px;
   margin: 0 auto;
   animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -30,10 +30,10 @@
 }
 
 .dashboard-header span {
-  font-size: 2.5rem;
+  font-size: 2.22rem;
   font-weight: 800;
   color: var(--text-color);
-  letter-spacing: -1px;
+  letter-spacing: -0.7px;
 }
 
 /* Hero Card Matching Mobile */
@@ -78,7 +78,7 @@
   border: none;
   color: white;
   padding: 0.4rem 2rem 0.4rem 1rem;
-  font-size: 0.85rem;
+  font-size: 0.82rem;
   font-weight: 700;
   cursor: pointer;
   outline: none;
@@ -96,7 +96,7 @@
 }
 
 .hero-balance-value {
-  font-size: 2.8rem;
+  font-size: 2.6rem;
   font-weight: 800;
   margin-bottom: 2rem;
   line-height: 1.1;
@@ -297,24 +297,24 @@
 }
 
 .transaction-icon-bg {
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   display: flex;
   justify-content: center;
   align-items: center;
-  margin-right: 1rem;
+  margin-right: 0.85rem;
   flex-shrink: 0;
 }
 
 .transaction-name {
   font-weight: 600;
-  font-size: 1.05rem;
-  margin-bottom: 0.25rem;
+  font-size: 0.95rem;
+  margin-bottom: 0.15rem;
 }
 
 .transaction-date {
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--text-muted);
 }
 
@@ -326,8 +326,8 @@
 
 .transaction-amount {
   font-weight: 700;
-  font-size: 1.1rem;
-  margin-bottom: 0.25rem;
+  font-size: 0.95rem;
+  margin-bottom: 0.15rem;
 }
 
 .transaction-category {
@@ -416,4 +416,53 @@
     padding: 1.5rem;
     /* Reduce internal padding */
   }
+}
+
+/* === DASHBOARD NAVIGATION — Simple Side-by-Side === */
+.dashboard-page-wrapper {
+  animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+  padding: 1rem 1.5rem 0;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.dashboard-nav-container {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.75rem;
+  padding: 0 0.5rem;
+}
+
+.page-heading,
+.nav-heading-item {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #1a202c;
+  margin: 0;
+  letter-spacing: -0.5px;
+  cursor: default;
+}
+
+.nav-headings-group {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.nav-heading-item {
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.nav-heading-item:not(.active) {
+  color: #CBD5E0;
+}
+
+.nav-heading-item:hover:not(.active) {
+  color: #A0AEC0;
+}
+
+.dashboard-container {
+  padding: 0;
+  animation: fadeIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
 }

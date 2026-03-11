@@ -26,6 +26,8 @@ class BudgetService:
         return await self.budget_repo.set_budget(user_id, category, month, year, amount)
 
     async def bulk_set_budgets(self, user_id: str, month: int, year: int, budgets: List[dict]):
+        # Clear existing budgets for this month/year to handle synchronization and deletions
+        await self.budget_repo.delete_all_for_month(user_id, month, year)
         for b in budgets:
             await self.budget_repo.set_budget(user_id, b["category"], month, year, b["amount"])
         return True
