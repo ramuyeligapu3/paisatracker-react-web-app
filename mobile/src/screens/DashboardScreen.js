@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, RefreshControl, TouchableOpacity, ActivityIndicator, Dimensions, Image, Modal, DeviceEventEmitter, Alert } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
@@ -72,6 +73,7 @@ const DashboardScreen = ({ navigation }) => {
     const [isUpdating, setIsUpdating] = useState(false); // true on month/year changes → soft overlay
     const [refreshing, setRefreshing] = useState(false);
     const [profile, setProfile] = useState({});
+    const [isBalanceVisible, setIsBalanceVisible] = useState(false);
     const isFirstLoad = useRef(true);
 
     // Load cached profile immediately on mount so header never shows "?" / "Zen User"
@@ -236,10 +238,24 @@ const DashboardScreen = ({ navigation }) => {
                     <DashboardSkeleton />
                 ) : (
                     <>
-                        {/* Hero balance card */}
-                        <View style={styles.heroCard}>
+                        {/* Premium Hero balance card */}
+                        <LinearGradient
+                            colors={['#06402B', '#2ABB8C', '#28C794']}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={styles.heroCard}
+                        >
+                            {/* Decorative Background Elements */}
+                            <View style={styles.heroDeco1} />
+                            <View style={styles.heroDeco2} />
+
                             <View style={styles.heroHeaderRow}>
-                                <Text style={styles.balanceLabel}>Total Balance</Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                    <Text style={styles.balanceLabel}>Total Balance</Text>
+                                    <TouchableOpacity onPress={() => setIsBalanceVisible(!isBalanceVisible)} style={{ marginLeft: 8 }} activeOpacity={0.7}>
+                                        <Feather name={isBalanceVisible ? "eye" : "eye-off"} size={16} color="rgba(255,255,255,0.85)" />
+                                    </TouchableOpacity>
+                                </View>
                                 <TouchableOpacity
                                     style={styles.dateFilterBtn}
                                     onPress={openDatePicker}
@@ -256,7 +272,7 @@ const DashboardScreen = ({ navigation }) => {
                             {/* Show stale balance with subtle spinner overlay while updating */}
                             <View>
                                 <Text style={[styles.balanceValue, isUpdating && { opacity: 0.4 }]}>
-                                    ₹ {formatCurrency(stats.balance)}
+                                    {isBalanceVisible ? `₹ ${formatCurrency(stats.balance)}` : '******'}
                                 </Text>
                                 {isUpdating && (
                                     <ActivityIndicator
@@ -274,7 +290,9 @@ const DashboardScreen = ({ navigation }) => {
                                     </View>
                                     <View style={styles.statTexts}>
                                         <Text style={styles.statLabel}>Income</Text>
-                                        <Text style={styles.statAmount}>₹ {formatCurrency(stats.income)}</Text>
+                                        <Text style={styles.statAmount}>
+                                            {isBalanceVisible ? `₹ ${formatCurrency(stats.income)}` : '******'}
+                                        </Text>
                                     </View>
                                 </View>
                                 <View style={styles.statBox}>
@@ -283,15 +301,17 @@ const DashboardScreen = ({ navigation }) => {
                                     </View>
                                     <View style={styles.statTexts}>
                                         <Text style={styles.statLabel}>Expense</Text>
-                                        <Text style={styles.statAmount}>₹ {formatCurrency(Math.abs(stats.expenses))}</Text>
+                                        <Text style={styles.statAmount}>
+                                            {isBalanceVisible ? `₹ ${formatCurrency(Math.abs(stats.expenses))}` : '******'}
+                                        </Text>
                                     </View>
                                 </View>
                             </View>
-                        </View>
+                        </LinearGradient>
 
                         {/* Quick Actions */}
                         <View style={styles.actionsRow}>
-                            {renderActionBtn('zap', 'AI Insights', () => showComingSoon('AI Insights'))}
+                            {renderActionBtn('zap', 'AI Insights', () => navigation.navigate('Insights'))}
                             {renderActionBtn('pie-chart', 'Budget', () => navigation.navigate('BudgetPlanning'))}
                             {renderActionBtn('target', 'Goals', () => showComingSoon('Goals'))}
                             {renderActionBtn('more-horizontal', 'More', () => showComingSoon('More'))}
@@ -470,12 +490,34 @@ const styles = StyleSheet.create({
         elevation: 2,
     },
     heroCard: {
-        backgroundColor: '#2ABB8C', // Cyan/Blue matching image 1
         borderRadius: 24,
         padding: 24,
         paddingBottom: 0, // Padding bottom is handled by the stats row
         marginBottom: SPACING.xl,
         overflow: 'hidden',
+        elevation: 6,
+        shadowColor: '#0F5132',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
+        shadowRadius: 10,
+    },
+    heroDeco1: {
+        position: 'absolute',
+        top: -50,
+        right: -30,
+        width: 150,
+        height: 150,
+        borderRadius: 75,
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    heroDeco2: {
+        position: 'absolute',
+        bottom: 20,
+        left: -40,
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(255, 255, 255, 0.05)',
     },
     heroHeaderRow: {
         flexDirection: 'row',

@@ -38,12 +38,37 @@
 
 /* Hero Card Matching Mobile */
 .stats-hero-card {
-  background-color: var(--primary-color);
-  border-radius: var(--border-radius);
+  background: linear-gradient(135deg, #06402B 0%, #2ABB8C 40%, #28C794 100%);
+  border-radius: 20px;
   padding: 1.5rem;
   margin-bottom: 2rem;
   color: white;
-  box-shadow: var(--card-shadow);
+  box-shadow: 0 10px 25px rgba(42, 187, 140, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  position: relative;
+  overflow: hidden;
+}
+
+.hero-deco-circle-1 {
+  position: absolute;
+  top: -50px;
+  right: -40px;
+  width: 140px;
+  height: 140px;
+  border-radius: 70px;
+  background-color: rgba(255, 255, 255, 0.08);
+  pointer-events: none;
+}
+
+.hero-deco-circle-2 {
+  position: absolute;
+  bottom: -60px;
+  left: -30px;
+  width: 180px;
+  height: 180px;
+  border-radius: 90px;
+  background-color: rgba(255, 255, 255, 0.05);
+  pointer-events: none;
 }
 
 .hero-header-row {

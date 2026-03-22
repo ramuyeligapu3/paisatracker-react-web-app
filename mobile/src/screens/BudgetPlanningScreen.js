@@ -90,27 +90,37 @@ const CategoryPickerModal = ({ visible, onClose, onSelect, currentCategory }) =>
     return (
         <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
             <View style={styles.modalOverlay}>
-                <View style={styles.pickerContainer}>
-                    <View style={styles.pickerHeader}>
+                <View style={[styles.pickerContainer, { paddingHorizontal: 0 }]}>
+                    <View style={[styles.pickerHeader, { paddingHorizontal: 24 }]}>
                         <Text style={styles.pickerTitle}>Select Category</Text>
                         <TouchableOpacity onPress={onClose}>
                             <Feather name="x" size={24} color="#1E232C" />
                         </TouchableOpacity>
                     </View>
-                    <ScrollView showsVerticalScrollIndicator={false} style={styles.pickerList}>
-                        {CATEGORIES.map((cat) => (
-                            <TouchableOpacity
-                                key={cat}
-                                style={[styles.pickerItem, currentCategory === cat && styles.pickerItemActive]}
-                                onPress={() => {
-                                    onSelect(cat);
-                                    onClose();
-                                }}
-                            >
-                                <Text style={[styles.pickerItemText, currentCategory === cat && styles.pickerItemTextActive]}>{cat}</Text>
-                                {currentCategory === cat && <Feather name="check" size={20} color="#10B981" />}
-                            </TouchableOpacity>
-                        ))}
+                    <ScrollView showsVerticalScrollIndicator={false}>
+                        <View style={styles.categoryGrid}>
+                            {CATEGORIES.map((cat) => {
+                                const cfg = getCategoryStyles(cat);
+                                return (
+                                    <TouchableOpacity
+                                        key={cat}
+                                        style={[
+                                            styles.categoryItem,
+                                            currentCategory === cat && styles.selectedCategoryItem
+                                        ]}
+                                        onPress={() => {
+                                            onSelect(cat);
+                                            onClose();
+                                        }}
+                                    >
+                                        <View style={[styles.categoryIconContainer, { backgroundColor: cfg.bg }]}>
+                                            <MaterialCommunityIcons name={cfg.icon} size={28} color={cfg.fg} />
+                                        </View>
+                                        <Text style={styles.categoryItemText} numberOfLines={1}>{cat}</Text>
+                                    </TouchableOpacity>
+                                );
+                            })}
+                        </View>
                     </ScrollView>
                 </View>
             </View>
@@ -212,7 +222,7 @@ const BudgetPlanningScreen = ({ navigation }) => {
                 category: addCategory,
                 month: selectedMonth,
                 year: selectedYear,
-                amount
+                amount: parseFloat(addAmount)
             });
             if (res.data.success) {
                 await fetchBudgets();
@@ -274,11 +284,14 @@ const BudgetPlanningScreen = ({ navigation }) => {
 
         return (
             <LinearGradient
-                colors={['#10B981', '#059669']}
+                colors={['#06402B', '#2ABB8C', '#28C794']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.overallBudgetCard}
             >
+                {/* Decorative Background Elements */}
+                <View style={styles.heroDeco1} />
+                <View style={styles.heroDeco2} />
                 <View style={styles.overallTopRow}>
                     <View style={styles.cardNavRow}>
                         <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.cardNavBtn}>
@@ -627,16 +640,35 @@ const styles = StyleSheet.create({
         paddingBottom: 40,
     },
     overallBudgetCard: {
-        backgroundColor: '#FFFFFF',
         borderRadius: 24,
         padding: 24,
+        marginBottom: SPACING.md,
+        overflow: 'hidden',
         borderWidth: 1,
-        borderColor: '#E2E8F0',
-        shadowColor: '#1E293B',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.04,
+        borderColor: 'rgba(255,255,255,0.1)',
+        elevation: 6,
+        shadowColor: '#0F5132',
+        shadowOffset: { width: 0, height: 6 },
+        shadowOpacity: 0.3,
         shadowRadius: 10,
-        elevation: 2,
+    },
+    heroDeco1: {
+        position: 'absolute',
+        top: -50,
+        right: -30,
+        width: 150,
+        height: 150,
+        borderRadius: 75,
+        backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    },
+    heroDeco2: {
+        position: 'absolute',
+        bottom: 20,
+        left: -40,
+        width: 100,
+        height: 100,
+        borderRadius: 50,
+        backgroundColor: 'rgba(255, 255, 255, 0.05)',
     },
     overallTopRow: {
         flexDirection: 'row',
@@ -1237,30 +1269,39 @@ const styles = StyleSheet.create({
         fontWeight: '800',
         color: '#1E232C',
     },
-    pickerList: {
-        marginBottom: 20,
-    },
-    pickerItem: {
+    categoryGrid: {
         flexDirection: 'row',
+        flexWrap: 'wrap',
         justifyContent: 'space-between',
+        paddingHorizontal: 20,
+        paddingBottom: 40,
+    },
+    categoryItem: {
+        width: '30%',
         alignItems: 'center',
-        paddingVertical: 16,
-        paddingHorizontal: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#F7F8F9',
+        marginBottom: 20,
+        padding: 10,
+        borderRadius: 16,
+        backgroundColor: '#FFFFFF',
     },
-    pickerItemActive: {
-        backgroundColor: '#ECFDF5',
-        borderRadius: 12,
+    selectedCategoryItem: {
+        backgroundColor: '#F8FAFC',
+        borderColor: '#10B981',
+        borderWidth: 1,
     },
-    pickerItemText: {
-        fontSize: 16,
+    categoryIconContainer: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    categoryItemText: {
+        fontSize: 12,
         fontWeight: '600',
-        color: '#4A5568',
-    },
-    pickerItemTextActive: {
-        color: '#10B981',
-        fontWeight: '700',
+        color: '#1E293B',
+        textAlign: 'center',
     },
 });
 
