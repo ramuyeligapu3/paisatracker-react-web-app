@@ -251,4 +251,15 @@ async def get_charts_data(
         content=response(True, data, message="Charts data fetched")
     )
 
+@transaction_router.get("/transactions/ai-insights/{userId}")
+async def get_ai_insights(
+    userId: str,
+    service: TransactionService = Depends(get_transaction_service),
+):
+    insights_data = await service.get_ai_insights(userId)
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, insights_data, message="AI Insights fetched successfully")
+    )
+
 

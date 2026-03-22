@@ -323,6 +323,10 @@ const BudgetsCard = ({ selectedMonth, selectedYear, onRefresh }) => {
       <div className="budget-mobile-view">
         <div className="budget-scroll-content">
           <div className="budget-hero-card">
+            {/* Premium Decorative Overlays */}
+            <div className="budget-hero-deco-1" />
+            <div className="budget-hero-deco-2" />
+
             <div className="hero-top-row">
               <div className="hero-date-pill">
                 <MdChevronLeft size={20} onClick={() => changeMonth(-1)} />

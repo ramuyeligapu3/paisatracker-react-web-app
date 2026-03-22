@@ -55,3 +55,8 @@ export const getAccounts = async () => {
   const res = await api.get('/api/accounts');
   return res.data;
 };
+
+export const getAiInsights = async (userId) => {
+  const res = await api.get(`/api/transactions/ai-insights/${userId}`);
+  return res.data;
+};

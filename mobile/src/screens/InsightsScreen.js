@@ -1,46 +1,52 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, RefreshControl } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import { MaterialIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import Svg, { Circle, Text as SvgText, G } from 'react-native-svg';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
-const InsightsScreen = ({ route }) => {
+// Sky Blue Theme Defines
+const COLORS = {
+    background: '#FFFFFF',
+    card: '#FFFFFF',
+    text: '#1E293B',
+    textMuted: '#64748B',
+    border: '#E2E8F0',
+    primary: '#3B82F6',   // Sky Blue
+    primaryLight: '#EFF6FF',
+    primarySoft: '#DBEAFE',
+    success: '#10B981',
+    successLight: '#ECFDF5',
+    warning: '#F59E0B',
+    warningLight: '#FFFBEB',
+    danger: '#EF4444',
+    dangerLight: '#FEF2F2',
+    heroCard: '#FFFFFF',
+    heroBorder: '#E0EEFC'
+};
+const SPACING = { sm: 8, md: 16, lg: 20, xl: 24, xxl: 32 };
+
+const InsightsScreen = ({ navigation }) => {
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
-
-    // Data states
-    const [summary, setSummary] = useState(null);
-    const [categories, setCategories] = useState([]);
-    const [dailySpending, setDailySpending] = useState([]);
-
-    const passedMonth = route.params?.month || new Date().getMonth() + 1;
-    const passedYear = route.params?.year || new Date().getFullYear();
+    const [data, setData] = useState(null);
 
     const fetchInsights = useCallback(async () => {
         if (!user) return;
         try {
             const userId = String(user);
-            const params = { month: passedMonth, year: passedYear };
-
-            const [sumRes, catRes, dailyRes] = await Promise.all([
-                api.get(`/api/transactions/monthly_summary/${userId}`, { params }),
-                api.get(`/api/transactions/category_distribution/${userId}`, { params }),
-                api.get(`/api/transactions/analytics/daily-spending/${userId}`, { params })
-            ]);
-
-            if (sumRes.data.success) setSummary(sumRes.data.data);
-            if (catRes.data.success) setCategories(catRes.data.data);
-            if (dailyRes.data.success) setDailySpending(dailyRes.data.data);
-
+            const res = await api.get(`/api/transactions/ai-insights/${userId}`);
+            if (res.data.success) {
+                setData(res.data.data);
+            }
         } catch (err) {
-            console.log('[Insights Fetch Error]:', err.message);
+            console.log('[API Error]:', err?.response?.data || err.message);
         } finally {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [user, passedMonth, passedYear]);
+    }, [user]);
 
     useEffect(() => {
         fetchInsights();
@@ -51,119 +57,6 @@ const InsightsScreen = ({ route }) => {
         fetchInsights();
     };
 
-    // --- AI Insight Generators ---
-
-    const generatePaceInsight = () => {
-        if (!summary || !dailySpending || dailySpending.length === 0) return null;
-
-        const now = new Date();
-        const daysInMonth = new Date(passedYear, passedMonth, 0).getDate();
-        const currentDay = (now.getMonth() + 1 === passedMonth && now.getFullYear() === passedYear)
-            ? now.getDate()
-            : daysInMonth; // If viewing past month, use full days
-
-        const totalExpenses = Math.abs(summary.totalExpenses || 0);
-        const totalIncome = summary.totalIncome || 0;
-
-        if (totalIncome === 0) {
-            return {
-                title: "Income Missing",
-                text: "We don't see any income for this month yet. Tracking your income helps us calculate your safe spending limits.",
-                icon: "warning",
-                color: COLORS.danger
-            };
-        }
-
-        const idealDailyPace = totalIncome / daysInMonth;
-        const actualDailyPace = totalExpenses / currentDay;
-
-        if (actualDailyPace > idealDailyPace * 1.2) {
-            return {
-                title: "High Spending Pace",
-                text: `You are spending ~₹${Math.round(actualDailyPace).toLocaleString()}/day. At this rate, you may exceed your monthly income. Consider slowing down on non-essentials.`,
-                icon: "trending-up",
-                color: COLORS.danger
-            };
-        } else if (actualDailyPace < idealDailyPace * 0.8) {
-            return {
-                title: "Great Saving Pace",
-                text: `You are spending ~₹${Math.round(actualDailyPace).toLocaleString()}/day, well below your income. You are on track to save a significant amount this month!`,
-                icon: "trending-down",
-                color: COLORS.success
-            };
-        } else {
-            return {
-                title: "Steady Pace",
-                text: "Your daily spending is perfectly aligned with your monthly income. Keep up the balanced habits.",
-                icon: "trending-flat",
-                color: COLORS.primary
-            };
-        }
-    };
-
-    const generateCategoryInsight = () => {
-        if (!categories || categories.length === 0 || !summary) return null;
-
-        const totalExpenses = Math.abs(summary.totalExpenses || 0);
-        if (totalExpenses === 0) return null;
-
-        // Find top expense category
-        const sortedDesc = [...categories].sort((a, b) => b.total - a.total);
-        const topCat = sortedDesc[0];
-
-        const pct = (topCat.total / totalExpenses) * 100;
-
-        if (pct > 40) {
-            return {
-                title: "Category Alert",
-                text: `Your biggest expense is ${topCat.category}, taking up ${pct.toFixed(0)}% of your total spending (₹${topCat.total.toLocaleString()}). Try analyzing this category for potential savings.`,
-                icon: "pie-chart",
-                color: "#E88D67" // Orange
-            };
-        } else {
-            return {
-                title: "Diversified Spending",
-                text: `Your top category is ${topCat.category} at ${pct.toFixed(0)}%. Your spending is well-diversified across multiple areas.`,
-                icon: "dashboard-customize",
-                color: COLORS.primary
-            };
-        }
-    };
-
-    const generateSavingsInsight = () => {
-        if (!summary) return null;
-        const income = summary.totalIncome || 0;
-        const expenses = Math.abs(summary.totalExpenses || 0);
-        const saved = income - expenses;
-
-        if (income === 0) return null;
-
-        const maxSavingPotential = income * 0.30; // 30% rule of thumb
-
-        if (saved > maxSavingPotential) {
-            return {
-                title: "Super Saver",
-                text: `You've retained over 30% of your income! Consider transferring ₹${saved.toLocaleString()} into your Goals or Investments to maximize wealth generation.`,
-                icon: "workspace-premium",
-                color: "#D4AF37" // Gold
-            };
-        } else if (saved > 0) {
-            return {
-                title: "Surplus Detected",
-                text: `You have ₹${saved.toLocaleString()} unspent. Even moving 10% of this into savings can snowball your wealth over time thanks to compound interest.`,
-                icon: "savings",
-                color: COLORS.success
-            };
-        } else {
-            return {
-                title: "Deficit Warning",
-                text: `You spent ₹${Math.abs(saved).toLocaleString()} more than you earned this month. To rebuild your buffer, scrutinize your auto-subscriptions and dining expenses next month.`,
-                icon: "account-balance-wallet",
-                color: COLORS.danger
-            };
-        }
-    };
-
     if (loading && !refreshing) {
         return (
             <SafeAreaView style={styles.centerContainer}>
@@ -172,188 +65,372 @@ const InsightsScreen = ({ route }) => {
         );
     }
 
-    const insights = [
-        generatePaceInsight(),
-        generateCategoryInsight(),
-        generateSavingsInsight()
-    ].filter(Boolean);
+    if (!data) return null;
+
+    const { health, smartRecommendations, upcomingCashflow, spendingBreakdown, deeperInsights, actionPlan } = data;
+
+    // Health Score Graphic Helpers
+    const radius = 60;
+    const strokeWidth = 14;
+    const circumference = 2 * Math.PI * radius;
+    const progressFill = (health.score / 100) * circumference;
+    const strokeDashoffset = circumference - progressFill;
+
+    // Dynamic Inner Pie Helpers
+    const innerPieRadius = (radius - strokeWidth / 2) / 2; // (60 - 7) / 2 = 26.5
+    const innerPieCircumference = 2 * Math.PI * innerPieRadius;
+    const innerPieDashoffset = innerPieCircumference - (health.score / 100) * innerPieCircumference;
+
+    // Donut Chart Helpers
+    let pieOffset = 0;
+    const pieRadius = 110 / 4; // 27.5
+    const pieCircumference = 2 * Math.PI * pieRadius;
 
     return (
         <SafeAreaView style={styles.container}>
+            {/* Header */}
+            <View style={styles.header}>
+                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerIconBtn}>
+                    <Feather name="arrow-left" size={20} color={COLORS.text} />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>AI Insights</Text>
+                <TouchableOpacity style={styles.headerIconBtn}>
+                    <Feather name="aperture" size={20} color={COLORS.text} />
+                </TouchableOpacity>
+            </View>
+
             <ScrollView
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />}
+                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
             >
-                {/* Hero Header */}
-                <View style={styles.heroSection}>
-                    <View style={styles.proBadgeContainer}>
-                        <MaterialIcons name="auto-awesome" size={14} color="#D4AF37" />
-                        <Text style={styles.proBadgeText}>AI INSIGHTS</Text>
-                    </View>
-                    <Text style={styles.heroTitle}>Smart Analysis</Text>
-                    <Text style={styles.heroSubtitle}>Personalized breakdown of your habits</Text>
-                </View>
+                {/* 1. HERO SCORE CARD */}
+                <View style={styles.heroCard}>
+                    <Text style={styles.heroTitle}>Financial Health Score</Text>
 
-                {/* Insights List */}
-                <View style={styles.listContainer}>
-                    {insights.length === 0 ? (
-                        <View style={styles.emptyContainer}>
-                            <MaterialIcons name="lightbulb-outline" size={48} color={COLORS.border} />
-                            <Text style={styles.emptyText}>Not enough data to generate insights yet.</Text>
-                            <Text style={styles.emptySubtext}>Log more transactions to unlock AI analysis.</Text>
+                    <View style={styles.gaugeContainer}>
+                        <Svg width={160} height={160} viewBox="0 0 160 160">
+                            {/* Inner Dynamic Pie Fill (Transparent Green) */}
+                            <Circle
+                                cx="80" cy="80" r={innerPieRadius}
+                                stroke="rgba(16, 185, 129, 0.12)" strokeWidth={innerPieRadius * 2} fill="transparent"
+                                strokeDasharray={innerPieCircumference}
+                                strokeDashoffset={innerPieDashoffset}
+                                transform="rotate(-90 80 80)"
+                            />
+                            {/* Background Track (Faint Green) */}
+                            <Circle
+                                cx="80" cy="80" r={radius}
+                                stroke="rgba(16, 185, 129, 0.15)" strokeWidth={strokeWidth} fill="transparent"
+                            />
+                            {/* Progress Ring (Solid Green) */}
+                            <Circle
+                                cx="80" cy="80" r={radius}
+                                stroke={COLORS.success} strokeWidth={strokeWidth} fill="transparent"
+                                strokeDasharray={circumference}
+                                strokeDashoffset={strokeDashoffset}
+                                strokeLinecap="butt"
+                                transform="rotate(-90 80 80)"
+                            />
+                        </Svg>
+                        <View style={styles.gaugeInner}>
+                            <Text style={styles.gaugeScore}>{health.score}</Text>
+                            <Text style={styles.gaugeStatus}>{health.status}</Text>
                         </View>
-                    ) : (
-                        insights.map((insight, index) => (
-                            <View key={index} style={styles.insightCard}>
-                                <View style={styles.cardHeader}>
-                                    <View style={[styles.iconBox, { backgroundColor: `${insight.color}15` }]}>
-                                        <MaterialIcons name={insight.icon} size={24} color={insight.color} />
-                                    </View>
-                                    <Text style={styles.cardTitle}>{insight.title}</Text>
-                                </View>
-                                <Text style={styles.cardText}>{insight.text}</Text>
-                            </View>
-                        ))
-                    )}
+                    </View>
+
+                    <Text style={styles.insightText}>
+                        {health.messagePrefix}
+                        <Text style={{ color: COLORS.success, fontWeight: '700' }}>{health.highlight}</Text>
+                        {health.messageSuffix}
+                    </Text>
+
+                    <View style={styles.pillRow}>
+                        <View style={[styles.pill, { backgroundColor: COLORS.primaryLight, borderColor: COLORS.primarySoft }]}>
+                            <Text style={[styles.pillText, { color: COLORS.textMuted }]}>{health.runway}</Text>
+                        </View>
+                        <View style={[styles.pill, { backgroundColor: COLORS.successLight, borderColor: '#D1FAE5' }]}>
+                            <Text style={[styles.pillText, { color: COLORS.success }]}>Debt-to-income: {health.debtToIncome}</Text>
+                        </View>
+                    </View>
                 </View>
 
-                <View style={styles.infoBox}>
-                    <MaterialIcons name="verified-user" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
-                    <Text style={styles.infoText}>These insights run locally on your device to protect your privacy.</Text>
+                {/* 2. SMART RECOMMENDATIONS */}
+                <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionTitle}>Smart Recommendations</Text>
+                    <Text style={styles.poweredByText}>Powered by AI</Text>
                 </View>
+                {smartRecommendations.map((rec, idx) => {
+                    const isWarning = rec.type === 'warning';
+                    const isOpp = rec.type === 'opportunity';
+                    const iconColor = isWarning ? COLORS.warning : (isOpp ? COLORS.success : COLORS.primary);
+                    const iconBg = isWarning ? COLORS.warningLight : (isOpp ? COLORS.successLight : COLORS.primaryLight);
+
+                    return (
+                        <View key={idx} style={styles.card}>
+                            <View style={styles.recHeader}>
+                                <View style={[styles.recIconWrap, { backgroundColor: iconBg }]}>
+                                    <Feather name={rec.icon} size={20} color={iconColor} />
+                                </View>
+                                <View style={styles.recTextWrap}>
+                                    <Text style={styles.recTitle}>{rec.title}</Text>
+                                    <Text style={styles.recMsg}>{rec.message}</Text>
+                                </View>
+                            </View>
+
+                            {rec.buttonType === 'solid_dual' ? (
+                                <View style={styles.dualBtnRow}>
+                                    <TouchableOpacity style={[styles.actionBtn, styles.btnSolid, { flex: 1, marginRight: 8 }]}>
+                                        <Text style={[styles.actionBtnText, styles.textWhite]}>{rec.buttonText}</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={[styles.actionBtn, styles.btnOutline, { flex: 1, marginLeft: 8 }]}>
+                                        <Text style={[styles.actionBtnText, styles.textMuted]}>{rec.secondButtonText}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            ) : (
+                                <View style={{ alignItems: 'flex-start' }}>
+                                    <TouchableOpacity style={[styles.actionBtn, rec.buttonType === 'solid' ? styles.btnSolid : styles.btnOutline, { paddingHorizontal: 20 }]}>
+                                        <Text style={[styles.actionBtnText, rec.buttonType === 'solid' ? styles.textWhite : styles.textDark]}>{rec.buttonText}</Text>
+                                    </TouchableOpacity>
+                                </View>
+                            )}
+                        </View>
+                    )
+                })}
+
+                {/* 3. UPCOMING CASHFLOW */}
+                <Text style={[styles.sectionTitle, { marginTop: SPACING.md }]}>Upcoming Cashflow</Text>
+                <View style={[styles.card, { paddingBottom: 24 }]}>
+                    <View style={styles.chartContainer}>
+                        {upcomingCashflow.chart.map((tick, i) => (
+                            <View key={i} style={styles.barCol}>
+                                {tick.isToday && (
+                                    <View style={styles.tooltipBox}>
+                                        <Text style={styles.tooltipText} numberOfLines={1}>Today</Text>
+                                        <View style={styles.tooltipTriangle} />
+                                    </View>
+                                )}
+                                <View style={[
+                                    styles.barFill,
+                                    { height: tick.value, backgroundColor: tick.isToday ? COLORS.primary : (i === 3 ? '#FEC0CA' : COLORS.primarySoft) }
+                                ]} />
+                                <Text style={[styles.barLabel, tick.isToday && { fontWeight: '700', color: COLORS.text }]}>{tick.label}</Text>
+                            </View>
+                        ))}
+                    </View>
+                    <View style={styles.cashFlowNumbers}>
+                        <Text style={styles.cfText}>Predicted inflow: <Text style={{ color: COLORS.success, fontWeight: '700' }}>{upcomingCashflow.predictedInflow}</Text></Text>
+                        <Text style={styles.cfText}> Predicted outflow: <Text style={{ color: COLORS.danger, fontWeight: '700' }}>{upcomingCashflow.predictedOutflow}</Text></Text>
+                    </View>
+                    <View style={styles.alertBox}>
+                        <Feather name="info" size={16} color={COLORS.danger} style={{ marginRight: 8, marginTop: 2 }} />
+                        <Text style={styles.alertText}>{upcomingCashflow.warningMessage}</Text>
+                    </View>
+                </View>
+
+                {/* 4. SPENDING BREAKDOWN */}
+                <View style={styles.sectionHeaderRow}>
+                    <Text style={styles.sectionTitle}>Spending Breakdown</Text>
+                    <Text style={styles.poweredByText}>This month</Text>
+                </View>
+                <View style={[styles.card, styles.rowCard]}>
+                    <Svg width={110} height={110} viewBox="0 0 110 110">
+                        {spendingBreakdown.reduce((sum, item) => sum + item.percent, 0) === 0 && (
+                            <Circle cx="55" cy="55" r={pieRadius} fill="transparent" stroke={COLORS.border} strokeWidth={55} />
+                        )}
+                        {spendingBreakdown.map((item, idx) => {
+                            if (item.percent <= 0) return null;
+                            const gap = spendingBreakdown.reduce((sum, i) => sum + (i.percent > 0 ? 1 : 0), 0) > 1 ? 3 : 0;
+                            const sliceLength = (item.percent / 100) * pieCircumference;
+                            const strokeDasharray = `${Math.max(0, sliceLength - gap)} ${pieCircumference}`;
+                            const strokeDashoffset = -((pieOffset / 100) * pieCircumference);
+                            pieOffset += item.percent;
+                            return (
+                                <Circle key={idx}
+                                    cx="55" cy="55" r={pieRadius}
+                                    fill="transparent"
+                                    stroke={item.color}
+                                    strokeWidth={55}
+                                    strokeDasharray={strokeDasharray}
+                                    strokeDashoffset={strokeDashoffset}
+                                    transform="rotate(-90 55 55)"
+                                />
+                            )
+                        })}
+                    </Svg>
+                    <View style={styles.breakdownList}>
+                        {spendingBreakdown.map((item, idx) => (
+                            <View key={idx} style={styles.breakdownRow}>
+                                <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                                    <Text style={styles.catName}>{item.category}</Text>
+                                    <Text style={styles.catAmt}>{item.amount}</Text>
+                                </View>
+                                <View style={styles.progressBarBg}>
+                                    <View style={[styles.progressBarFill, { width: `${item.percent}%`, backgroundColor: item.color }]} />
+                                </View>
+                            </View>
+                        ))}
+                    </View>
+                </View>
+
+                {/* 5. DEEPER AI INSIGHTS */}
+                <Text style={styles.sectionTitle}>Deeper AI Insights</Text>
+                <View style={styles.card}>
+                    {deeperInsights.map((d, index) => {
+                        let dotColor = COLORS.primary;
+                        if (d.type === 'success') dotColor = COLORS.success;
+                        if (d.type === 'warning') dotColor = COLORS.warning;
+                        if (d.type === 'danger') dotColor = COLORS.danger;
+
+                        return (
+                            <View key={index} style={styles.bulletRow}>
+                                <View style={[styles.bulletDot, { backgroundColor: dotColor }]} />
+                                <View style={{ flex: 1 }}>
+                                    <Text style={styles.bulletTitle}>{d.title}</Text>
+                                    <Text style={styles.bulletDesc}>{d.text}</Text>
+                                </View>
+                            </View>
+                        )
+                    })}
+                </View>
+
+                {/* 6. ACTION PLAN */}
+                <Text style={styles.sectionTitle}>This Week's Action Plan</Text>
+                <View style={[styles.card, { paddingTop: SPACING.xl }]}>
+                    <Text style={styles.actionPlanSub}>3 high-impact steps suggested by AI</Text>
+                    {actionPlan.map((ap, i) => (
+                        <View key={i} style={styles.bulletRow}>
+                            <View style={[styles.bulletDot, { backgroundColor: ap.dotColor, marginTop: 6 }]} />
+                            <Text style={styles.actionPlanText}>{ap.text}</Text>
+                        </View>
+                    ))}
+
+                    <View style={styles.actionFooter}>
+                        <Text style={styles.actionFooterText}>You can edit or snooze steps anytime.</Text>
+                        <TouchableOpacity><Text style={styles.actionFooterLink}>View all</Text></TouchableOpacity>
+                    </View>
+                </View>
+
             </ScrollView>
         </SafeAreaView>
     );
 };
 
+// Styles
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: COLORS.background,
-    },
-    centerContainer: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        backgroundColor: COLORS.background,
-    },
-    scrollContent: {
-        paddingBottom: SPACING.xxl * 2,
-    },
-    // Hero Styles
-    heroSection: {
-        paddingVertical: SPACING.xxl,
-        paddingHorizontal: SPACING.xl,
-        backgroundColor: '#1A362B', // Premium dark green
-        borderBottomLeftRadius: 36,
-        borderBottomRightRadius: 36,
-        elevation: 15,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 15 },
-        shadowOpacity: 0.15,
-        shadowRadius: 20,
-        marginBottom: SPACING.xl,
-    },
-    proBadgeContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: 'rgba(212, 175, 55, 0.15)',
-        alignSelf: 'flex-start',
-        paddingHorizontal: 12,
-        paddingVertical: 6,
-        borderRadius: 16,
-        borderWidth: 1,
-        borderColor: 'rgba(212, 175, 55, 0.3)',
-        marginBottom: SPACING.md,
-    },
-    proBadgeText: {
-        color: '#D4AF37',
-        fontSize: 10,
-        fontWeight: '900',
-        marginLeft: 6,
-        letterSpacing: 1.5,
-    },
-    heroTitle: {
-        fontSize: 32,
-        fontWeight: 'bold',
-        color: 'white',
-        letterSpacing: -0.5,
-        marginBottom: 8,
-    },
-    heroSubtitle: {
-        fontSize: 15,
-        color: 'rgba(255,255,255,0.7)',
-        fontWeight: '500',
-    },
-    // List Styles
-    listContainer: {
-        paddingHorizontal: SPACING.lg,
-    },
-    insightCard: {
-        backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.lg,
-        padding: SPACING.lg,
-        marginBottom: SPACING.md,
-        elevation: 4,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 10,
-        borderWidth: 1,
-        borderColor: COLORS.border,
-    },
-    cardHeader: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        marginBottom: SPACING.md,
-    },
-    iconBox: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        justifyContent: 'center',
-        alignItems: 'center',
-        marginRight: SPACING.md,
-    },
-    cardTitle: {
-        fontSize: 18,
-        fontWeight: 'bold',
-        color: COLORS.text,
-        flex: 1,
-    },
-    cardText: {
-        fontSize: 15,
-        color: COLORS.textMuted,
-        lineHeight: 24,
-    },
+    container: { flex: 1, backgroundColor: COLORS.background },
+    centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
 
-    // Empty & Info
-    emptyContainer: {
+    // Header
+    header: {
+        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+        paddingHorizontal: SPACING.xl, paddingVertical: SPACING.md,
+        backgroundColor: COLORS.background
+    },
+    headerIconBtn: {
+        width: 40, height: 40, borderRadius: 20,
+        backgroundColor: COLORS.card,
+        borderWidth: 1, borderColor: COLORS.border,
+        justifyContent: 'center', alignItems: 'center'
+    },
+    headerTitle: { fontSize: 18, fontWeight: '700', color: COLORS.text },
+
+    scrollContent: { paddingHorizontal: SPACING.md, paddingBottom: 60 },
+
+    // Hero Score Card
+    heroCard: {
+        backgroundColor: COLORS.heroCard,
+        borderRadius: 16,
+        padding: SPACING.xl,
         alignItems: 'center',
-        paddingVertical: SPACING.xxl,
+        borderWidth: 1, borderColor: COLORS.heroBorder,
+        marginBottom: SPACING.xl, marginTop: SPACING.sm
     },
-    emptyText: {
-        marginTop: SPACING.md,
-        color: COLORS.text,
-        fontWeight: 'bold',
-        fontSize: 16,
+    heroTitle: { fontSize: 16, fontWeight: '700', color: COLORS.textMuted, marginBottom: 12 },
+    gaugeContainer: { position: 'relative', alignItems: 'center', justifyContent: 'center', marginBottom: SPACING.md },
+    gaugeInner: { position: 'absolute', alignItems: 'center', justifyContent: 'center' },
+    gaugeScore: { fontSize: 36, fontWeight: '800', color: COLORS.text, letterSpacing: -1 },
+    gaugeStatus: { fontSize: 13, fontWeight: '600', color: COLORS.textMuted, marginTop: -2 },
+    insightText: { fontSize: 14, color: COLORS.text, textAlign: 'center', lineHeight: 20, marginBottom: SPACING.lg },
+    pillRow: { flexDirection: 'row', gap: 10 },
+    pill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, borderWidth: 1 },
+    pillText: { fontSize: 11, fontWeight: '600' },
+
+    // Section Headers
+    sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACING.md },
+    sectionTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A', marginBottom: SPACING.sm },
+    poweredByText: { fontSize: 12, color: COLORS.textMuted, fontWeight: '500' },
+
+    // Cards
+    card: {
+        backgroundColor: COLORS.card,
+        borderRadius: 12, borderWidth: 1, borderColor: COLORS.border,
+        padding: SPACING.lg, marginBottom: SPACING.md
     },
-    emptySubtext: {
-        marginTop: 4,
-        color: COLORS.textMuted,
-        fontSize: 14,
+    rowCard: { flexDirection: 'row', alignItems: 'center', paddingVertical: 24 },
+
+    // Recommendations
+    recHeader: { flexDirection: 'row', marginBottom: SPACING.md },
+    recIconWrap: { width: 36, height: 36, borderRadius: 18, justifyContent: 'center', alignItems: 'center', marginRight: 12 },
+    recTextWrap: { flex: 1 },
+    recTitle: { fontSize: 14, fontWeight: '700', color: COLORS.text, marginBottom: 4 },
+    recMsg: { fontSize: 12, color: COLORS.textMuted, lineHeight: 18 },
+    actionBtn: { paddingVertical: 10, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    btnSolid: { backgroundColor: COLORS.primary },
+    btnOutline: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#CBD5E1' },
+    textWhite: { color: '#FFF' },
+    textDark: { color: COLORS.text },
+    textMuted: { color: COLORS.textMuted },
+    actionBtnText: { fontSize: 13, fontWeight: '700' },
+    dualBtnRow: { flexDirection: 'row' },
+
+    // Cashflow
+    chartContainer: {
+        flexDirection: 'row', justifyContent: 'space-around', alignItems: 'flex-end',
+        height: 120, borderBottomWidth: 1, borderBottomColor: COLORS.border, borderBottomStyle: 'dashed',
+        paddingBottom: 8, marginBottom: 16
     },
-    infoBox: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        marginTop: SPACING.xl,
-        paddingHorizontal: SPACING.xl,
+    barCol: { alignItems: 'center', width: 40 },
+    barFill: { width: 20, borderRadius: 4, marginBottom: 8 },
+    barLabel: { fontSize: 11, color: COLORS.textMuted, fontWeight: '500' },
+    tooltipBox: {
+        position: 'absolute', top: -28,
+        backgroundColor: COLORS.primary, paddingHorizontal: 6, paddingVertical: 2,
+        borderRadius: 4, alignItems: 'center', minWidth: 42, zIndex: 10
     },
-    infoText: {
-        color: COLORS.textMuted,
-        fontSize: 12,
+    tooltipText: { color: '#FFF', fontSize: 9, fontWeight: '700' },
+    tooltipTriangle: {
+        position: 'absolute', bottom: -3,
+        width: 0, height: 0, backgroundColor: 'transparent', borderStyle: 'solid',
+        borderLeftWidth: 4, borderRightWidth: 4, borderTopWidth: 4,
+        borderLeftColor: 'transparent', borderRightColor: 'transparent', borderTopColor: COLORS.primary,
+        alignSelf: 'center'
     },
+    cashFlowNumbers: { flexDirection: 'row', justifyContent: 'center', marginBottom: SPACING.md },
+    cfText: { fontSize: 11, color: COLORS.textMuted, marginHorizontal: 4 },
+    alertBox: { flexDirection: 'row', backgroundColor: COLORS.dangerLight, padding: 12, borderRadius: 8 },
+    alertText: { fontSize: 11, color: COLORS.text, flex: 1, lineHeight: 16 },
+
+    // Breakdown
+    breakdownList: { flex: 1, marginLeft: SPACING.xl },
+    breakdownRow: { marginBottom: 14 },
+    catName: { fontSize: 13, color: COLORS.text, fontWeight: '600' },
+    catAmt: { fontSize: 13, color: COLORS.text, fontWeight: '800' },
+    progressBarBg: { height: 6, backgroundColor: COLORS.primarySoft, borderRadius: 3, overflow: 'hidden' },
+    progressBarFill: { height: 6, borderRadius: 3 },
+
+    // Deeper Insights & Action Plan
+    bulletRow: { flexDirection: 'row', marginBottom: SPACING.md },
+    bulletDot: { width: 6, height: 6, borderRadius: 3, marginTop: 5, marginRight: 10 },
+    bulletTitle: { fontSize: 12, fontWeight: '700', color: COLORS.text, marginBottom: 2 },
+    bulletDesc: { fontSize: 11, color: COLORS.textMuted, lineHeight: 16 },
+    actionPlanSub: { fontSize: 11, color: COLORS.textMuted, marginBottom: 16 },
+    actionPlanText: { fontSize: 12, color: COLORS.text, lineHeight: 18, flex: 1 },
+    actionFooter: {
+        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+        borderTopWidth: 1, borderTopColor: COLORS.border, paddingTop: SPACING.md, marginTop: SPACING.sm
+    },
+    actionFooterText: { fontSize: 11, color: COLORS.textMuted },
+    actionFooterLink: { fontSize: 12, color: COLORS.primary, fontWeight: '700' },
 });
 
 export default InsightsScreen;

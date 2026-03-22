@@ -12,7 +12,7 @@ const Actions = () => {
 
   return (
     <div className="quick-actions-mobile-row">
-      <div className="action-mobile-btn" onClick={() => handleAction("AI Insights")}>
+      <div className="action-mobile-btn" onClick={() => navigate("/insights")}>
         <div className="action-mobile-icon-wrap">
           <MdAutoAwesome size={24} color="#1E232C" />
         </div>

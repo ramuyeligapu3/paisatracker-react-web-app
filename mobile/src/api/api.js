@@ -4,8 +4,8 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
 const getBaseUrl = () => {
-    // 🌍 PROD MODE — Connect to Render Backend
-    const url = 'https://paisaatracker.onrender.com';
+    // 🌍 LOCAL DEV MODE — Connect to Local Backend
+    const url = 'https://paisatracker.onrender.com';
 
     console.log('[API] Target Base URL:', url);
     return url;

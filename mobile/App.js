@@ -1,7 +1,7 @@
 // App.js
 import 'react-native-gesture-handler';
 import React from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -78,7 +78,7 @@ const Navigation = () => {
           <Stack.Screen name="Recurring" component={RecurringScreen} options={{ title: 'Subscriptions' }} />
           <Stack.Screen name="Reports" component={ReportsScreen} options={{ title: 'Data Reports' }} />
           <Stack.Screen name="Export" component={ExportScreen} options={{ title: 'Data Exports' }} />
-          <Stack.Screen name="Insights" component={InsightsScreen} options={{ title: 'Zen AI Insights' }} />
+          <Stack.Screen name="Insights" component={InsightsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SecurityPrivacy" component={SecurityPrivacyScreen} options={{ headerShown: false }} />
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: false }} />
@@ -98,6 +98,7 @@ const AppLockGate = ({ children }) => {
 export default function App() {
   return (
     <SafeAreaProvider>
+      <StatusBar barStyle="dark-content" backgroundColor="#F5F6F8" translucent={false} />
       <AuthProvider>
         <AppLockProvider>
           <AppLockGate>

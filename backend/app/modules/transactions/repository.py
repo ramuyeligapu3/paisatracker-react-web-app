@@ -334,6 +334,59 @@ class TransactionRepository:
         print(f"DEBUG: Results: {results}")
         return results
 
+    async def get_historical_spending_for_days(self, user_id: str, target_days: list, months_back: int = 3):
+        uid = ObjectId(user_id)
+        start_date = datetime.now() - timedelta(days=30 * months_back)
+        
+        pipeline = [
+            {"$match": {
+                "user_id.$id": uid,
+                "date": {"$gte": start_date},
+                "amount": {"$lt": 0}
+            }},
+            {"$addFields": {
+                "dayOfMonth": {"$dayOfMonth": "$date"}
+            }},
+            {"$match": {
+                "dayOfMonth": {"$in": target_days}
+            }},
+            {"$group": {
+                "_id": "$category",
+                "total": {"$sum": "$amount"}
+            }},
+            {"$sort": {"total": 1}}
+        ]
+        
+        collection = TransactionModel.get_pymongo_collection()
+        cursor = collection.aggregate(pipeline)
+        return await cursor.to_list(length=None)
+
+    async def get_historical_cashflow_for_days(self, user_id: str, target_days: list, months_back: int = 3):
+        uid = ObjectId(user_id)
+        start_date = datetime.now() - timedelta(days=30 * months_back)
+        
+        pipeline = [
+            {"$match": {
+                "user_id.$id": uid,
+                "date": {"$gte": start_date}
+            }},
+            {"$addFields": {
+                "dayOfMonth": {"$dayOfMonth": "$date"}
+            }},
+            {"$match": {
+                "dayOfMonth": {"$in": target_days}
+            }},
+            {"$group": {
+                "_id": "$dayOfMonth",
+                "income": {"$sum": {"$cond": [{"$gt": ["$amount", 0]}, "$amount", 0]}},
+                "expense": {"$sum": {"$cond": [{"$lt": ["$amount", 0]}, {"$abs": "$amount"}, 0]}}
+            }}
+        ]
+        
+        collection = TransactionModel.get_pymongo_collection()
+        cursor = collection.aggregate(pipeline)
+        return await cursor.to_list(length=None)
+
     async def get_app_stats(self, user_id: str):
         uid = ObjectId(user_id)
         now = datetime.now()
