@@ -37,11 +37,11 @@ const BottomNav = () => {
             </div>
 
             <div
-                className={`bottom-nav-item ${location.pathname === '/wallet' ? 'active' : ''}`}
-                onClick={() => alert("Wallet - Coming Soon")}
+                className={`bottom-nav-item ${location.pathname === '/reports' ? 'active' : ''}`}
+                onClick={() => handleNav('/reports')}
             >
-                <MdOutlineAccountBalanceWallet size={28} />
-                <span>Wallet</span>
+                <MdOutlineInsertChartOutlined size={28} />
+                <span>Reports</span>
             </div>
 
             <div

@@ -60,3 +60,27 @@ export const getAiInsights = async (userId) => {
   const res = await api.get(`/api/transactions/ai-insights/${userId}`);
   return res.data;
 };
+
+export const exportTransactionsCsv = async ({ startDate = '', endDate = '' }) => {
+  const params = {};
+  if (startDate) params.start_date = startDate;
+  if (endDate) params.end_date = endDate;
+
+  const res = await api.get('/api/export-transactions', {
+    params,
+    responseType: 'blob'
+  });
+  return res;
+};
+
+export const exportTransactionsExcel = async () => {
+  const res = await api.get('/api/export-excel', {
+    responseType: 'blob'
+  });
+  return res;
+};
+
+export const getFullAnalysis = async () => {
+  const res = await api.get('/api/transactions/full-analysis');
+  return res.data;
+};

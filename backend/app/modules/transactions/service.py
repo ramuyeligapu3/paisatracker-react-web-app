@@ -354,3 +354,296 @@ class TransactionService:
             "actionPlan": action_plan
         }
 
+    async def get_full_analysis_report(self, user_id: str):
+        from datetime import datetime
+        from bson import ObjectId
+        from backend.app.models.models import TransactionModel
+        import bson
+        
+        # Initialize empty result structure
+        empty_res = {
+            "summary": {"totalIncome": 0, "totalExpenses": 0, "netBalance": 0, "savingsRate": 0},
+            "wealthTrajectory": [],
+            "categoryTrends": {"months": [], "categories": [], "trends": {}},
+            "behavior": [],
+            "monthlyPerformance": []
+        }
+
+        try:
+            if not user_id or user_id == "null" or user_id == "undefined":
+                return empty_res
+
+            uid = ObjectId(user_id)
+            collection = TransactionModel.get_pymongo_collection()
+            
+            # Calculate current year start
+            current_year = datetime.now().year
+            year_start = datetime(current_year, 1, 1)
+            
+            # 1. Basic KPIs & Performance (Single Pipeline)
+            pipeline = [
+                {
+                    "$match": {
+                        "$and": [
+                            {
+                                "$or": [
+                                    {"user_id.$id": uid},
+                                    {"user_id": uid}
+                                ]
+                            },
+                            {"date": {"$gte": year_start}}
+                        ]
+                    }
+                },
+                {
+                    "$facet": {
+                        "summary": [
+                            {
+                                "$group": {
+                                    "_id": None,
+                                    "totalIncome": {"$sum": {"$cond": [{"$gt": ["$amount", 0]}, "$amount", 0]}},
+                                    "totalExpenses": {"$sum": {"$cond": [{"$lt": ["$amount", 0]}, {"$abs": "$amount"}, 0]}}
+                                }
+                            }
+                        ],
+                        "trajectory": [
+                            {"$sort": {"date": 1}},
+                            {
+                                "$group": {
+                                    "_id": {"$dateToString": {"format": "%Y-%m", "date": "$date"}},
+                                    "amount": {"$sum": "$amount"},
+                                    "sortDate": {"$last": "$date"}
+                                }
+                            },
+                            {"$sort": {"sortDate": 1}}
+                        ],
+                        "catTrends": [
+                            {"$match": {"amount": {"$lt": 0}}},
+                            {
+                                "$group": {
+                                    "_id": {
+                                        "month": {"$dateToString": {"format": "%Y-%m", "date": "$date"}},
+                                        "category": "$category"
+                                    },
+                                    "total": {"$sum": {"$abs": "$amount"}}
+                                }
+                            }
+                        ],
+                        "behavior": [
+                            {"$match": {"amount": {"$lt": 0}}},
+                            {
+                                "$group": {
+                                    "_id": {"$dayOfWeek": "$date"},
+                                    "total": {"$sum": {"$abs": "$amount"}}
+                                }
+                            }
+                        ],
+                        "categoryDistribution": [
+                        {"$match": {"amount": {"$lt": 0}}},
+                        {
+                            "$group": {
+                                "_id": "$category",
+                                "total": {"$sum": {"$abs": "$amount"}}
+                            }
+                        },
+                        {"$sort": {"total": -1}}
+                    ],
+                    "monthlyPerformance": [
+                            {
+                                "$group": {
+                                    "_id": {"$dateToString": {"format": "%Y-%m", "date": "$date"}},
+                                    "income": {"$sum": {"$cond": [{"$gt": ["$amount", 0]}, "$amount", 0]}},
+                                    "expense": {"$sum": {"$cond": [{"$lt": ["$amount", 0]}, {"$abs": "$amount"}, 0]}},
+                                    "sortDate": {"$last": "$date"}
+                                }
+                            },
+                            {"$sort": {"sortDate": 1}},
+                            {"$limit": 6}
+                        ]
+                    }
+                }
+            ]
+            
+            results = await collection.aggregate(pipeline).to_list(length=1)
+            if not results:
+                return empty_res
+
+            res = results[0]
+            
+            # 2. Process Summary
+            summ_list = res.get("summary", [])
+            summ = summ_list[0] if summ_list else {"totalIncome": 0, "totalExpenses": 0}
+            total_income = summ.get("totalIncome", 0)
+            total_expenses = summ.get("totalExpenses", 0)
+            net_balance = total_income - total_expenses
+            savings_rate = (net_balance / total_income * 100) if total_income > 0 else 0
+            
+            # 3. Process Trajectory (Cumulative)
+            traj_raw = res.get("trajectory", [])
+            trajectory = []
+            running_bal = 0
+            for item in traj_raw:
+                running_bal += item.get("amount", 0)
+                # Convert "2024-01" to "Jan 24"
+                dt_obj = datetime.strptime(item.get("_id"), "%Y-%m")
+                name = dt_obj.strftime("%b %y")
+                trajectory.append({"name": name, "value": running_bal})
+                
+            # 4. Process Category Trends (MoM Matrix)
+            cat_trends_raw = res.get("catTrends", [])
+            cat_mom = {}
+            all_months = set()
+            all_cats = set()
+            for item in cat_trends_raw:
+                # Convert "2024-01" to "Jan 2024"
+                dt_obj = datetime.strptime(item["_id"]["month"], "%Y-%m")
+                m = dt_obj.strftime("%b %Y")
+                cat = item["_id"]["category"] or "Other"
+                all_months.add(m)
+                all_cats.add(cat)
+                if m not in cat_mom: cat_mom[m] = {}
+                cat_mom[m][cat] = item.get("total", 0)
+                
+            # Sort months correctly
+            sorted_months = sorted(list(all_months), key=lambda x: datetime.strptime(x, "%b %Y"))
+            
+            # 5. Process Behavior (Map 1=Sun, 2=Mon... to names)
+            behavior_raw = res.get("behavior", [])
+            day_map_names = {
+                1: "Sunday", 2: "Monday", 3: "Tuesday", 4: "Wednesday", 
+                5: "Thursday", 6: "Friday", 7: "Saturday"
+            }
+            behavior_data_map = {item.get("_id"): item.get("total", 0) for item in behavior_raw}
+            
+            day_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+            day_to_num = {"Sunday": 1, "Monday": 2, "Tuesday": 3, "Wednesday": 4, "Thursday": 5, "Friday": 6, "Saturday": 7}
+            
+            behavior = [{"name": d, "amount": behavior_data_map.get(day_to_num[d], 0)} for d in day_order]
+            
+            # 6. Process Monthly Performance
+            monthly_perf_raw = res.get("monthlyPerformance", [])
+            monthly_perf = []
+            for item in monthly_perf_raw:
+                dt_obj = datetime.strptime(item.get("_id"), "%Y-%m")
+                monthly_perf.append({
+                    "month": dt_obj.strftime("%b %y"),
+                    "income": item.get("income", 0),
+                    "expense": item.get("expense", 0)
+                })
+
+            # 7. Process Category Distribution (Global)
+            cat_dist_raw = res.get("categoryDistribution", [])
+            category_distribution = [{"name": item.get("_id") or "Other", "value": item.get("total", 0)} for item in cat_dist_raw]
+
+            # 8. Financial Health Score (0-100)
+            # Factors: Savings Rate (50%), Positive Net (20%), Expense Stability (30%)
+            sr_score = min(savings_rate * 1.25, 50) if savings_rate > 0 else 0
+            balance_bonus = 20 if net_balance > 0 else 0
+            
+            # Stability: Are expenses concentrated in one cat? (Lower concentration = more stable)
+            if category_distribution:
+                max_cat_pct = (max(c["value"] for c in category_distribution) / total_expenses * 100) if total_expenses > 0 else 100
+                stability_score = max(0, 30 - (max_cat_pct / 3))
+            else:
+                stability_score = 30
+                
+            health_score = round(sr_score + balance_bonus + stability_score)
+
+            # 9. Emergency Runway (Months)
+            avg_monthly_burn = total_expenses / max(len(monthly_perf), 1)
+            runway = round(net_balance / avg_monthly_burn, 1) if avg_monthly_burn > 0 else 99
+
+            # 10. Savings Velocity (MoM % change in savings rate)
+            savings_velocity = 0
+            if len(monthly_perf) >= 2:
+                curr_sr = (monthly_perf[-1]["income"] - monthly_perf[-1]["expense"]) / monthly_perf[-1]["income"] * 100 if monthly_perf[-1]["income"] > 0 else 0
+                prev_sr = (monthly_perf[-2]["income"] - monthly_perf[-2]["expense"]) / monthly_perf[-2]["income"] * 100 if monthly_perf[-2]["income"] > 0 else 0
+                savings_velocity = round(curr_sr - prev_sr, 1)
+
+            # 11. Category Momentum (Identifying Spikes)
+            # Compare current month vs average of previous months in cat_mom
+            momentum_alerts = []
+            if sorted_months:
+                current_m = sorted_months[-1]
+                prev_months = sorted_months[:-1]
+                if prev_months:
+                    for cat in all_cats:
+                        curr_val = cat_mom.get(current_m, {}).get(cat, 0)
+                        avg_val = sum(cat_mom.get(pm, {}).get(cat, 0) for pm in prev_months) / len(prev_months)
+                        if curr_val > avg_val * 1.3 and curr_val > 1000: # 30% spike and > 1k
+                            momentum_alerts.append({
+                                "category": cat,
+                                "increase": round(((curr_val - avg_val) / avg_val * 100)) if avg_val > 0 else 100,
+                                "current": curr_val
+                            })
+
+            # 10. Predictive Intelligence (3-Month Forecast)
+            # Calculate average monthly net savings from the last 6 months
+            recent_perf = monthly_perf[-6:]
+            if recent_perf:
+                avg_monthly_savings = sum((m.get("income", 0) - m.get("expense", 0)) for m in recent_perf) / len(recent_perf)
+            else:
+                avg_monthly_savings = net_balance / max(len(monthly_perf), 1)
+
+            last_wealth = trajectory[-1]["value"] if trajectory else 0
+            forecast = []
+            for i in range(1, 4):
+                forecast.append({
+                    "month": f"Forecast {i}",
+                    "value": round(last_wealth + (avg_monthly_savings * i)),
+                    "isForecast": True
+                })
+
+            # 9. Top Expense Drivers
+            # Use the collection directly for a quick top-expense fetch
+            top_expenses_cursor = collection.find(
+                {
+                    "$and": [
+                        {
+                            "$or": [
+                                {"user_id.$id": uid},
+                                {"user_id": uid}
+                            ]
+                        },
+                        {"amount": {"$lt": 0}},
+                        {"date": {"$gte": year_start}}
+                    ]
+                }
+            ).sort("amount", 1).limit(5)
+            
+            top_expenses = []
+            async for te in top_expenses_cursor:
+                top_expenses.append({
+                    "description": te.get("description", "Unknown"),
+                    "amount": abs(te.get("amount", 0)),
+                    "date": te.get("date").strftime("%d %b"),
+                    "category": te.get("category", "Other")
+                })
+
+            return {
+                "summary": {
+                    "totalIncome": total_income,
+                    "totalExpenses": total_expenses,
+                    "netBalance": net_balance,
+                    "savingsRate": round(savings_rate, 1),
+                    "healthScore": health_score,
+                    "runway": runway,
+                    "savingsVelocity": savings_velocity
+                },
+                "wealthTrajectory": trajectory[-12:],
+                "forecast": forecast,
+                "topExpenses": top_expenses,
+                "momentumAlerts": momentum_alerts,
+                "categoryDistribution": category_distribution,
+                "categoryTrends": {
+                    "months": sorted_months,
+                    "categories": sorted(list(all_cats)),
+                    "trends": cat_mom
+                },
+                "behavior": behavior,
+                "monthlyPerformance": monthly_perf
+            }
+        except Exception as e:
+            print(f"ERROR in get_full_analysis_report: {e}")
+            return empty_res
+

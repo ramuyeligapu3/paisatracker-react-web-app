@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 
 const getBaseUrl = () => {
     // 🌍 LOCAL DEV MODE — Connect to Local Backend
-    const url = 'https://paisatracker.onrender.com';
+    const url = 'https://paisaatracker.onrender.com';
 
     console.log('[API] Target Base URL:', url);
     return url;
