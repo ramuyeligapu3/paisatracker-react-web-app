@@ -24,11 +24,11 @@ const Actions = () => {
         </div>
         <div className="action-mobile-label">Budget</div>
       </div>
-      <div className="action-mobile-btn" onClick={() => handleAction("Goals")}>
+      <div className="action-mobile-btn" onClick={() => navigate("/reports")}>
         <div className="action-mobile-icon-wrap">
           <MdTrackChanges size={24} color="#1E232C" />
         </div>
-        <div className="action-mobile-label">Goals</div>
+        <div className="action-mobile-label">Reports</div>
       </div>
       <div className="action-mobile-btn" onClick={() => handleAction("More")}>
         <div className="action-mobile-icon-wrap">

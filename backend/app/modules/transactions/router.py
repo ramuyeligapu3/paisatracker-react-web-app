@@ -262,4 +262,15 @@ async def get_ai_insights(
         content=response(True, insights_data, message="AI Insights fetched successfully")
     )
 
+@transaction_router.get("/transactions/full-analysis")
+async def get_full_analysis_report(
+    current_user: str = Depends(get_current_user),
+    service: TransactionService = Depends(get_transaction_service),
+):
+    data = await service.get_full_analysis_report(current_user)
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, data, message="Full analysis report fetched successfully")
+    )
+
 
