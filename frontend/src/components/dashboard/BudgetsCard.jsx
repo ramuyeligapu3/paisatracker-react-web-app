@@ -35,12 +35,8 @@ const getCategoryStyles = (category) => {
   if (cat.includes('food') || cat.includes('din') || cat.includes('eat')) return { icon: FaUtensils, bg: '#FFF7ED', fg: '#F97316' };
   if (cat.includes('grocer')) return { icon: FaShoppingCart, bg: '#FFFBEB', fg: '#F59E0B' };
   if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) return { icon: FaHome, bg: '#EEF2FF', fg: '#4F46E5' };
-  if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) return { icon: FaCar, bg: '#FEF2F2', fg: '#EF4444' };
-  if (cat.includes('fuel') || cat.includes('gas')) return { icon: FaGasPump, bg: '#FFF7ED', fg: '#F97316' };
-  if (cat.includes('shop') || cat.includes('cloth')) return { icon: FaShoppingBag, bg: '#FFF1F2', fg: '#E11D48' };
-  if (cat.includes('bill') || cat.includes('utilit')) return { icon: FaFileInvoiceDollar, bg: '#EFF6FF', fg: '#2563EB' };
-  if (cat.includes('entertain') || cat.includes('mov')) return { icon: FaFilm, bg: '#F0FDFA', fg: '#0D9488' };
   if (cat.includes('health') || cat.includes('med')) return { icon: FaBriefcaseMedical, bg: '#FFF1F2', fg: '#E11D48' };
+  if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) return { icon: FaCar, bg: '#FEF2F2', fg: '#EF4444' };
   if (cat.includes('edu') || cat.includes('school')) return { icon: FaGraduationCap, bg: '#F5F3FF', fg: '#7C3AED' };
   return { icon: FaTags, bg: '#F9FAFB', fg: '#6B7280' };
 };

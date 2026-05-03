@@ -1,11 +1,22 @@
-// frontend/src/components/dashboard/Stats.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { MdOutlineArrowCircleDown, MdOutlineArrowCircleUp, MdKeyboardArrowDown, MdVisibility, MdVisibilityOff } from "react-icons/md";
 
 const CURRENCY_SYMBOLS = { INR: "₹", USD: "$", EUR: "€" };
 
 const Stats = ({ summary, currency = "INR", selectedMonth, setSelectedMonth, selectedYear, setSelectedYear }) => {
   const [showBalance, setShowBalance] = useState(false);
+  const [activeDropdown, setActiveDropdown] = useState(null);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setActiveDropdown(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
   const symbol = CURRENCY_SYMBOLS[currency] || "₹";
   const netBalance = summary?.netBalance || 0;
   const totalIncome = summary?.totalIncome || 0;
@@ -13,6 +24,18 @@ const Stats = ({ summary, currency = "INR", selectedMonth, setSelectedMonth, sel
 
   const renderAmount = (amount) => {
     return showBalance ? amount.toLocaleString() : "••••••";
+  };
+
+  const months = Array.from({ length: 12 }, (_, i) => ({
+    value: i + 1,
+    label: new Date(0, i).toLocaleString("default", { month: "short" })
+  }));
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({ length: 6 }, (_, i) => currentYear + 1 - i);
+
+  const toggleDropdown = (type) => {
+    setActiveDropdown(activeDropdown === type ? null : type);
   };
 
   return (
@@ -24,12 +47,12 @@ const Stats = ({ summary, currency = "INR", selectedMonth, setSelectedMonth, sel
       <div className="hero-header-row">
         <div className="hero-balance-label" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           Total Balance
-          <button 
+          <button
             onClick={() => setShowBalance(!showBalance)}
-            style={{ 
-              background: 'transparent', 
-              border: 'none', 
-              color: 'rgba(255,255,255,0.7)', 
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: 'rgba(255,255,255,0.7)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -40,23 +63,47 @@ const Stats = ({ summary, currency = "INR", selectedMonth, setSelectedMonth, sel
           </button>
         </div>
 
-        <div className="date-filter-group">
-          <div className="date-filter-select-wrapper">
-            <select className="date-filter-select" value={selectedMonth} onChange={(e) => setSelectedMonth(+e.target.value)}>
-              {Array.from({ length: 12 }, (_, i) => (
-                <option key={i + 1} value={i + 1}>{new Date(0, i).toLocaleString("default", { month: "short" })}</option>
-              ))}
-            </select>
-            <MdKeyboardArrowDown className="date-filter-icon" />
+        <div className="date-filter-group" ref={dropdownRef}>
+          {/* Custom Month Dropdown */}
+          <div className="custom-dropdown-container">
+            <div className={`custom-dropdown-trigger ${activeDropdown === 'month' ? 'active' : ''}`} onClick={() => toggleDropdown('month')}>
+              <span>{months.find(m => m.value === selectedMonth)?.label}</span>
+              <MdKeyboardArrowDown className="dropdown-arrow" />
+            </div>
+            {activeDropdown === 'month' && (
+              <div className="custom-dropdown-menu month-menu">
+                {months.map(m => (
+                  <div 
+                    key={m.value} 
+                    className={`dropdown-item ${selectedMonth === m.value ? 'selected' : ''}`}
+                    onClick={() => { setSelectedMonth(m.value); setActiveDropdown(null); }}
+                  >
+                    {m.label}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
-          <div className="date-filter-select-wrapper">
-            <select className="date-filter-select" value={selectedYear} onChange={(e) => setSelectedYear(+e.target.value)}>
-              {Array.from({ length: 6 }, (_, i) => {
-                const year = new Date().getFullYear() + 1 - i;
-                return <option key={year} value={year}>{year}</option>;
-              })}
-            </select>
-            <MdKeyboardArrowDown className="date-filter-icon" />
+
+          {/* Custom Year Dropdown */}
+          <div className="custom-dropdown-container">
+            <div className={`custom-dropdown-trigger ${activeDropdown === 'year' ? 'active' : ''}`} onClick={() => toggleDropdown('year')}>
+              <span>{selectedYear}</span>
+              <MdKeyboardArrowDown className="dropdown-arrow" />
+            </div>
+            {activeDropdown === 'year' && (
+              <div className="custom-dropdown-menu year-menu">
+                {years.map(y => (
+                  <div 
+                    key={y} 
+                    className={`dropdown-item ${selectedYear === y ? 'selected' : ''}`}
+                    onClick={() => { setSelectedYear(y); setActiveDropdown(null); }}
+                  >
+                    {y}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>

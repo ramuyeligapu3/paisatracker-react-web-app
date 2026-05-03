@@ -1,7 +1,7 @@
 // frontend/src/components/BottomNav.jsx
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { MdHome, MdOutlineInsertChartOutlined, MdAddCircle, MdOutlineAccountBalanceWallet, MdHistory } from 'react-icons/md';
+import { MdHome, MdOutlineInsertChartOutlined, MdAddCircle, MdOutlineAccountBalanceWallet, MdHistory, MdListAlt } from 'react-icons/md';
 import './BottomNav.css';
 
 const BottomNav = () => {
@@ -40,7 +40,7 @@ const BottomNav = () => {
                 className={`bottom-nav-item ${location.pathname === '/reports' ? 'active' : ''}`}
                 onClick={() => handleNav('/reports')}
             >
-                <MdOutlineInsertChartOutlined size={28} />
+                <MdListAlt size={28} />
                 <span>Reports</span>
             </div>
 

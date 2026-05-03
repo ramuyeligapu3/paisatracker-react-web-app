@@ -24,12 +24,8 @@ const getCategoryStyles = (category) => {
   if (cat.includes('food') || cat.includes('din') || cat.includes('restaur')) return { bg: '#FFF7ED', color: '#F97316', icon: MdRestaurant };
   if (cat.includes('grocer')) return { bg: '#FFFBEB', color: '#F59E0B', icon: MdLocalGroceryStore };
   if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) return { bg: '#EEF2FF', color: '#4F46E5', icon: MdHome };
-  if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) return { bg: '#FEF2F2', color: '#EF4444', icon: MdDirectionsCar };
-  if (cat.includes('fuel') || cat.includes('gas')) return { bg: '#FFF7ED', color: '#F97316', icon: MdLocalGasStation };
-  if (cat.includes('shop') || cat.includes('cloth')) return { bg: '#FFF1F2', color: '#E11D48', icon: MdShoppingBag };
-  if (cat.includes('bill') || cat.includes('utilit') || cat.includes('phone')) return { bg: '#EFF6FF', color: '#2563EB', icon: MdReceipt };
-  if (cat.includes('entertain') || cat.includes('mov') || cat.includes('game')) return { bg: '#F0FDFA', color: '#0D9488', icon: MdMovie };
   if (cat.includes('health') || cat.includes('med') || cat.includes('doctor')) return { bg: '#FFF1F2', color: '#E11D48', icon: MdLocalHospital };
+  if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) return { bg: '#FEF2F2', color: '#EF4444', icon: MdDirectionsCar };
   if (cat.includes('edu') || cat.includes('school')) return { bg: '#F5F3FF', color: '#7C3AED', icon: MdSchool };
   if (cat.includes('save') || cat.includes('invest')) return { bg: '#F0F9FF', color: '#0EA5E9', icon: MdTrendingUp };
   return { bg: '#F9FAFB', color: '#6B7280', icon: MdOutlineMoreHoriz };

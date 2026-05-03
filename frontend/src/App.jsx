@@ -13,6 +13,7 @@ import LogoutPage from './pages/LogoutPage';
 import BudgetPage from './pages/BudgetPage';
 import InsightsPage from './pages/InsightsPage';
 import ReportsPage from './pages/ReportsPage';
+import AnalyticsPage from './pages/AnalyticsPage';
 import ProtectedRoute from './components/ProtectedRoute';
 import AdminRoute from './components/AdminRoute';
 import { useAuth } from './context/AuthContext';
@@ -37,6 +38,7 @@ const App = () => {
             <Route path="budget" element={<BudgetPage />} />
             <Route path="insights" element={<InsightsPage />} />
             <Route path="reports" element={<ReportsPage />} />
+            <Route path="analytics" element={<AnalyticsPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="logout" element={<LogoutPage />} />
 

@@ -162,27 +162,38 @@ const Dashboard = () => {
     }
   };
 
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good Morning";
+    if (hour < 17) return "Good Afternoon";
+    return "Good Evening";
+  };
+
   return (
     <div className="dashboard-page-wrapper">
-      <div className="dashboard-nav-container">
-        {role === 'admin' ? (
-          <div className="nav-headings-group">
-            <h1
-              className={`nav-heading-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-              onClick={() => setActiveTab('dashboard')}
-            >
-              Dashboard
-            </h1>
-            <h1
-              className={`nav-heading-item ${activeTab === 'admin' ? 'active' : ''}`}
-              onClick={() => setActiveTab('admin')}
-            >
-              Admin
-            </h1>
-          </div>
-        ) : (
-          <h1 className="page-heading">Dashboard</h1>
-        )}
+      <div className="dashboard-header-premium">
+        <div className="greeting-section">
+          <p className="greeting-text">{getGreeting()},</p>
+          <h1 className="user-name-text">Explorer 👋</h1>
+        </div>
+        <div className="dashboard-nav-container">
+          {role === 'admin' && (
+            <div className="nav-headings-group">
+              <h1
+                className={`nav-heading-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+                onClick={() => setActiveTab('dashboard')}
+              >
+                Dashboard
+              </h1>
+              <h1
+                className={`nav-heading-item ${activeTab === 'admin' ? 'active' : ''}`}
+                onClick={() => setActiveTab('admin')}
+              >
+                Admin
+              </h1>
+            </div>
+          )}
+        </div>
       </div>
 
       {activeTab === 'admin' && role === 'admin' ? (
