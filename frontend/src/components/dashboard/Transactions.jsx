@@ -30,6 +30,9 @@ const getCategoryStyles = (category) => {
   if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
     return { bg: '#DBEAFE', fg: '#3B82F6', icon: MdHome };
   }
+  if (cat.includes('health') || cat.includes('medical')) {
+    return { bg: '#D1FAE5', fg: '#10B981', icon: MdLocalHospital };
+  }
   if (cat.includes('transport') || cat.includes('car')) {
     return { bg: '#EDE9FE', fg: '#8B5CF6', icon: MdDirectionsCar };
   }
@@ -47,9 +50,6 @@ const getCategoryStyles = (category) => {
   }
   if (cat.includes('shop')) {
     return { bg: '#CCFBF1', fg: '#14B8A6', icon: MdShoppingBag };
-  }
-  if (cat.includes('health') || cat.includes('medical')) {
-    return { bg: '#D1FAE5', fg: '#10B981', icon: MdLocalHospital };
   }
   if (cat.includes('educat')) {
     return { bg: '#FEF9C3', fg: '#EAB308', icon: MdSchool };
