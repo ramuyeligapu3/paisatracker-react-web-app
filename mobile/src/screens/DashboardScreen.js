@@ -9,6 +9,7 @@ import { Feather, MaterialIcons, Ionicons, MaterialCommunityIcons } from '@expo/
 import CreativeLoader from '../components/CreativeLoader';
 import DashboardSkeleton from '../components/DashboardSkeleton';
 import * as SecureStore from 'expo-secure-store';
+import { getGlobalSmsAlerts } from './SmsInboxScreen';
 
 const { width } = Dimensions.get('window');
 
@@ -75,6 +76,8 @@ const DashboardScreen = ({ navigation }) => {
     const [profile, setProfile] = useState({});
     const [isBalanceVisible, setIsBalanceVisible] = useState(false);
     const isFirstLoad = useRef(true);
+
+    const [smsAlerts, setSmsAlerts] = useState(getGlobalSmsAlerts());
 
     // Load cached profile immediately on mount so header never shows "?" / "Zen User"
     useEffect(() => {
@@ -171,8 +174,14 @@ const DashboardScreen = ({ navigation }) => {
             fetchData();
         });
 
+        // Listen for SMS alerts state changes globally
+        const smsSubscription = DeviceEventEmitter.addListener('sms_alerts_changed', (updatedAlerts) => {
+            setSmsAlerts(updatedAlerts || []);
+        });
+
         return () => {
             subscription.remove();
+            smsSubscription.remove();
         };
     }, [fetchData]);
 
@@ -187,6 +196,8 @@ const DashboardScreen = ({ navigation }) => {
         setRefreshing(true);
         fetchData();
     };
+
+
 
     const showComingSoon = (feature) => {
         Alert.alert(
@@ -224,9 +235,23 @@ const DashboardScreen = ({ navigation }) => {
                         <Text style={styles.userName}>{profile.display_name || 'Zen User'}</Text>
                     </View>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.notificationBtn}>
-                    <Feather name="bell" size={20} color="#1E232C" />
-                </TouchableOpacity>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <TouchableOpacity 
+                        style={styles.notificationBtn} 
+                        onPress={() => navigation.navigate('SmsInbox')}
+                        activeOpacity={0.7}
+                    >
+                        <MaterialCommunityIcons name="message-alert-outline" size={22} color="#1E232C" />
+                        {smsAlerts.length > 0 && (
+                            <View style={styles.smsInboxHeaderDot}>
+                                <Text style={styles.smsInboxHeaderDotText}>{smsAlerts.length}</Text>
+                            </View>
+                        )}
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.notificationBtn}>
+                        <Feather name="bell" size={20} color="#1E232C" />
+                    </TouchableOpacity>
+                </View>
             </View>
 
             <ScrollView
@@ -313,8 +338,8 @@ const DashboardScreen = ({ navigation }) => {
                         <View style={styles.actionsRow}>
                             {renderActionBtn('zap', 'AI Insights', () => navigation.navigate('Insights'))}
                             {renderActionBtn('pie-chart', 'Budget', () => navigation.navigate('BudgetPlanning'))}
-                            {renderActionBtn('target', 'Goals', () => showComingSoon('Goals'))}
-                            {renderActionBtn('more-horizontal', 'More', () => showComingSoon('More'))}
+                            {renderActionBtn('file-text', 'Reports', () => navigation.navigate('Reports'))}
+                            {renderActionBtn('trending-up', 'Analytics', () => navigation.navigate('AnalystSuite'))}
                         </View>
 
                         {/* Recent Activity Header */}
@@ -753,6 +778,199 @@ const styles = StyleSheet.create({
         color: '#FFFFFF',
         fontSize: 16,
         fontWeight: 'bold',
+    },
+    walletsShortcutCard: {
+        marginTop: 16,
+        marginBottom: 20,
+        borderRadius: 20,
+        overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.03,
+        shadowRadius: 10,
+        elevation: 2,
+    },
+    walletsShortcutGradient: {
+        padding: 16,
+    },
+    walletShortcutHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 14,
+    },
+    walletShortcutIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        backgroundColor: '#E6F8F0',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    walletShortcutTitle: {
+        fontSize: 15,
+        fontWeight: '800',
+        color: '#1E293B',
+    },
+    walletShortcutSubtitle: {
+        fontSize: 11,
+        color: '#8391A1',
+        fontWeight: '500',
+        marginTop: 2,
+    },
+    smsAssistantContainer: {
+        marginBottom: 20,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
+        paddingVertical: 16,
+        paddingHorizontal: 16,
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.02,
+        shadowRadius: 10,
+        elevation: 2,
+    },
+    smsAssistantHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+        paddingHorizontal: 4,
+    },
+    smsAssistantTitle: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1E293B',
+    },
+    smsAlertBadge: {
+        backgroundColor: '#E6F8F0',
+        paddingHorizontal: 8,
+        paddingVertical: 3,
+        borderRadius: 8,
+    },
+    smsAlertBadgeText: {
+        fontSize: 10,
+        color: '#2ABB8C',
+        fontWeight: '800',
+    },
+    smsScrollContainer: {
+        gap: 12,
+    },
+    smsAlertCard: {
+        width: width - 72,
+        backgroundColor: '#FCFCFB',
+        borderRadius: 18,
+        padding: 14,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
+    },
+    smsCardTop: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 8,
+    },
+    bankTagBg: {
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 6,
+        paddingVertical: 2,
+        borderRadius: 6,
+    },
+    bankTagText: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#475569',
+    },
+    smsTimeText: {
+        fontSize: 10,
+        color: '#94A3B8',
+        fontWeight: '500',
+    },
+    smsParsedAmt: {
+        fontSize: 14,
+        fontWeight: '800',
+    },
+    smsBodyText: {
+        fontSize: 11,
+        color: '#64748B',
+        lineHeight: 16,
+        marginBottom: 10,
+    },
+    smsParsedDetailsRow: {
+        flexDirection: 'row',
+        gap: 8,
+        marginBottom: 12,
+    },
+    smsParsedDetailChip: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        gap: 4,
+    },
+    smsParsedDetailText: {
+        fontSize: 10,
+        color: '#475569',
+        fontWeight: '600',
+    },
+    smsActionsRow: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 8,
+    },
+    smsDismissBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F1F5F9',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 10,
+        gap: 4,
+    },
+    smsDismissBtnText: {
+        fontSize: 11,
+        color: '#475569',
+        fontWeight: '700',
+    },
+    smsApproveBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#2ABB8C',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 10,
+        gap: 4,
+    },
+    smsApproveBtnText: {
+        fontSize: 11,
+        color: '#FFFFFF',
+        fontWeight: '700',
+    },
+    smsInboxHeaderDot: {
+        position: 'absolute',
+        top: -4,
+        right: -4,
+        backgroundColor: '#F43F5E',
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1.5,
+        borderColor: '#FFFFFF',
+    },
+    smsInboxHeaderDotText: {
+        color: '#FFFFFF',
+        fontSize: 8,
+        fontWeight: '900',
+        lineHeight: 12,
     },
 });
 

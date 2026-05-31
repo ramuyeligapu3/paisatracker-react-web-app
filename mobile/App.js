@@ -17,6 +17,7 @@ import TransactionListScreen from './src/screens/TransactionListScreen';
 import TransactionDetailScreen from './src/screens/TransactionDetailScreen';
 import ProfileScreen from './src/screens/ProfileScreen';
 import ChartsScreen from './src/screens/ChartsScreen';
+import AnalystSuiteScreen from './src/screens/AnalystSuiteScreen';
 import BudgetsScreen from './src/screens/BudgetsScreen';
 import BudgetPlanningScreen from './src/screens/BudgetPlanningScreen';
 import GoalsScreen from './src/screens/GoalsScreen';
@@ -27,6 +28,9 @@ import InsightsScreen from './src/screens/InsightsScreen';
 import PersonalInfoScreen from './src/screens/PersonalInfoScreen';
 import SecurityPrivacyScreen from './src/screens/SecurityPrivacyScreen';
 import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
+import CategoryDetailScreen from './src/screens/CategoryDetailScreen';
+import WalletsScreen from './src/screens/WalletsScreen';
+import SmsInboxScreen from './src/screens/SmsInboxScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -71,7 +75,8 @@ const Navigation = () => {
           <Stack.Screen name="TransactionList" component={TransactionListScreen} options={{ headerShown: false }} />
           <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} options={{ headerShown: false, presentation: 'modal' }} />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
-          <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
+           <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
+          <Stack.Screen name="AnalystSuite" component={AnalystSuiteScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
           <Stack.Screen name="BudgetPlanning" component={BudgetPlanningScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Goals" component={GoalsScreen} options={{ title: 'Savings Goals' }} />
@@ -82,6 +87,9 @@ const Navigation = () => {
           <Stack.Screen name="PersonalInfo" component={PersonalInfoScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SecurityPrivacy" component={SecurityPrivacyScreen} options={{ headerShown: false }} />
           <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="CategoryDetail" component={CategoryDetailScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Wallets" component={WalletsScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="SmsInbox" component={SmsInboxScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>
