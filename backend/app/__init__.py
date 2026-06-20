@@ -66,6 +66,8 @@ app.add_middleware(
 
 # === Static Files ===
 import os
+import mimetypes
+mimetypes.add_type('application/vnd.android.package-archive', '.apk')
 os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
