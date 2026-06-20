@@ -1,5 +1,8 @@
 from .repository import AdminRepository
 from backend.app.common.utils import AppException
+import asyncio
+from backend.app.models.models import UserModel, NotificationModel
+from backend.app.common.notification_service import send_push_notification
 
 class AdminService:
     def __init__(self, repo: AdminRepository):
@@ -57,3 +60,33 @@ class AdminService:
         user.role = "user"
         await self.repo.save_user(user)
         return user.email
+
+    async def send_push(self, user_id: str, title: str, body: str) -> None:
+        if user_id == "all":
+            # Fetch all users to create DB notifications (so they see it in the app's history)
+             all_users = await UserModel.find_all().to_list()
+             db_tasks = []
+             push_tasks = []
+             for user in all_users:
+                 # Create database record
+                 db_tasks.append(NotificationModel(user_id=user, title=title, body=body, type="system").insert())
+                 # Dispatch push if user has tokens
+                 if user.fcm_tokens:
+                     push_tasks.append(send_push_notification(user, title, body))
+             
+             # Run concurrently
+             if db_tasks:
+                 await asyncio.gather(*db_tasks, return_exceptions=True)
+             if push_tasks:
+                 await asyncio.gather(*push_tasks, return_exceptions=True)
+        else:
+            user = await self.repo.get_user_by_id(user_id)
+            if not user:
+                raise AppException(message="User not found", status_code=404)
+            
+            # Save to DB
+            await NotificationModel(user_id=user, title=title, body=body, type="system").insert()
+            # Send Push
+            await send_push_notification(user, title, body)
+
+

@@ -105,10 +105,10 @@ const WalletsScreen = ({ navigation }) => {
                 api.get('/api/transactions', { params: { user_id: userId, limit: 100 } })
             ]);
 
-            const accountsList = Array.isArray(accountsRes.data.data) 
-                ? accountsRes.data.data 
+            const accountsList = Array.isArray(accountsRes.data.data)
+                ? accountsRes.data.data
                 : (Array.isArray(accountsRes.data) ? accountsRes.data : []);
-                
+
             const transData = transRes.data.data || transRes.data;
             const transList = Array.isArray(transData.transactions) ? transData.transactions : [];
 
@@ -118,7 +118,8 @@ const WalletsScreen = ({ navigation }) => {
             // Compute Wallet Balances from transaction ledger
             const calculatedBalances = {};
             accountsList.forEach(acc => {
-                calculatedBalances[acc] = 0;
+                const name = acc.name || acc;
+                calculatedBalances[name] = 0;
             });
 
             transList.forEach(tx => {
@@ -150,7 +151,7 @@ const WalletsScreen = ({ navigation }) => {
             setLoading(false);
             setRefreshing(false);
         }
-    }, [user]);
+    }, [user, selectedWallet]);
 
     useEffect(() => {
         fetchData();
@@ -162,14 +163,16 @@ const WalletsScreen = ({ navigation }) => {
     };
 
     // Filter transactions to show only active wallet
+    const selectedWalletName = selectedWallet?.name || selectedWallet || 'Other';
     const filteredTransactions = allTransactions.filter(
-        tx => (tx.account || 'Other') === selectedWallet
+        tx => (tx.account || 'Other') === selectedWalletName
     );
 
     const renderWalletCard = ({ item }) => {
-        const theme = getWalletTheme(item);
-        const balance = balances[item] || 0;
-        const isSelected = selectedWallet === item;
+        const itemName = item.name || item;
+        const theme = getWalletTheme(itemName);
+        const balance = balances[itemName] || 0;
+        const isSelected = (selectedWallet?.id || selectedWallet?.name || selectedWallet) === (item.id || item.name || item);
 
         return (
             <TouchableOpacity
@@ -193,7 +196,7 @@ const WalletsScreen = ({ navigation }) => {
                     <View style={styles.cardHeader}>
                         <View>
                             <Text style={styles.cardTypeText}>{theme.cardType}</Text>
-                            <Text style={styles.cardNameText}>{item}</Text>
+                            <Text style={styles.cardNameText}>{itemName}</Text>
                         </View>
                         <View style={styles.cardChipContainer}>
                             <MaterialCommunityIcons name={theme.icon} size={24} color="#FFFFFF" />
@@ -211,7 +214,7 @@ const WalletsScreen = ({ navigation }) => {
                     {/* Footer Details */}
                     <View style={styles.cardFooter}>
                         <Text style={styles.cardFooterSub}>PAISA TRACKER SECURE</Text>
-                        <Text style={styles.cardFooterDigit}>•••• •••• {item.length * 7}</Text>
+                        <Text style={styles.cardFooterDigit}>•••• •••• {itemName.length * 7}</Text>
                     </View>
                 </LinearGradient>
             </TouchableOpacity>
@@ -223,16 +226,16 @@ const WalletsScreen = ({ navigation }) => {
         const absAmount = Math.abs(item.amount || 0);
 
         return (
-            <TouchableOpacity 
+            <TouchableOpacity
                 style={styles.txItem}
                 onPress={() => navigation.navigate('TransactionDetail', { transaction: item })}
                 activeOpacity={0.7}
             >
                 <View style={[styles.txIconContainer, { backgroundColor: isIncome ? '#E6F8F0' : '#FFF1F2' }]}>
-                    <Feather 
-                        name={isIncome ? "arrow-down-left" : "arrow-up-right"} 
-                        size={18} 
-                        color={isIncome ? '#10B981' : '#F43F5E'} 
+                    <Feather
+                        name={isIncome ? "arrow-down-left" : "arrow-up-right"}
+                        size={18}
+                        color={isIncome ? '#10B981' : '#F43F5E'}
                     />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -240,8 +243,8 @@ const WalletsScreen = ({ navigation }) => {
                         {item.title || item.description || 'Transaction'}
                     </Text>
                     <Text style={styles.txSub}>
-                        {new Date(item.date).toLocaleDateString('en-IN', { 
-                            month: 'short', 
+                        {new Date(item.date).toLocaleDateString('en-IN', {
+                            month: 'short',
                             day: 'numeric',
                             year: 'numeric'
                         })}
@@ -267,7 +270,7 @@ const WalletsScreen = ({ navigation }) => {
                 </TouchableOpacity>
             </View>
 
-            <ScrollView 
+            <ScrollView
                 showsVerticalScrollIndicator={false}
                 refreshControl={
                     <RefreshControl refreshing={refreshing} onRefresh={onRefresh} colors={[COLORS.primary]} />
@@ -289,7 +292,7 @@ const WalletsScreen = ({ navigation }) => {
                             data={accounts}
                             horizontal
                             showsHorizontalScrollIndicator={false}
-                            keyExtractor={(item) => item}
+                            keyExtractor={(item) => item.id || item._id || item.name || String(item)}
                             renderItem={renderWalletCard}
                             contentContainerStyle={styles.carouselContainer}
                             snapToInterval={CARD_WIDTH + 14}
@@ -303,7 +306,7 @@ const WalletsScreen = ({ navigation }) => {
                     <View>
                         <Text style={styles.sectionTitle}>Account Ledger Audit</Text>
                         <Text style={styles.sectionSubtitle}>
-                            {selectedWallet ? `Viewing activity for ${selectedWallet}` : 'Select a wallet above'}
+                            {selectedWallet ? `Viewing activity for ${selectedWallet.name || selectedWallet}` : 'Select a wallet above'}
                         </Text>
                     </View>
                     <View style={styles.ledgerCountBadge}>
@@ -325,7 +328,7 @@ const WalletsScreen = ({ navigation }) => {
                 ) : (
                     <FlatList
                         data={filteredTransactions}
-                        keyExtractor={(item, index) => `${item.id}-${index}`}
+                        keyExtractor={(item, index) => `${item.id || item._id || index}`}
                         renderItem={renderTransactionItem}
                         scrollEnabled={false}
                         contentContainerStyle={styles.list}

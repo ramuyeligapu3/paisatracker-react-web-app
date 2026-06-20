@@ -24,3 +24,8 @@ export const googleLogin = async (credential) => {
   const res = await api.post('/auth/google', { credential });
   return res.data;
 };
+
+export const getApkUrl = async () => {
+  const res = await api.get('/auth/apk-url');
+  return res.data;
+};

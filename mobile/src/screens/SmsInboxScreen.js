@@ -1,8 +1,51 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, SafeAreaView, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter, Dimensions, TextInput, Clipboard } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter, Dimensions, TextInput, PermissionsAndroid, Platform, ActivityIndicator } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
+import * as SecureStore from 'expo-secure-store';
+
+// 📋 Safe Dynamic Clipboard Fallback Resolver
+// Modern React Native (0.70+) completely removed 'Clipboard' from the core 'react-native' package.
+// We dynamically resolve it, try expo-clipboard as fallback, and provide a dummy mock to prevent crashes.
+let Clipboard;
+try {
+    Clipboard = require('react-native').Clipboard;
+} catch (e) { }
+
+if (!Clipboard) {
+    try {
+        Clipboard = require('expo-clipboard');
+    } catch (e) { }
+}
+
+if (!Clipboard) {
+    Clipboard = {
+        getString: async () => '',
+        setString: async () => { },
+    };
+}
+
+let SmsAndroid;
+try {
+    const _smsAndroid = require('react-native-get-sms-android');
+    // Handle both CommonJS (module.exports) and ESM (.default) exports
+    const candidate = _smsAndroid?.default ?? _smsAndroid;
+    SmsAndroid = (candidate && typeof candidate.list === 'function') ? candidate : null;
+} catch (e) {
+    SmsAndroid = null;
+}
+
+let SmsListener;
+try {
+    const _smsListener = require('react-native-sms-listener');
+    // Handle both CommonJS (module.exports) and ESM (.default) exports
+    const candidate = _smsListener?.default ?? _smsListener;
+    SmsListener = (candidate && typeof candidate.addListener === 'function') ? candidate : null;
+} catch (e) {
+    SmsListener = null;
+}
 
 const { width } = Dimensions.get('window');
 
@@ -19,7 +62,7 @@ export const parseSmsText = (text) => {
     if (!text) return null;
 
     const lowerText = text.toLowerCase();
-    
+
     // 1. Detect Bank Source
     let bank = 'OTHER BANK';
     if (lowerText.includes('icici')) bank = 'ICICI BANK';
@@ -47,9 +90,9 @@ export const parseSmsText = (text) => {
     // 3. Detect Outflow/Inflow Type
     let type = 'expense';
     if (
-        lowerText.includes('credit') || 
-        lowerText.includes('received') || 
-        lowerText.includes('deposited') || 
+        lowerText.includes('credit') ||
+        lowerText.includes('received') ||
+        lowerText.includes('deposited') ||
         lowerText.includes('added') ||
         lowerText.includes('refund') ||
         lowerText.includes('salaried')
@@ -133,101 +176,262 @@ export const setGlobalSmsAlerts = (newAlerts) => {
 
 const SmsInboxScreen = ({ navigation }) => {
     const { user } = useAuth();
-    const [realAlertsList, setRealAlertsList] = useState(getGlobalSmsAlerts());
-    
-    // Paste and Parse Box State
-    const [rawText, setRawText] = useState('');
-    const [parsedDraft, setParsedDraft] = useState(null);
+    // ✅ Start with empty queue — only LIVE incoming messages will appear
+    const [realAlertsList, setRealAlertsList] = useState([]);
+    const [loading, setLoading] = useState(false);
+    const [editingId, setEditingId] = useState(null);
+    const [editingNote, setEditingNote] = useState('');
+    const [editingCategory, setEditingCategory] = useState('');
+    const [editingAccount, setEditingAccount] = useState('');
 
-    // 📋 Auto-Clipboard Sniffer on Mount
+    // ✅ On mount: automatically read real bank SMS messages from device
     useEffect(() => {
-        const detectClipboardSMS = async () => {
-            try {
-                const text = await Clipboard.getString();
-                if (text && text.trim().length > 15) {
-                    const parsed = parseSmsText(text);
-                    if (parsed && parsed.amount > 0) {
-                        setRawText(text);
-                        setParsedDraft(parsed);
-                        Alert.alert(
-                            "📋 Raw SMS Detected in Clipboard!",
-                            `We found a valid transaction alert from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nWould you like to auto-populate and parse it?`,
-                            [
-                                { text: "Ignore", style: "cancel" },
-                                { text: "Auto-Populate", style: "default" }
-                            ]
-                        );
-                    }
-                }
-            } catch (err) {
-                console.log('Clipboard Sniff Error:', err.message);
-            }
-        };
-
-        detectClipboardSMS();
+        readSmsInbox();
     }, []);
 
-    const handleTextChange = (text) => {
-        setRawText(text);
-        if (text.trim().length > 12) {
-            const parsed = parseSmsText(text);
-            if (parsed && parsed.amount > 0) {
-                setParsedDraft(parsed);
-            } else {
-                setParsedDraft(null);
+    // 💾 Incremental SMS sync — only fetches messages AFTER the last sync timestamp
+    const LAST_SYNC_KEY = 'sms_last_sync_ts';
+
+    const readSmsInbox = async () => {
+        if (Platform.OS !== 'android') return;
+
+        setLoading(true);
+        try {
+            const granted = await PermissionsAndroid.request(
+                PermissionsAndroid.PERMISSIONS.READ_SMS,
+                {
+                    title: 'Paisa Tracker — SMS Access',
+                    message: 'Allow Paisa Tracker to read your bank SMS alerts so transactions appear automatically.',
+                    buttonPositive: 'Allow',
+                    buttonNegative: 'Deny',
+                }
+            );
+
+            if (granted !== PermissionsAndroid.RESULTS.GRANTED) {
+                setLoading(false);
+                return;
             }
-        } else {
-            setParsedDraft(null);
+
+            if (!SmsAndroid) { setLoading(false); return; }
+
+            // Load last sync timestamp from secure storage
+            const savedTs = await SecureStore.getItemAsync(LAST_SYNC_KEY);
+            // First ever sync → go back 1 week; subsequent syncs → only after last sync time
+            const fromTimestamp = savedTs ? parseInt(savedTs, 10) : Date.now() - (7 * 24 * 60 * 60 * 1000);
+
+            const syncStartedAt = Date.now(); // record BEFORE fetching so no gap
+
+            const filter = {
+                box: 'inbox',
+                maxCount: 200,
+                minDate: fromTimestamp,
+            };
+
+            SmsAndroid.list(
+                JSON.stringify(filter),
+                () => { setLoading(false); },
+                async (count, smsList) => {
+                    const arr = JSON.parse(smsList);
+                    const parsedList = [];
+                    arr.forEach(sms => {
+                        const parsed = parseSmsText(sms.body);
+                        if (parsed && parsed.amount > 0) {
+                            parsedList.push({
+                                id: `sms-${sms._id}`,
+                                bank: parsed.bank,
+                                text: sms.body,
+                                parsed,
+                                time: new Date(Number(sms.date)).toLocaleString('en-IN', {
+                                    day: '2-digit', month: 'short',
+                                    hour: '2-digit', minute: '2-digit'
+                                }),
+                                imported: false,
+                            });
+                        }
+                    });
+
+                    // 💾 Persist the sync timestamp so next sync starts from here
+                    await SecureStore.setItemAsync(LAST_SYNC_KEY, String(syncStartedAt));
+
+                    setRealAlertsList(parsedList);
+                    setGlobalSmsAlerts(parsedList);
+                    setLoading(false);
+                }
+            );
+        } catch (err) {
+            console.log('SMS read error:', err.message);
+            setLoading(false);
         }
     };
 
-    const handleApproveDraft = async () => {
-        if (!parsedDraft || parsedDraft.amount <= 0) {
-            Alert.alert("Error", "Could not find a valid transaction amount to import.");
-            return;
+    // Refresh button calls the same incremental sync
+    const fetchNativeSMSInbox = () => readSmsInbox();
+
+
+
+
+    // 🔔 Live incoming OS SMS Broadcast Listener (native link)
+    useEffect(() => {
+        if (SmsListener) {
+            const subscription = SmsListener.addListener(message => {
+                const parsed = parseSmsText(message.body);
+                if (parsed && parsed.amount > 0) {
+                    const newLiveAlert = {
+                        id: `live-native-${Date.now()}`,
+                        bank: parsed.bank,
+                        text: message.body,
+                        parsed: parsed,
+                        time: 'Just received',
+                        imported: false
+                    };
+                    setRealAlertsList(prev => {
+                        const updated = [newLiveAlert, ...prev];
+                        setGlobalSmsAlerts(updated);
+                        return updated;
+                    });
+                    Alert.alert(
+                        "🔔 Real-Time Transaction Alert Caught!",
+                        `Auto-parsed raw SMS from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your inbox below!`,
+                        [{ text: "View Card", style: "default" }]
+                    );
+                }
+            });
+            return () => {
+                subscription.remove();
+            };
         }
+    }, []);
+
+    // 📋 Real-Time Clipboard Notification Sniffer Poller (every 2s)
+    useEffect(() => {
+        let lastCheckedText = '';
+        const interval = setInterval(async () => {
+            try {
+                const text = await Clipboard.getString();
+                if (text && text.trim().length > 15 && text !== lastCheckedText) {
+                    lastCheckedText = text;
+                    const parsed = parseSmsText(text);
+                    if (parsed && parsed.amount > 0) {
+                        // Check if it's already in our alerts list to avoid duplicate rendering
+                        const exists = realAlertsList.some(alert => alert.text === text);
+                        if (!exists) {
+                            const newLiveAlert = {
+                                id: `live-clip-${Date.now()}`,
+                                bank: parsed.bank,
+                                text: text,
+                                parsed: parsed,
+                                time: 'Just copied live',
+                                imported: false
+                            };
+                            setRealAlertsList(prev => {
+                                const updated = [newLiveAlert, ...prev];
+                                setGlobalSmsAlerts(updated);
+                                return updated;
+                            });
+                            Alert.alert(
+                                "🔔 Live SMS Detected in Clipboard!",
+                                `Auto-parsed transaction from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically added to your inbox ledger list below!`,
+                                [{ text: "Awesome!", style: "default" }]
+                            );
+                        }
+                    }
+                }
+            } catch (err) {
+                // Fail silently to safeguard user workflow
+            }
+        }, 2000);
+
+        return () => clearInterval(interval);
+    }, [realAlertsList]);
+
+    // 🔔 Live incoming Notification Listener subscription (internal dispatch)
+    useEffect(() => {
+        const subscription = DeviceEventEmitter.addListener('new_live_sms_received', (newLiveAlert) => {
+            const freshAlert = { ...newLiveAlert, imported: false };
+            setRealAlertsList(prev => {
+                const updated = [freshAlert, ...prev];
+                setGlobalSmsAlerts(updated);
+                return updated;
+            });
+
+            Alert.alert(
+                "🔔 Live SMS Notification Detected!",
+                `Auto-parsed a new transactional alert from ${newLiveAlert.bank} for ₹${newLiveAlert.parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your parsed message ledger below!`,
+                [{ text: "Awesome!", style: "default" }]
+            );
+        });
+        return () => {
+            subscription.remove();
+        };
+    }, []);
+
+    const simulateLiveNotification = () => {
+        const samples = [
+            {
+                bank: 'HDFC BANK',
+                text: 'Dear Customer, your HDFC Account XX883 debited for Rs 1,450.00 on 31-May-26 at Amazon India. Ref: 981240.',
+                parsed: { title: 'Amazon India', amount: 1450, type: 'expense', category: 'Shopping', account: 'Savings Account' }
+            },
+            {
+                bank: 'PAYTM WALLET',
+                text: 'Rs. 350.00 added to Paytm Wallet from Bank A/c XX902 on 31-May-26. Info: Refund.',
+                parsed: { title: 'Paytm Refund', amount: 350, type: 'income', category: 'Income', account: 'Other' }
+            },
+            {
+                bank: 'SBI BANK',
+                text: 'SBI alert: A/c XX721 debited for ₹2,400.00 on 31-May-26 at Shell Petrol Pump. Fuel charge.',
+                parsed: { title: 'Shell Petrol Pump', amount: 2400, type: 'expense', category: 'Fuel', account: 'Savings Account' }
+            }
+        ];
+
+        const chosen = samples[Math.floor(Math.random() * samples.length)];
+
+        DeviceEventEmitter.emit('new_live_sms_received', {
+            id: `live-sim-${Date.now()}`,
+            bank: chosen.bank,
+            text: chosen.text,
+            parsed: chosen.parsed,
+            time: 'Just received live'
+        });
+    };
+
+
+
+    const handleApproveSingleSms = async (item, customNote, customCategory, customAccount) => {
+        if (item.imported) return;
         try {
             const userId = String(user);
-            const amountVal = parseFloat(parsedDraft.amount);
-            const finalAmount = parsedDraft.type === 'expense' ? -Math.abs(amountVal) : Math.abs(amountVal);
+            const amountVal = parseFloat(item.parsed.amount);
+            const finalAmount = item.parsed.type === 'expense' ? -Math.abs(amountVal) : Math.abs(amountVal);
 
             const payload = {
                 user_id: userId,
-                description: parsedDraft.title,
+                description: customNote || item.parsed.title,
                 amount: finalAmount,
-                category: parsedDraft.category,
-                account: parsedDraft.account,
+                category: customCategory || item.parsed.category || 'Other',
+                account: customAccount || item.parsed.account || 'Checking Account',
                 date: new Date().toISOString().split('T')[0]
             };
             const res = await api.post('/api/transactions', payload);
             if (res.data.success || res.status === 200 || res.status === 201) {
-                // Add the newly parsed real transaction to historical feed list
-                const newRealAlert = {
-                    id: `real-${Date.now()}`,
-                    bank: parsedDraft.bank,
-                    text: rawText,
-                    parsed: parsedDraft,
-                    time: 'Just imported'
-                };
-                
-                const updatedList = [newRealAlert, ...realAlertsList];
+                // Toggle imported status of this specific card
+                const updatedList = realAlertsList.map(alert =>
+                    alert.id === item.id ? { ...alert, imported: true } : alert
+                );
                 setRealAlertsList(updatedList);
                 setGlobalSmsAlerts(updatedList);
-
-                // Clear input
-                setRawText('');
-                setParsedDraft(null);
+                setEditingId(null);
 
                 Alert.alert(
-                    "🎉 Live Import Success",
-                    `Successfully parsed & saved "${parsedDraft.title}" (₹${parsedDraft.amount}) directly into your wallets!`,
-                    [{ text: "Great!", style: "default" }]
+                    "🎉 Saved Successfully!",
+                    `"${payload.description}" (₹${item.parsed.amount}) has been saved to your wallets database!`,
+                    [{ text: "Excellent!", style: "default" }]
                 );
                 DeviceEventEmitter.emit('refresh_transactions');
             }
         } catch (error) {
-            console.error('[Draft SMS Import Error]:', error.message);
-            Alert.alert("Error", "Could not import parsed SMS transaction.");
+            console.error('[SMS Save Error]:', error.message);
+            Alert.alert("Error", "Could not save transaction to wallet.");
         }
     };
 
@@ -237,126 +441,92 @@ const SmsInboxScreen = ({ navigation }) => {
         setGlobalSmsAlerts(updatedList);
     };
 
-    return (
-        <SafeAreaView style={styles.container}>
-            {/* Header */}
-            <View style={styles.header}>
-                <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Ionicons name="arrow-back" size={22} color="#1E232C" />
-                </TouchableOpacity>
-                <Text style={styles.headerTitle}>SMS Smart Inbox</Text>
-                <View style={styles.badgeContainer}>
-                    <Text style={styles.badgeText}>{realAlertsList.length} Active</Text>
-                </View>
-            </View>
+    const handleClearAllAlerts = () => {
+        Alert.alert(
+            "Clear Smart Inbox?",
+            "Are you sure you want to dismiss all scanned transactions from your inbox list? This won't delete saved transactions from your wallet database.",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Clear All",
+                    style: "destructive",
+                    onPress: () => {
+                        setRealAlertsList([]);
+                        setGlobalSmsAlerts([]);
+                    }
+                }
+            ]
+        );
+    };
 
-            <ScrollView 
+    return (
+        <View style={styles.container}>
+            {/* Header */}
+            <SafeAreaView edges={['top']} style={{ backgroundColor: '#FFFFFF' }}>
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
+                        <Ionicons name="arrow-back" size={22} color="#1E232C" />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>SMS Smart Inbox</Text>
+                    <View style={styles.badgeContainer}>
+                        <Text style={styles.badgeText}>{realAlertsList.length} Active</Text>
+                    </View>
+                </View>
+            </SafeAreaView>
+
+            <ScrollView
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={styles.list}
                 keyboardShouldPersistTaps="handled"
             >
-                {/* 💡 Real-time RAW Clipboard Text Reader Workspace */}
-                <View style={styles.parserWorkspace}>
-                    <View style={styles.workspaceHeader}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                            <MaterialCommunityIcons name="clipboard-text-play-outline" size={20} color="#2ABB8C" />
-                            <Text style={styles.workspaceTitle}>AI Raw SMS Parser</Text>
-                        </View>
-                        <View style={styles.liveBadge}>
-                            <Text style={styles.liveBadgeText}>LIVE PARSER</Text>
-                        </View>
-                    </View>
-                    <Text style={styles.workspaceSubtext}>
-                        Copy ANY real bank message/alert from your SMS app and paste it below. Our regex parser automatically extracts values in real time!
+
+
+                {/* Live Bank SMS Inbox */}
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6, paddingHorizontal: 4 }}>
+                    <Text style={[styles.sectionTitle, { marginBottom: 0, marginTop: 0, paddingLeft: 0 }]}>
+                        📬 Bank SMS Inbox {realAlertsList.length > 0 ? `(${realAlertsList.length})` : ''}
                     </Text>
-
-                    <View style={styles.inputContainerRow}>
-                        <TextInput
-                            style={styles.rawInput}
-                            placeholder="Paste or type raw bank SMS text here... (e.g. 'Rs. 500 debited from A/c XX123 at Starbucks')"
-                            placeholderTextColor="#94A3B8"
-                            multiline
-                            numberOfLines={3}
-                            value={rawText}
-                            onChangeText={handleTextChange}
-                        />
-                        <TouchableOpacity 
-                            style={styles.pasteIconBtn}
-                            onPress={async () => {
-                                try {
-                                    const text = await Clipboard.getString();
-                                    if (text && text.trim().length > 0) {
-                                        handleTextChange(text);
-                                    } else {
-                                        Alert.alert("Clipboard Empty", "No copied text found in your device clipboard.");
-                                    }
-                                } catch (err) {
-                                    Alert.alert("Access Denied", "Could not access clipboard.");
-                                }
-                            }}
-                            activeOpacity={0.7}
-                        >
-                            <Feather name="clipboard" size={18} color="#2ABB8C" />
-                            <Text style={styles.pasteIconBtnText}>Paste</Text>
-                        </TouchableOpacity>
-                    </View>
-
-                    {parsedDraft && (
-                        <View style={styles.draftCard}>
-                            <View style={styles.draftHeader}>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                    <Feather name="cpu" size={14} color="#2ABB8C" />
-                                    <Text style={styles.draftHeaderText}>AI Extract Success</Text>
-                                </View>
-                                <Text style={[styles.draftAmount, { color: parsedDraft.type === 'expense' ? '#F43F5E' : '#10B981' }]}>
-                                    {parsedDraft.type === 'expense' ? '-' : '+'}₹{parsedDraft.amount.toLocaleString('en-IN')}
-                                </Text>
-                            </View>
-
-                            <Text style={styles.draftTitleText} numberOfLines={1}>
-                                <Text style={{ color: '#64748B', fontWeight: '500' }}>Payee: </Text>
-                                {parsedDraft.title}
-                            </Text>
-
-                            <View style={styles.draftDetailsRow}>
-                                <View style={styles.draftDetailChip}>
-                                    <Text style={styles.draftChipLabel}>SOURCE:</Text>
-                                    <Text style={styles.draftChipVal}>{parsedDraft.bank}</Text>
-                                </View>
-                                <View style={styles.draftDetailChip}>
-                                    <Text style={styles.draftChipLabel}>CATEGORY:</Text>
-                                    <Text style={styles.draftChipVal}>{parsedDraft.category}</Text>
-                                </View>
-                                <View style={styles.draftDetailChip}>
-                                    <Text style={styles.draftChipLabel}>ACCOUNT:</Text>
-                                    <Text style={styles.draftChipVal}>{parsedDraft.account}</Text>
-                                </View>
-                            </View>
-
-                            <TouchableOpacity 
-                                style={styles.importDraftBtn}
-                                onPress={handleApproveDraft}
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        {realAlertsList.length > 0 && (
+                            <TouchableOpacity
+                                style={[styles.syncLedgerBtn, { backgroundColor: '#FFF5F5', borderColor: '#FED7D7', marginRight: 8 }]}
+                                onPress={handleClearAllAlerts}
                                 activeOpacity={0.7}
                             >
-                                <Feather name="download-cloud" size={15} color="#FFFFFF" />
-                                <Text style={styles.importDraftBtnText}>Import Live Transaction</Text>
+                                <Feather name="trash-2" size={12} color="#E53E3E" />
+                                <Text style={[styles.syncLedgerBtnText, { color: '#E53E3E' }]}>Clear All</Text>
                             </TouchableOpacity>
-                        </View>
-                    )}
+                        )}
+                        <TouchableOpacity
+                            style={styles.syncLedgerBtn}
+                            onPress={fetchNativeSMSInbox}
+                            activeOpacity={0.7}
+                        >
+                            <Feather name="refresh-cw" size={12} color="#2ABB8C" />
+                            <Text style={styles.syncLedgerBtnText}>Refresh</Text>
+                        </TouchableOpacity>
+                    </View>
                 </View>
 
-                {/* Simulated Bank Messages Section Header */}
-                <Text style={styles.sectionTitle}>My Parsed Messages Ledger</Text>
-                
-                {realAlertsList.length === 0 ? (
+                {loading ? (
+                    <View style={styles.emptyCard}>
+                        <ActivityIndicator size="large" color="#2ABB8C" style={{ marginBottom: 12 }} />
+                        <Text style={styles.emptyCardTitle}>Reading your SMS…</Text>
+                        <Text style={styles.emptyCardSubtitle}>Scanning your inbox for bank transaction alerts.</Text>
+                    </View>
+                ) : realAlertsList.length === 0 ? (
                     <View style={styles.emptyCard}>
                         <View style={styles.successIconBg}>
-                            <Feather name="message-square" size={24} color="#FFFFFF" />
+                            <Feather name="inbox" size={24} color="#FFFFFF" />
                         </View>
-                        <Text style={styles.emptyCardTitle}>No Real Alerts Yet</Text>
-                        <Text style={styles.emptyCardSubtitle}>Paste your real bank transaction notifications above to populate your live parsing ledger history!</Text>
+                        <Text style={styles.emptyCardTitle}>No Bank SMS Found</Text>
+                        <Text style={styles.emptyCardSubtitle}>
+                            No transaction SMS from the last 30 days were detected.{'\n'}
+                            Make sure you granted SMS permission and have bank alerts in your inbox.
+                        </Text>
                     </View>
                 ) : (
+
                     realAlertsList.map(item => (
                         <View key={item.id} style={styles.card}>
                             <View style={styles.cardHeader}>
@@ -384,25 +554,92 @@ const SmsInboxScreen = ({ navigation }) => {
                                 </View>
                             </View>
 
-                            <View style={styles.actionsRow}>
-                                <TouchableOpacity 
-                                    style={styles.dismissBtn}
-                                    onPress={() => handleClearRealAlert(item.id)}
-                                    activeOpacity={0.7}
-                                >
-                                    <Feather name="trash-2" size={14} color="#64748B" />
-                                    <Text style={styles.dismissBtnText}>Remove History</Text>
-                                </TouchableOpacity>
-                                <View style={styles.importedBadge}>
-                                    <Feather name="check-circle" size={12} color="#2ABB8C" />
-                                    <Text style={styles.importedBadgeText}>IMPORTED</Text>
+                            {editingId === item.id ? (
+                                <View style={styles.inlineEditContainer}>
+                                    <Text style={styles.inlineEditLabel}>Edit Note / Description:</Text>
+                                    <TextInput
+                                        style={styles.inlineEditInput}
+                                        value={editingNote}
+                                        onChangeText={setEditingNote}
+                                        placeholder="Enter payee/description note..."
+                                        placeholderTextColor="#94A3B8"
+                                        autoFocus
+                                    />
+
+                                    <Text style={styles.inlineEditLabel}>Category:</Text>
+                                    <TextInput
+                                        style={styles.inlineEditInput}
+                                        value={editingCategory}
+                                        onChangeText={setEditingCategory}
+                                        placeholder="Enter category (e.g. Food, Shopping)..."
+                                        placeholderTextColor="#94A3B8"
+                                    />
+
+                                    <Text style={styles.inlineEditLabel}>Account / Wallet:</Text>
+                                    <TextInput
+                                        style={styles.inlineEditInput}
+                                        value={editingAccount}
+                                        onChangeText={setEditingAccount}
+                                        placeholder="Enter account (e.g. Savings Account)..."
+                                        placeholderTextColor="#94A3B8"
+                                    />
+
+                                    <View style={styles.inlineEditActions}>
+                                        <TouchableOpacity
+                                            style={styles.inlineCancelBtn}
+                                            onPress={() => setEditingId(null)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Feather name="x-circle" size={14} color="#64748B" />
+                                            <Text style={styles.inlineCancelText}>Cancel</Text>
+                                        </TouchableOpacity>
+                                        <TouchableOpacity
+                                            style={styles.inlineConfirmBtn}
+                                            onPress={() => handleApproveSingleSms(item, editingNote, editingCategory, editingAccount)}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Feather name="check-circle" size={14} color="#FFFFFF" />
+                                            <Text style={styles.inlineConfirmText}>Confirm & Add</Text>
+                                        </TouchableOpacity>
+                                    </View>
                                 </View>
-                            </View>
+                            ) : (
+                                <View style={styles.actionsRow}>
+                                    <TouchableOpacity
+                                        style={styles.dismissBtn}
+                                        onPress={() => handleClearRealAlert(item.id)}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Feather name="x-circle" size={14} color="#64748B" />
+                                        <Text style={styles.dismissBtnText}>Dismiss</Text>
+                                    </TouchableOpacity>
+                                    {item.imported ? (
+                                        <View style={styles.importedBadge}>
+                                            <Feather name="check-circle" size={12} color="#2ABB8C" />
+                                            <Text style={styles.importedBadgeText}>IMPORTED</Text>
+                                        </View>
+                                    ) : (
+                                        <TouchableOpacity
+                                            style={styles.saveAlertBtn}
+                                            onPress={() => {
+                                                setEditingId(item.id);
+                                                setEditingNote(item.parsed.title);
+                                                setEditingCategory(item.parsed.category);
+                                                setEditingAccount(item.parsed.account);
+                                            }}
+                                            activeOpacity={0.7}
+                                        >
+                                            <Feather name="plus-circle" size={14} color="#FFFFFF" />
+                                            <Text style={styles.saveAlertBtnText}>Add to Wallet</Text>
+                                        </TouchableOpacity>
+                                    )}
+                                </View>
+                            )}
                         </View>
                     ))
                 )}
             </ScrollView>
-        </SafeAreaView>
+        </View>
     );
 };
 
@@ -451,125 +688,7 @@ const styles = StyleSheet.create({
         padding: 20,
         paddingBottom: 40,
     },
-    parserWorkspace: {
-        backgroundColor: '#FFFFFF',
-        borderRadius: 24,
-        padding: 16,
-        marginBottom: 24,
-        borderWidth: 1,
-        borderColor: '#E8ECF4',
-        shadowColor: '#0F172A',
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.02,
-        shadowRadius: 10,
-        elevation: 2,
-    },
-    workspaceHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
-    },
-    workspaceTitle: {
-        fontSize: 14,
-        fontWeight: '800',
-        color: '#1E293B',
-    },
-    liveBadge: {
-        backgroundColor: '#E6F8F0',
-        paddingHorizontal: 6,
-        paddingVertical: 2,
-        borderRadius: 6,
-    },
-    liveBadgeText: {
-        fontSize: 8,
-        color: '#2ABB8C',
-        fontWeight: '800',
-        letterSpacing: 0.5,
-    },
-    workspaceSubtext: {
-        fontSize: 11.5,
-        color: '#8391A1',
-        lineHeight: 16,
-        marginBottom: 14,
-        fontWeight: '500',
-    },
-    draftCard: {
-        backgroundColor: '#F8FAFC',
-        borderRadius: 18,
-        padding: 14,
-        borderWidth: 1.5,
-        borderColor: '#2ABB8C',
-        shadowColor: '#2ABB8C',
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.05,
-        shadowRadius: 6,
-    },
-    draftHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: 8,
-        borderBottomWidth: 1,
-        borderBottomColor: '#E2E8F0',
-        paddingBottom: 6,
-    },
-    draftHeaderText: {
-        fontSize: 10,
-        fontWeight: '850',
-        color: '#2ABB8C',
-        letterSpacing: 0.5,
-    },
-    draftAmount: {
-        fontSize: 16,
-        fontWeight: '900',
-    },
-    draftTitleText: {
-        fontSize: 13,
-        fontWeight: '800',
-        color: '#1E293B',
-        marginBottom: 8,
-    },
-    draftDetailsRow: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 6,
-        marginBottom: 12,
-    },
-    draftDetailChip: {
-        flexDirection: 'row',
-        backgroundColor: '#FFFFFF',
-        borderWidth: 1,
-        borderColor: '#E2E8F0',
-        borderRadius: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 3,
-        gap: 4,
-    },
-    draftChipLabel: {
-        fontSize: 8,
-        color: '#94A3B8',
-        fontWeight: '800',
-    },
-    draftChipVal: {
-        fontSize: 8.5,
-        color: '#475569',
-        fontWeight: '800',
-    },
-    importDraftBtn: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: '#2ABB8C',
-        paddingVertical: 10,
-        borderRadius: 12,
-        gap: 6,
-    },
-    importDraftBtnText: {
-        fontSize: 11.5,
-        color: '#FFFFFF',
-        fontWeight: '800',
-    },
+
     sectionTitle: {
         fontSize: 14,
         fontWeight: '800',
@@ -705,39 +824,110 @@ const styles = StyleSheet.create({
         fontWeight: '900',
         letterSpacing: 0.5,
     },
-    inputContainerRow: {
+
+    simBtn: {
         flexDirection: 'row',
-        gap: 10,
-        marginBottom: 12,
         alignItems: 'center',
+        backgroundColor: '#EBF8FF',
+        borderWidth: 1,
+        borderColor: '#BEE3F8',
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+        borderRadius: 8,
+        gap: 4,
     },
-    rawInput: {
+    simBtnText: {
+        fontSize: 9,
+        color: '#2B6CB0',
+        fontWeight: '800',
+    },
+    saveAlertBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#2ABB8C',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        gap: 6,
+    },
+    saveAlertBtnText: {
+        fontSize: 11,
+        color: '#FFFFFF',
+        fontWeight: '800',
+    },
+    syncLedgerBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#E6F8F0',
+        borderWidth: 1,
+        borderColor: '#C6F6D5',
+        paddingHorizontal: 10,
+        paddingVertical: 5,
+        borderRadius: 8,
+        gap: 4,
+    },
+    syncLedgerBtnText: {
+        fontSize: 10,
+        color: '#2ABB8C',
+        fontWeight: '800',
+    },
+    inlineEditContainer: {
+        marginTop: 12,
+        paddingTop: 12,
+        borderTopWidth: 1,
+        borderTopColor: '#F1F5F9',
+    },
+    inlineEditLabel: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: '#64748B',
+        marginBottom: 6,
+        textTransform: 'uppercase',
+        letterSpacing: 0.5,
+    },
+    inlineEditInput: {
         backgroundColor: '#F8FAFC',
-        borderRadius: 16,
         borderWidth: 1,
         borderColor: '#E2E8F0',
-        padding: 12,
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
         fontSize: 13,
         color: '#1E293B',
         fontWeight: '600',
-        textAlignVertical: 'top',
-        minHeight: 72,
-        flex: 1,
+        marginBottom: 12,
     },
-    pasteIconBtn: {
-        width: 72,
-        height: 72,
-        backgroundColor: '#E6F8F0',
-        borderRadius: 16,
+    inlineEditActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        gap: 10,
+    },
+    inlineCancelBtn: {
+        flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: '#C6F6D5',
-        gap: 4,
+        backgroundColor: '#F1F5F9',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        gap: 6,
     },
-    pasteIconBtnText: {
-        fontSize: 10,
-        color: '#2ABB8C',
+    inlineCancelText: {
+        fontSize: 11,
+        color: '#64748B',
+        fontWeight: '700',
+    },
+    inlineConfirmBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#2ABB8C',
+        paddingVertical: 8,
+        paddingHorizontal: 12,
+        borderRadius: 10,
+        gap: 6,
+    },
+    inlineConfirmText: {
+        fontSize: 11,
+        color: '#FFFFFF',
         fontWeight: '800',
     }
 });

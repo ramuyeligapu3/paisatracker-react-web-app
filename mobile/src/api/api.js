@@ -2,11 +2,41 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 const getBaseUrl = () => {
-    // 🌍 LOCAL DEV MODE — Connect to Local Backend
-    const url = 'https://paisaatracker.onrender.com';
+    const USE_PRODUCTION = true; // Toggle between Render and Local dev
 
+    if (USE_PRODUCTION) {
+        const url = 'https://paisaatracker.onrender.com';
+        console.log('[API] Target Base URL (Production):', url);
+        return url;
+    }
+
+    // 🌍 LOCAL DEV MODE — Connect to Local Backend
+    // - Set USE_EMULATOR = true if you are testing on an Emulator/Simulator (bypasses firewall/network rules)
+    // - Set USE_EMULATOR = false if you are testing on a physical phone connected to the same Wi-Fi
+    const USE_EMULATOR = false;
+    const USE_TUNNEL = true; // Set to true to use localtunnel (bypasses IP changes and avoids rebuilds!)
+
+    if (USE_TUNNEL) {
+        const url = 'https://paisatracker-api-test.loca.lt';
+        console.log('[API] Target Base URL (Tunnel):', url);
+        return url;
+    }
+
+    let localIp = '10.205.237.198'; // Default fallback to the computer's Hotspot IP address for physical device builds
+
+    if (!USE_EMULATOR) {
+        const hostUri = Constants.expoConfig?.hostUri;
+        if (hostUri) {
+            localIp = hostUri.split(':')[0];
+        }
+    } else if (Platform.OS === 'ios') {
+        localIp = 'localhost'; // Default loopback for iOS Simulator
+    }
+
+    const url = `http://${localIp}:8000`;
     console.log('[API] Target Base URL:', url);
     return url;
 };
@@ -40,6 +70,10 @@ api.interceptors.request.use(async (config) => {
     if (token) {
         config.headers.Authorization = `Bearer ${token}`;
     }
+    // Bypass warning pages for tunneling services
+    config.headers['Bypass-Tunnel-Reminder'] = 'true';
+    config.headers['ngrok-skip-browser-warning'] = 'true';
+    config.headers['serveo-skip-browser-warning'] = 'true';
     return config;
 });
 

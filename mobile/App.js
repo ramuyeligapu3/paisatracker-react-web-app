@@ -6,6 +6,7 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { NotificationProvider } from './src/context/NotificationContext';
 import { AppLockProvider, useAppLock } from './src/context/AppLockContext';
 import AppLockScreen from './src/screens/AppLockScreen';
 import LoginScreen from './src/screens/LoginScreen';
@@ -31,8 +32,22 @@ import ChangePasswordScreen from './src/screens/ChangePasswordScreen';
 import CategoryDetailScreen from './src/screens/CategoryDetailScreen';
 import WalletsScreen from './src/screens/WalletsScreen';
 import SmsInboxScreen from './src/screens/SmsInboxScreen';
+import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
+let messaging = null;
+try {
+  messaging = require('@react-native-firebase/messaging').default;
+} catch (e) {
+  console.warn('[Notification] Firebase messaging not available on this platform/client.');
+}
+
+// Register background message handler
+if (messaging) {
+  messaging().setBackgroundMessageHandler(async remoteMessage => {
+    console.log('[Notification] Message handled in the background:', remoteMessage);
+  });
+}
 
 const Stack = createStackNavigator();
 
@@ -90,6 +105,7 @@ const Navigation = () => {
           <Stack.Screen name="CategoryDetail" component={CategoryDetailScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Wallets" component={WalletsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SmsInbox" component={SmsInboxScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>
@@ -108,13 +124,15 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar barStyle="dark-content" backgroundColor="#F5F6F8" translucent={false} />
       <AuthProvider>
-        <AppLockProvider>
-          <AppLockGate>
-            <NavigationContainer>
-              <Navigation />
-            </NavigationContainer>
-          </AppLockGate>
-        </AppLockProvider>
+        <NotificationProvider>
+          <AppLockProvider>
+            <AppLockGate>
+              <NavigationContainer>
+                <Navigation />
+              </NavigationContainer>
+            </AppLockGate>
+          </AppLockProvider>
+        </NotificationProvider>
       </AuthProvider>
     </SafeAreaProvider>
   );

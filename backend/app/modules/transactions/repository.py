@@ -72,18 +72,24 @@ class TransactionRepository:
         rows = await cursor.to_list(length=None)
         return [r["category"] for r in rows if r.get("category")]
 
-    async def get_distinct_accounts(self, user_id: str) -> List[str]:
+    async def get_accounts_with_balances(self, user_id: str) -> List[dict]:
         uid = ObjectId(user_id)
         pipeline = [
             {"$match": {"user_id.$id": uid}},
-            {"$group": {"_id": "$account"}},
-            {"$sort": {"_id": 1}},
-            {"$project": {"_id": 0, "account": "$_id"}},
+            {"$group": {
+                "_id": "$account",
+                "balance": {"$sum": "$amount"}
+            }},
+            {"$project": {
+                "_id": 0,
+                "name": {"$ifNull": ["$_id", "Other"]},
+                "balance": "$balance"
+            }}
         ]
         collection = TransactionModel.get_pymongo_collection()
         cursor = collection.aggregate(pipeline)
         rows = await cursor.to_list(length=None)
-        return [r["account"] for r in rows if r.get("account")]
+        return rows
 
     async def get_transaction_by_id(self, id: str) -> Optional[TransactionModel]:
         return await TransactionModel.get(PydanticObjectId(id))

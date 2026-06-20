@@ -70,6 +70,7 @@ const DashboardScreen = ({ navigation }) => {
     const { user } = useAuth();
     const [stats, setStats] = useState({ balance: 0, income: 0, expenses: 0 });
     const [transactions, setTransactions] = useState([]);
+    const [unreadNotificationsCount, setUnreadNotificationsCount] = useState(0);
     const [loading, setLoading] = useState(true);       // true only on very first mount → shows skeleton
     const [isUpdating, setIsUpdating] = useState(false); // true on month/year changes → soft overlay
     const [refreshing, setRefreshing] = useState(false);
@@ -122,14 +123,15 @@ const DashboardScreen = ({ navigation }) => {
             const userId = await user;
 
             // Run API calls in parallel for better performance
-            const [profileRes, statsRes, transRes] = await Promise.all([
+            const [profileRes, statsRes, transRes, notificationsRes] = await Promise.all([
                 api.get('/auth/me'),
                 api.get(`/api/transactions/monthly_summary/${userId}`, {
                     params: { month: selectedMonth, year: selectedYear }
                 }),
                 api.get('/api/transactions', {
                     params: { user_id: userId, limit: 5 }
-                })
+                }),
+                api.get('/api/notifications/unread-count').catch(() => null)
             ]);
 
             // Handle Profile
@@ -156,6 +158,12 @@ const DashboardScreen = ({ navigation }) => {
                 const data = transBody.data || transBody;
                 setTransactions(Array.isArray(data.transactions) ? data.transactions : []);
             }
+
+            // Handle Notifications
+            if (notificationsRes && notificationsRes.data && notificationsRes.data.success) {
+                const count = notificationsRes.data.data.count || 0;
+                setUnreadNotificationsCount(count);
+            }
         } catch (err) {
             console.log('[Dashboard Fetch Error]:', err?.message);
         } finally {
@@ -179,9 +187,15 @@ const DashboardScreen = ({ navigation }) => {
             setSmsAlerts(updatedAlerts || []);
         });
 
+        // Listen for new push notifications to update unread badge dynamically
+        const notifSubscription = DeviceEventEmitter.addListener('refresh_notifications', () => {
+            fetchData();
+        });
+
         return () => {
             subscription.remove();
             smsSubscription.remove();
+            notifSubscription.remove();
         };
     }, [fetchData]);
 
@@ -236,8 +250,8 @@ const DashboardScreen = ({ navigation }) => {
                     </View>
                 </TouchableOpacity>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
-                    <TouchableOpacity 
-                        style={styles.notificationBtn} 
+                    <TouchableOpacity
+                        style={styles.notificationBtn}
                         onPress={() => navigation.navigate('SmsInbox')}
                         activeOpacity={0.7}
                     >
@@ -248,8 +262,17 @@ const DashboardScreen = ({ navigation }) => {
                             </View>
                         )}
                     </TouchableOpacity>
-                    <TouchableOpacity style={styles.notificationBtn}>
+                    <TouchableOpacity 
+                        style={styles.notificationBtn}
+                        onPress={() => navigation.navigate('NotificationCenter')}
+                        activeOpacity={0.7}
+                    >
                         <Feather name="bell" size={20} color="#1E232C" />
+                        {unreadNotificationsCount > 0 && (
+                            <View style={styles.smsInboxHeaderDot}>
+                                <Text style={styles.smsInboxHeaderDotText}>{unreadNotificationsCount}</Text>
+                            </View>
+                        )}
                     </TouchableOpacity>
                 </View>
             </View>
@@ -971,6 +994,17 @@ const styles = StyleSheet.create({
         fontSize: 8,
         fontWeight: '900',
         lineHeight: 12,
+    },
+    unreadBadgeDot: {
+        position: 'absolute',
+        top: 13,
+        right: 13,
+        backgroundColor: '#F43F5E',
+        width: 8,
+        height: 8,
+        borderRadius: 4,
+        borderWidth: 1.5,
+        borderColor: '#FFFFFF',
     },
 });
 

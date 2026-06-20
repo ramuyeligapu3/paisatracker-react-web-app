@@ -2,6 +2,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import api, { setLogoutCallback } from '../api/api';
+import { setupFcm } from '../utils/notifications';
 
 const AuthContext = createContext();
 
@@ -67,6 +68,22 @@ export const AuthProvider = ({ children }) => {
     useEffect(() => {
         setLogoutCallback(logout);
     }, [logout]);
+
+    useEffect(() => {
+        let unsubscribe = null;
+        if (user) {
+            setupFcm().then(cleanup => {
+                unsubscribe = cleanup;
+            }).catch(err => {
+                console.error('[Notification] setupFcm error:', err);
+            });
+        }
+        return () => {
+            if (unsubscribe) {
+                unsubscribe();
+            }
+        };
+    }, [user]);
 
     return (
         <AuthContext.Provider value={{ user, role, loading, login, logout }}>

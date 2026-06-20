@@ -136,3 +136,15 @@ class AuthService:
         except Exception as e:
             print(f"Google Login Error: {e}")
             raise AppException(message="Authentication failed", status_code=500)
+
+    async def register_fcm_token(self, user_id: str, token: str) -> None:
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise AppException(message="User not found", status_code=404)
+        await self.repo.add_fcm_token(user, token)
+
+    async def unregister_fcm_token(self, user_id: str, token: str) -> None:
+        user = await self.repo.get_by_id(user_id)
+        if not user:
+            raise AppException(message="User not found", status_code=404)
+        await self.repo.remove_fcm_token(user, token)
