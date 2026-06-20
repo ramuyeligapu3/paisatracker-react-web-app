@@ -102,6 +102,12 @@ async def upload_apk(
     
     # Save the uploaded file
     file_path = os.path.join("static", "paisatracker.apk")
+    if os.path.exists(file_path):
+        try:
+            os.remove(file_path)
+        except Exception:
+            pass
+            
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
