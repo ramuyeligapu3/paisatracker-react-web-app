@@ -57,6 +57,29 @@ const COLORS = {
     border: '#E8ECF4',
 };
 
+// 📋 Predefined category and wallet options for dropdown menus
+const CATEGORY_OPTIONS = [
+    "Food & Dining",
+    "Groceries",
+    "Housing/Rent",
+    "Transportation",
+    "Fuel",
+    "Income",
+    "Entertainment",
+    "Bills & Utilities",
+    "Shopping",
+    "Healthcare",
+    "Education",
+    "Other"
+];
+
+const ACCOUNT_OPTIONS = [
+    "Checking Account",
+    "Savings Account",
+    "Credit Card",
+    "Other"
+];
+
 // 🌟 Universal Indian Banks SMS Regex Parsing Engine
 export const parseSmsText = (text) => {
     if (!text) return null;
@@ -183,6 +206,8 @@ const SmsInboxScreen = ({ navigation }) => {
     const [editingNote, setEditingNote] = useState('');
     const [editingCategory, setEditingCategory] = useState('');
     const [editingAccount, setEditingAccount] = useState('');
+    const [showCategorySelector, setShowCategorySelector] = useState(false);
+    const [showAccountSelector, setShowAccountSelector] = useState(false);
 
     // ✅ On mount: automatically read real bank SMS messages from device
     useEffect(() => {
@@ -266,9 +291,6 @@ const SmsInboxScreen = ({ navigation }) => {
 
     // Refresh button calls the same incremental sync
     const fetchNativeSMSInbox = () => readSmsInbox();
-
-
-
 
     // 🔔 Live incoming OS SMS Broadcast Listener (native link)
     useEffect(() => {
@@ -395,8 +417,6 @@ const SmsInboxScreen = ({ navigation }) => {
         });
     };
 
-
-
     const handleApproveSingleSms = async (item, customNote, customCategory, customAccount) => {
         if (item.imported) return;
         try {
@@ -479,7 +499,6 @@ const SmsInboxScreen = ({ navigation }) => {
                 contentContainerStyle={styles.list}
                 keyboardShouldPersistTaps="handled"
             >
-
 
                 {/* Live Bank SMS Inbox */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6, paddingHorizontal: 4 }}>
@@ -567,22 +586,86 @@ const SmsInboxScreen = ({ navigation }) => {
                                     />
 
                                     <Text style={styles.inlineEditLabel}>Category:</Text>
-                                    <TextInput
-                                        style={styles.inlineEditInput}
-                                        value={editingCategory}
-                                        onChangeText={setEditingCategory}
-                                        placeholder="Enter category (e.g. Food, Shopping)..."
-                                        placeholderTextColor="#94A3B8"
-                                    />
+                                    <TouchableOpacity 
+                                        style={styles.dropdownSelector}
+                                        onPress={() => {
+                                            setShowCategorySelector(!showCategorySelector);
+                                            setShowAccountSelector(false);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={styles.dropdownSelectorText}>
+                                            {editingCategory || "Select Category..."}
+                                        </Text>
+                                        <Feather name={showCategorySelector ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
+                                    </TouchableOpacity>
+                                    
+                                    {showCategorySelector && (
+                                        <View style={styles.dropdownListContainer}>
+                                            {CATEGORY_OPTIONS.map((cat) => (
+                                                <TouchableOpacity
+                                                    key={cat}
+                                                    style={[
+                                                        styles.dropdownItem,
+                                                        editingCategory === cat && styles.dropdownItemActive
+                                                    ]}
+                                                    onPress={() => {
+                                                        setEditingCategory(cat);
+                                                        setShowCategorySelector(false);
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={[
+                                                        styles.dropdownItemText,
+                                                        editingCategory === cat && styles.dropdownItemTextActive
+                                                    ]}>
+                                                        {cat}
+                                                     </Text>
+                                                 </TouchableOpacity>
+                                             ))}
+                                         </View>
+                                     )}
 
                                     <Text style={styles.inlineEditLabel}>Account / Wallet:</Text>
-                                    <TextInput
-                                        style={styles.inlineEditInput}
-                                        value={editingAccount}
-                                        onChangeText={setEditingAccount}
-                                        placeholder="Enter account (e.g. Savings Account)..."
-                                        placeholderTextColor="#94A3B8"
-                                    />
+                                    <TouchableOpacity 
+                                        style={styles.dropdownSelector}
+                                        onPress={() => {
+                                            setShowAccountSelector(!showAccountSelector);
+                                            setShowCategorySelector(false);
+                                        }}
+                                        activeOpacity={0.7}
+                                    >
+                                        <Text style={styles.dropdownSelectorText}>
+                                            {editingAccount || "Select Account..."}
+                                        </Text>
+                                        <Feather name={showAccountSelector ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
+                                    </TouchableOpacity>
+                                    
+                                    {showAccountSelector && (
+                                        <View style={styles.dropdownListContainer}>
+                                            {ACCOUNT_OPTIONS.map((acc) => (
+                                                <TouchableOpacity
+                                                    key={acc}
+                                                    style={[
+                                                        styles.dropdownItem,
+                                                        editingAccount === acc && styles.dropdownItemActive
+                                                    ]}
+                                                    onPress={() => {
+                                                        setEditingAccount(acc);
+                                                        setShowAccountSelector(false);
+                                                    }}
+                                                    activeOpacity={0.7}
+                                                >
+                                                    <Text style={[
+                                                        styles.dropdownItemText,
+                                                        editingAccount === acc && styles.dropdownItemTextActive
+                                                    ]}>
+                                                        {acc}
+                                                     </Text>
+                                                 </TouchableOpacity>
+                                             ))}
+                                         </View>
+                                     )}
 
                                     <View style={styles.inlineEditActions}>
                                         <TouchableOpacity
@@ -626,6 +709,8 @@ const SmsInboxScreen = ({ navigation }) => {
                                                 setEditingNote(item.parsed.title);
                                                 setEditingCategory(item.parsed.category);
                                                 setEditingAccount(item.parsed.account);
+                                                setShowCategorySelector(false);
+                                                setShowAccountSelector(false);
                                             }}
                                             activeOpacity={0.7}
                                         >
@@ -929,7 +1014,59 @@ const styles = StyleSheet.create({
         fontSize: 11,
         color: '#FFFFFF',
         fontWeight: '800',
-    }
+    },
+    dropdownSelector: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 12,
+    },
+    dropdownSelectorText: {
+        fontSize: 13,
+        color: '#1E293B',
+        fontWeight: '600',
+    },
+    dropdownListContainer: {
+        backgroundColor: '#F8FAFC',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        borderRadius: 12,
+        padding: 8,
+        marginBottom: 12,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        gap: 6,
+    },
+    dropdownItem: {
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        borderRadius: 8,
+        backgroundColor: '#FFFFFF',
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        minWidth: '30%',
+        alignItems: 'center',
+        flexGrow: 1,
+    },
+    dropdownItemActive: {
+        backgroundColor: '#E6F8F0',
+        borderColor: '#2ABB8C',
+    },
+    dropdownItemText: {
+        fontSize: 11,
+        color: '#475569',
+        fontWeight: '600',
+    },
+    dropdownItemTextActive: {
+        color: '#2ABB8C',
+        fontWeight: '700',
+    },
 });
 
 export default SmsInboxScreen;
