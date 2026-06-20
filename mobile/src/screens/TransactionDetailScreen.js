@@ -3,76 +3,47 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, TouchableOpacity, Alert, ActivityIndicator, Dimensions, ScrollView, Modal, Animated, DeviceEventEmitter } from 'react-native';
 import { MaterialIcons, Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
 const { width } = Dimensions.get('window');
 
-const getCategoryStyles = (category) => {
-    const cat = category?.toLowerCase() || '';
+const CATEGORY_THEMES = {
+    'housing': { icon: 'home-outline', colors: ['#3B82F6', '#2563EB'], bg: '#E0F2FE', text: '#3B82F6' },
+    'housing/rent': { icon: 'home-city-outline', colors: ['#3B82F6', '#2563EB'], bg: '#E0F2FE', text: '#3B82F6' },
+    'home': { icon: 'home-outline', colors: ['#3B82F6', '#2563EB'], bg: '#E0F2FE', text: '#3B82F6' },
+    'food & dining': { icon: 'food-fork-drink', colors: ['#F59E0B', '#D97706'], bg: '#FEF3C7', text: '#D97706' },
+    'groceries': { icon: 'cart-outline', colors: ['#10B981', '#059669'], bg: '#D1FAE5', text: '#059669' },
+    'transportation': { icon: 'car-outline', colors: ['#8B5CF6', '#7C3AED'], bg: '#EDE9FE', text: '#7C3AED' },
+    'fuel': { icon: 'gas-station', colors: ['#F43F5E', '#E11D48'], bg: '#FFE4E6', text: '#E11D48' },
+    'travel': { icon: 'airplane', colors: ['#F97316', '#EA580C'], bg: '#FFEDD5', text: '#EA580C' },
+    'utilities': { icon: 'lightning-bolt-outline', colors: ['#0284C7', '#0369A1'], bg: '#E0F2FE', text: '#0369A1' },
+    'bills & utilities': { icon: 'receipt', colors: ['#0284C7', '#0369A1'], bg: '#E0F2FE', text: '#0369A1' },
+    'entertainment': { icon: 'movie-outline', colors: ['#EC4899', '#DB2777'], bg: '#FCE7F3', text: '#DB2777' },
+    'shopping': { icon: 'shopping-outline', colors: ['#14B8A6', '#0D9488'], bg: '#CCFBF1', text: '#0D9488' },
+    'health': { icon: 'hospital-box-outline', colors: ['#10B981', '#059669'], bg: '#D1FAE5', text: '#059669' },
+    'healthcare': { icon: 'hospital-box-outline', colors: ['#10B981', '#059669'], bg: '#D1FAE5', text: '#059669' },
+    'education': { icon: 'school-outline', colors: ['#EAB308', '#CA8A04'], bg: '#FEF9C3', text: '#CA8A04' },
+    'income': { icon: 'cash-multiple', colors: ['#22C55E', '#16A34A'], bg: '#E6F8F0', text: '#16A34A' },
+    'default': { icon: 'dots-horizontal', colors: ['#6B7280', '#4B5563'], bg: '#F3F4F6', text: '#4B5563' }
+};
 
-    // Income (Green)
-    if (cat.includes('income') || cat.includes('salary')) {
-        return { family: 'MaterialCommunityIcons', bg: '#F0FDF4', color: '#10B981', icon: 'bank-transfer-in' };
+const getCategoryTheme = (catName) => {
+    const key = (catName || '').toLowerCase();
+    for (const [k, v] of Object.entries(CATEGORY_THEMES)) {
+        if (key.includes(k) || k.includes(key)) return v;
     }
+    return CATEGORY_THEMES.default;
+};
 
-    // Food (Orange)
-    if (cat.includes('food') || cat.includes('din') || cat.includes('restaur')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFF7ED', color: '#F97316', icon: 'silverware-fork-knife' };
-    }
-
-    // Groceries (Amber)
-    if (cat.includes('grocer')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFFBEB', color: '#F59E0B', icon: 'cart-outline' };
-    }
-
-    // Housing (Indigo/Blue)
-    if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
-        return { family: 'MaterialCommunityIcons', bg: '#EEF2FF', color: '#4F46E5', icon: 'home-variant-outline' };
-    }
-
-    // Transportation (Red)
-    if (cat.includes('transport') || cat.includes('car') || cat.includes('taxi')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FEF2F2', color: '#EF4444', icon: 'car-side' };
-    }
-
-    // Fuel (Orange/Red)
-    if (cat.includes('fuel') || cat.includes('gas')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFF7ED', color: '#F97316', icon: 'gas-station' };
-    }
-
-    // Shopping (Rose/Pink)
-    if (cat.includes('shop') || cat.includes('cloth')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFF1F2', color: '#E11D48', icon: 'shopping-outline' };
-    }
-
-    // Utilities & Bills (Blue)
-    if (cat.includes('bill') || cat.includes('utilit') || cat.includes('phone')) {
-        return { family: 'MaterialCommunityIcons', bg: '#EFF6FF', color: '#2563EB', icon: 'receipt' };
-    }
-
-    // Entertainment (Cyan/Teal)
-    if (cat.includes('entertain') || cat.includes('mov') || cat.includes('game')) {
-        return { family: 'MaterialCommunityIcons', bg: '#F0FDFA', color: '#0D9488', icon: 'gamepad-variant-outline' };
-    }
-
-    // Health (Rose/Pink)
-    if (cat.includes('health') || cat.includes('med') || cat.includes('doctor')) {
-        return { family: 'MaterialCommunityIcons', bg: '#FFF1F2', color: '#E11D48', icon: 'medical-bag' };
-    }
-
-    // Education (Purple)
-    if (cat.includes('edu') || cat.includes('school')) {
-        return { family: 'MaterialCommunityIcons', bg: '#F5F3FF', color: '#7C3AED', icon: 'school-outline' };
-    }
-
-    // Savings & Investment (Sky)
-    if (cat.includes('save') || cat.includes('invest')) {
-        return { family: 'MaterialCommunityIcons', bg: '#F0F9FF', color: '#0EA5E9', icon: 'piggy-bank-outline' };
-    }
-
-    return { family: 'MaterialCommunityIcons', bg: '#F9FAFB', color: '#6B7280', icon: 'tag-outline' };
+const COLORS = {
+    primary: '#2ABB8C',
+    primaryLight: '#E6F8F0',
+    background: '#F7F6F2', // Warm Eggshell
+    card: '#FFFFFF',
+    text: '#1E232C',
+    textMuted: '#8391A1',
+    border: '#E8ECF4',
 };
 
 const TransactionDetailScreen = ({ route, navigation }) => {
@@ -104,15 +75,21 @@ const TransactionDetailScreen = ({ route, navigation }) => {
 
     const isExpense = transaction.type === 'expense' || (transaction.amount < 0);
     const absAmount = Math.abs(transaction.amount || 0);
-    const config = getCategoryStyles(transaction.category_name || transaction.category);
+    const theme = getCategoryTheme(transaction.category_name || transaction.category);
 
     const formatDate = (dateString) => {
         const date = new Date(dateString);
-        return date.toLocaleDateString('en-US', {
+        return date.toLocaleDateString('en-IN', {
             weekday: 'long',
             year: 'numeric',
             month: 'long',
-            day: 'numeric',
+            day: 'numeric'
+        });
+    };
+
+    const formatTime = (dateString) => {
+        const date = new Date(dateString);
+        return date.toLocaleTimeString('en-IN', {
             hour: '2-digit',
             minute: '2-digit'
         });
@@ -145,116 +122,101 @@ const TransactionDetailScreen = ({ route, navigation }) => {
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
                 >
-                    <Ionicons name="arrow-back" size={24} color="#1E232C" />
+                    <Ionicons name="arrow-back" size={22} color="#1E232C" />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Transaction Details</Text>
+                <Text style={styles.headerTitle}>Audit Trail</Text>
                 <View style={{ width: 40 }} />
             </View>
 
             <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-                {/* Receipt Card */}
+                {/* Premium Digital Receipt Card */}
                 <View style={styles.receiptContainer}>
-                    <LinearGradient
-                        colors={['#FFFFFF', '#F9FAFB']}
-                        style={styles.receiptCard}
-                    >
-                        {/* Top Notch Effect */}
-                        <View style={styles.receiptTopBorder} />
+                    <View style={styles.receiptCard}>
+                        {/* Interactive Category Colored Header Panel */}
+                        <LinearGradient
+                            colors={theme.colors}
+                            start={{ x: 0, y: 0 }}
+                            end={{ x: 1, y: 1 }}
+                            style={styles.gradientHeaderPanel}
+                        >
+                            <View style={styles.iconContainerSquircle}>
+                                <MaterialCommunityIcons name={theme.icon} size={28} color="#FFFFFF" />
+                            </View>
+                            <Text style={styles.receiptCategoryText}>
+                                {transaction.category_name || transaction.category || 'Other'}
+                            </Text>
+                            <Text style={styles.receiptHeadingTitle} numberOfLines={1}>
+                                {transaction.title || transaction.description || 'Transaction Log'}
+                            </Text>
+                        </LinearGradient>
 
-                        {/* Category Icon */}
-                        <View style={[styles.iconContainer, { backgroundColor: config.bg }]}>
-                            {config.family === 'MaterialCommunityIcons' ? (
-                                <MaterialCommunityIcons name={config.icon} size={32} color={config.color} />
-                            ) : config.family === 'Ionicons' ? (
-                                <Ionicons name={config.icon} size={32} color={config.color} />
-                            ) : (
-                                <Feather name={config.icon} size={32} color={config.color} />
-                            )}
+                        {/* Amount & Status Panel */}
+                        <View style={styles.amountPanel}>
+                            <Text style={styles.amountLabel}>TRANSACTION AMOUNT</Text>
+                            <Text style={[styles.amountValue, { color: isExpense ? '#1E232C' : '#10B981' }]}>
+                                {isExpense ? '-' : '+'}₹{absAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                            </Text>
+                            <View style={[styles.pillBadge, { backgroundColor: isExpense ? '#FFF1F2' : '#E6F8F0' }]}>
+                                <View style={[styles.statusDot, { backgroundColor: isExpense ? '#F43F5E' : '#10B981' }]} />
+                                <Text style={[styles.statusTextPill, { color: isExpense ? '#F43F5E' : '#10B981' }]}>
+                                    {isExpense ? 'Outflow Spent' : 'Inflow Deposited'}
+                                </Text>
+                            </View>
                         </View>
 
-                        <Text style={styles.categoryLabel}>
-                            {transaction.category_name || transaction.category || 'Other'}
-                        </Text>
-
-                        <Text style={[styles.amount, { color: isExpense ? '#1E232C' : '#2ABB8C' }]}>
-                            {isExpense ? '-' : '+'}₹{absAmount.toLocaleString('en-IN')}
-                        </Text>
-
-                        <Text style={styles.transactionTitle}>
-                            {transaction.title || transaction.description || 'No Description'}
-                        </Text>
-
-                        {/* Dashed Line Separator */}
-                        <View style={styles.dashedContainer}>
-                            {[...Array(20)].map((_, i) => (
-                                <View key={i} style={styles.dash} />
-                            ))}
-                        </View>
-
-                        {/* Details Grid */}
-                        <View style={styles.detailsGrid}>
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>DATE & TIME</Text>
-                                <Text style={styles.detailValue}>{formatDate(transaction.date)}</Text>
+                        {/* Bento Grid details */}
+                        <View style={styles.bentoDetailsGrid}>
+                            <View style={styles.bentoDetailBox}>
+                                <Text style={styles.detailBoxLabel}>DATE RECORDED</Text>
+                                <Text style={styles.detailBoxValue}>{formatDate(transaction.date)}</Text>
+                                <Text style={styles.detailBoxSub}>{formatTime(transaction.date)}</Text>
                             </View>
 
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>PAYMENT METHOD</Text>
-                                <Text style={styles.detailValue}>{transaction.account || 'Main Wallet'}</Text>
-                            </View>
-
-                            <View style={styles.detailItem}>
-                                <Text style={styles.detailLabel}>STATUS</Text>
-                                <View style={styles.statusRow}>
-                                    <View style={styles.statusDot} />
-                                    <Text style={styles.statusText}>Completed</Text>
-                                </View>
+                            <View style={styles.bentoDetailBox}>
+                                <Text style={styles.detailBoxLabel}>PAYMENT METHOD</Text>
+                                <Text style={styles.detailBoxValue}>{transaction.account || 'Primary Wallet'}</Text>
+                                <Text style={styles.detailBoxSub}>Digital Ledger Account</Text>
                             </View>
 
                             {transaction.notes ? (
-                                <View style={styles.detailItem}>
-                                    <Text style={styles.detailLabel}>NOTES</Text>
-                                    <Text style={styles.detailValue}>{transaction.notes}</Text>
+                                <View style={styles.bentoDetailNotesBox}>
+                                    <View style={styles.notesHeader}>
+                                        <Feather name="edit-3" size={14} color="#64748B" />
+                                        <Text style={styles.detailBoxLabel}>AUDITOR NOTES & MEMO</Text>
+                                    </View>
+                                    <Text style={styles.notesText}>{transaction.notes}</Text>
                                 </View>
                             ) : null}
                         </View>
-
-                        {/* Bottom Receipt Edge */}
-                        <View style={styles.receiptBottomBorder}>
-                            {[...Array(15)].map((_, i) => (
-                                <View key={i} style={styles.receiptZigZag} />
-                            ))}
-                        </View>
-                    </LinearGradient>
+                    </View>
                 </View>
 
-                {/* Actions */}
+                {/* Actions Panel */}
                 <View style={styles.actionRow}>
                     <TouchableOpacity
                         style={styles.editButton}
                         onPress={() => navigation.navigate('AddTransaction', { transaction })}
+                        activeOpacity={0.8}
                     >
                         <LinearGradient
                             colors={['#2ABB8C', '#23A67B']}
                             style={styles.gradientButton}
                         >
                             <Feather name="edit-2" size={18} color="#FFFFFF" />
-                            <Text style={styles.buttonText}>Edit Details</Text>
+                            <Text style={styles.buttonText}>Edit Transaction</Text>
                         </LinearGradient>
                     </TouchableOpacity>
 
                     <TouchableOpacity
-                        style={styles.deleteButton}
+                        style={styles.deleteButtonIcon}
                         onPress={handleDelete}
                         disabled={deleting}
+                        activeOpacity={0.8}
                     >
                         {deleting ? (
-                            <ActivityIndicator size="small" color="#FF3B30" />
+                            <ActivityIndicator size="small" color="#F43F5E" />
                         ) : (
-                            <>
-                                <Feather name="trash-2" size={18} color="#FF3B30" />
-                                <Text style={styles.deleteButtonText}>Delete</Text>
-                            </>
+                            <Feather name="trash-2" size={20} color="#F43F5E" />
                         )}
                     </TouchableOpacity>
                 </View>
@@ -270,12 +232,12 @@ const TransactionDetailScreen = ({ route, navigation }) => {
                 <View style={styles.modalOverlay}>
                     <Animated.View style={[styles.modalContent, { transform: [{ scale: scaleAnim }] }]}>
                         <View style={styles.modalIconContainer}>
-                            <Feather name="alert-triangle" size={36} color="#FF3B30" />
+                            <Feather name="alert-triangle" size={32} color="#F43F5E" />
                         </View>
 
-                        <Text style={styles.modalTitle}>Delete Transaction?</Text>
+                        <Text style={styles.modalTitle}>Delete Record?</Text>
                         <Text style={styles.modalMessage}>
-                            Are you sure you want to delete this transaction? This action cannot be undone.
+                            Are you absolutely sure you want to delete this transaction audit entry? This action cannot be reversed.
                         </Text>
 
                         <View style={styles.modalActions}>
@@ -309,28 +271,30 @@ const TransactionDetailScreen = ({ route, navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F6F8',
+        backgroundColor: COLORS.background,
     },
     header: {
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: 20,
-        paddingTop: 35,
-        paddingBottom: 15,
+        paddingTop: 16,
+        paddingBottom: 16,
         backgroundColor: '#FFFFFF',
+        borderBottomWidth: 1,
+        borderBottomColor: '#F1F5F9',
     },
     backButton: {
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: '#F8FAFC',
         justifyContent: 'center',
         alignItems: 'center',
     },
     headerTitle: {
-        fontSize: 18,
-        fontWeight: '700',
+        fontSize: 17,
+        fontWeight: '800',
         color: '#1E232C',
     },
     scrollContent: {
@@ -338,156 +302,176 @@ const styles = StyleSheet.create({
         paddingBottom: 40,
     },
     receiptContainer: {
-        marginBottom: 30,
-        shadowColor: '#000',
+        marginBottom: 24,
+        shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.1,
+        shadowOpacity: 0.05,
         shadowRadius: 20,
-        elevation: 10,
+        elevation: 4,
     },
     receiptCard: {
-        borderRadius: 24,
-        padding: 30,
-        alignItems: 'center',
+        backgroundColor: '#FFFFFF',
+        borderRadius: 28,
         overflow: 'hidden',
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
-    receiptTopBorder: {
-        position: 'absolute',
-        top: 0,
-        width: 80,
-        height: 4,
-        backgroundColor: '#E6E8EB',
-        borderBottomLeftRadius: 4,
-        borderBottomRightRadius: 4,
+    gradientHeaderPanel: {
+        padding: 24,
+        alignItems: 'center',
     },
-    iconContainer: {
-        width: 80,
-        height: 80,
-        borderRadius: 25,
+    iconContainerSquircle: {
+        width: 52,
+        height: 52,
+        borderRadius: 16,
+        backgroundColor: 'rgba(255, 255, 255, 0.2)',
         justifyContent: 'center',
         alignItems: 'center',
-        marginBottom: 15,
+        marginBottom: 12,
     },
-    categoryLabel: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: '#8E8E93',
+    receiptCategoryText: {
+        fontSize: 10,
+        fontWeight: '800',
+        color: 'rgba(255, 255, 255, 0.8)',
+        letterSpacing: 0.8,
         textTransform: 'uppercase',
-        letterSpacing: 1,
-        marginBottom: 10,
+        marginBottom: 4,
     },
-    amount: {
-        fontSize: 40,
-        fontWeight: '900',
-        letterSpacing: -1,
-        marginBottom: 10,
-    },
-    transactionTitle: {
+    receiptHeadingTitle: {
         fontSize: 18,
-        fontWeight: '700',
-        color: '#1E232C',
+        fontWeight: '800',
+        color: '#FFFFFF',
         textAlign: 'center',
-        marginBottom: 25,
     },
-    dashedContainer: {
-        flexDirection: 'row',
-        justifyContent: 'center',
+    amountPanel: {
         alignItems: 'center',
-        width: '100%',
-        marginBottom: 25,
+        paddingVertical: 24,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F1F5F9',
+        backgroundColor: '#FFFFFF',
     },
-    dash: {
-        width: 8,
-        height: 2,
-        backgroundColor: '#E6E8EB',
-        marginHorizontal: 3,
-    },
-    detailsGrid: {
-        width: '100%',
-    },
-    detailItem: {
-        marginBottom: 20,
-    },
-    detailLabel: {
-        fontSize: 11,
-        fontWeight: '700',
-        color: '#8E8E93',
+    amountLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#94A3B8',
         letterSpacing: 0.5,
         marginBottom: 6,
     },
-    detailValue: {
-        fontSize: 15,
-        fontWeight: '600',
-        color: '#1E232C',
+    amountValue: {
+        fontSize: 32,
+        fontWeight: '900',
+        letterSpacing: -0.5,
+        marginBottom: 10,
     },
-    statusRow: {
+    pillBadge: {
         flexDirection: 'row',
         alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 5,
+        borderRadius: 12,
+        gap: 6,
     },
     statusDot: {
-        width: 8,
-        height: 8,
-        borderRadius: 4,
-        backgroundColor: '#2ABB8C',
-        marginRight: 8,
+        width: 6,
+        height: 6,
+        borderRadius: 3,
     },
-    statusText: {
-        fontSize: 15,
-        fontWeight: '700',
-        color: '#2ABB8C',
+    statusTextPill: {
+        fontSize: 11,
+        fontWeight: '800',
     },
-    receiptBottomBorder: {
-        position: 'absolute',
-        bottom: -5,
+    bentoDetailsGrid: {
+        padding: 20,
+        backgroundColor: '#FCFCFB',
+        gap: 12,
+    },
+    bentoDetailBox: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#F1F5F9',
+    },
+    detailBoxLabel: {
+        fontSize: 9,
+        fontWeight: '800',
+        color: '#94A3B8',
+        letterSpacing: 0.5,
+        marginBottom: 6,
+    },
+    detailBoxValue: {
+        fontSize: 14,
+        fontWeight: '800',
+        color: '#1E293B',
+        marginBottom: 2,
+    },
+    detailBoxSub: {
+        fontSize: 11,
+        color: '#94A3B8',
+        fontWeight: '500',
+    },
+    bentoDetailNotesBox: {
+        backgroundColor: '#FFFBEB',
+        borderRadius: 16,
+        padding: 16,
+        borderWidth: 1,
+        borderColor: '#FEF3C7',
+    },
+    notesHeader: {
         flexDirection: 'row',
-        width: '120%',
+        alignItems: 'center',
+        gap: 6,
+        marginBottom: 6,
     },
-    receiptZigZag: {
-        width: 25,
-        height: 25,
-        backgroundColor: '#F5F6F8',
-        transform: [{ rotate: '45deg' }],
-        marginHorizontal: -5,
+    notesText: {
+        fontSize: 13,
+        fontWeight: '600',
+        color: '#D97706',
+        lineHeight: 18,
     },
     actionRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        gap: 15,
+        gap: 12,
+        marginTop: 8,
     },
     editButton: {
-        flex: 2,
-        height: 56,
-        borderRadius: 16,
+        flex: 1,
+        height: 54,
+        borderRadius: 18,
         overflow: 'hidden',
+        shadowColor: '#2ABB8C',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.15,
+        shadowRadius: 10,
+        elevation: 3,
     },
     gradientButton: {
         flex: 1,
         flexDirection: 'row',
         justifyContent: 'center',
         alignItems: 'center',
-        gap: 10,
+        gap: 8,
     },
     buttonText: {
         color: '#FFFFFF',
         fontSize: 16,
-        fontWeight: '700',
+        fontWeight: '800',
     },
-    deleteButton: {
-        flex: 1,
-        height: 56,
-        borderRadius: 16,
-        backgroundColor: '#FFF1F0',
-        flexDirection: 'row',
+    deleteButtonIcon: {
+        width: 54,
+        height: 54,
+        borderRadius: 18,
+        backgroundColor: '#FFF1F2',
         justifyContent: 'center',
         alignItems: 'center',
-        gap: 8,
         borderWidth: 1,
-        borderColor: '#FFE4E2',
-    },
-    deleteButtonText: {
-        color: '#FF3B30',
-        fontSize: 16,
-        fontWeight: '700',
+        borderColor: '#FFE4E6',
+        shadowColor: '#F43F5E',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.05,
+        shadowRadius: 10,
+        elevation: 1,
     },
     centerContainer: {
         flex: 1,
@@ -495,13 +479,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     errorText: {
-        fontSize: 16,
-        color: '#8E8E93',
+        fontSize: 15,
+        color: '#94A3B8',
+        fontWeight: '600',
     },
-    // Modal Styles
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(0, 0, 0, 0.4)',
+        backgroundColor: 'rgba(15, 23, 42, 0.3)',
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -511,64 +495,66 @@ const styles = StyleSheet.create({
         borderRadius: 24,
         padding: 24,
         alignItems: 'center',
-        shadowColor: '#000',
+        shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 10 },
-        shadowOpacity: 0.15,
+        shadowOpacity: 0.1,
         shadowRadius: 20,
-        elevation: 10,
+        elevation: 6,
+        borderWidth: 1,
+        borderColor: COLORS.border,
     },
     modalIconContainer: {
-        width: 70,
-        height: 70,
-        borderRadius: 35,
-        backgroundColor: '#FFF1F0',
+        width: 60,
+        height: 60,
+        borderRadius: 20,
+        backgroundColor: '#FFF1F2',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 16,
     },
     modalTitle: {
-        fontSize: 20,
-        fontWeight: '700',
-        color: '#1E232C',
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1E293B',
         marginBottom: 8,
     },
     modalMessage: {
-        fontSize: 14,
-        color: '#8E8E93',
+        fontSize: 13,
+        color: '#64748B',
         textAlign: 'center',
-        lineHeight: 20,
-        marginBottom: 24,
+        lineHeight: 18,
+        marginBottom: 20,
     },
     modalActions: {
         flexDirection: 'row',
-        gap: 12,
+        gap: 10,
         width: '100%',
     },
     modalCancelButton: {
         flex: 1,
-        height: 48,
+        height: 46,
         borderRadius: 12,
-        backgroundColor: '#F5F6F8',
+        backgroundColor: '#F1F5F9',
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalCancelText: {
-        color: '#8E8E93',
-        fontWeight: '600',
-        fontSize: 16,
+        color: '#64748B',
+        fontWeight: '800',
+        fontSize: 14,
     },
     modalDeleteButton: {
         flex: 1,
-        height: 48,
+        height: 46,
         borderRadius: 12,
-        backgroundColor: '#FF3B30',
+        backgroundColor: '#F43F5E',
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalDeleteText: {
         color: '#FFFFFF',
-        fontWeight: '600',
-        fontSize: 16,
+        fontWeight: '800',
+        fontSize: 14,
     }
 });
 

@@ -582,7 +582,7 @@ const BudgetPlanningScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F9FF',
+        backgroundColor: '#F7F6F2', // Warm Eggshell matching the rest of the application
     },
     header: {
         backgroundColor: '#FFFFFF',

@@ -4,6 +4,7 @@ import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Text as SvgText, G } from 'react-native-svg';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
+import Skeleton from '../components/Skeleton';
 
 // Sky Blue Theme Defines
 const COLORS = {
@@ -25,6 +26,47 @@ const COLORS = {
     heroBorder: '#E0EEFC'
 };
 const SPACING = { sm: 8, md: 16, lg: 20, xl: 24, xxl: 32 };
+
+const InsightsSkeleton = () => {
+    return (
+        <ScrollView style={{ flex: 1, padding: SPACING.md }} showsVerticalScrollIndicator={false}>
+            {/* Health Score Card Skeleton */}
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: '#EFF6FF', marginBottom: 20, alignItems: 'center' }}>
+                <Skeleton width={160} height={16} style={{ marginBottom: 20 }} />
+                
+                {/* SVG Circle Placeholder */}
+                <View style={{ justifyContent: 'center', alignItems: 'center', marginBottom: 20 }}>
+                    <Skeleton width={140} height={140} borderRadius={70} />
+                </View>
+                
+                <Skeleton width="90%" height={14} style={{ marginBottom: 8 }} />
+                <Skeleton width="60%" height={14} style={{ marginBottom: 16 }} />
+                
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Skeleton width={100} height={28} borderRadius={14} />
+                    <Skeleton width={120} height={28} borderRadius={14} />
+                </View>
+            </View>
+
+            {/* Smart Recommendations Section Header */}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12, marginBottom: 12 }}>
+                <Skeleton width={150} height={20} />
+            </View>
+
+            {/* Smart Recommendations Cards */}
+            {[1, 2, 3].map(i => (
+                <View key={i} style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#EFF6FF', marginBottom: 14, flexDirection: 'row', alignItems: 'flex-start' }}>
+                    <Skeleton width={36} height={36} borderRadius={18} style={{ marginRight: 12 }} />
+                    <View style={{ flex: 1 }}>
+                        <Skeleton width="40%" height={14} style={{ marginBottom: 8 }} />
+                        <Skeleton width="95%" height={12} style={{ marginBottom: 6 }} />
+                        <Skeleton width="85%" height={12} />
+                    </View>
+                </View>
+            ))}
+        </ScrollView>
+    );
+};
 
 const InsightsScreen = ({ navigation }) => {
     const { user } = useAuth();
@@ -59,8 +101,18 @@ const InsightsScreen = ({ navigation }) => {
 
     if (loading && !refreshing) {
         return (
-            <SafeAreaView style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+            <SafeAreaView style={styles.container}>
+                {/* Header */}
+                <View style={styles.header}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.headerIconBtn}>
+                        <Feather name="arrow-left" size={20} color={COLORS.text} />
+                    </TouchableOpacity>
+                    <Text style={styles.headerTitle}>AI Insights</Text>
+                    <TouchableOpacity style={styles.headerIconBtn}>
+                        <Feather name="aperture" size={20} color={COLORS.text} />
+                    </TouchableOpacity>
+                </View>
+                <InsightsSkeleton />
             </SafeAreaView>
         );
     }

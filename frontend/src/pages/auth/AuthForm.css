@@ -249,3 +249,33 @@
   transform: none;
   box-shadow: none;
 }
+
+.apk-download-wrapper {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  justify-content: center;
+}
+
+.apk-download-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #2e7d32; /* Beautiful Android green */
+  color: #ffffff;
+  padding: 0.75rem 1.5rem;
+  border-radius: 50px;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 10px rgba(46, 125, 50, 0.25);
+}
+
+.apk-download-link:hover {
+  background-color: #1b5e20;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 15px rgba(46, 125, 50, 0.35);
+  color: #ffffff;
+}

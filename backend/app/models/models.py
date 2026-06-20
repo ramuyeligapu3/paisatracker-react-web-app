@@ -4,7 +4,7 @@ from typing import Optional
 
 from dotenv import load_dotenv
 from motor.motor_asyncio import AsyncIOMotorClient
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field
 from beanie import Document, init_beanie, Link
 from pymongo import IndexModel, ASCENDING, DESCENDING
 
@@ -19,6 +19,7 @@ class UserModel(Document):
     currency: Optional[str] = "INR"
     email_digest: Optional[bool] = True
     role: str = "user"  # "user" or "admin"
+    fcm_tokens: Optional[list[str]] = []
 
     class Settings:
         name = "users"
@@ -95,6 +96,31 @@ class RecurringTransactionModel(Document):
         ]
 
 
+class NotificationModel(Document):
+    user_id: Link[UserModel]
+    title: str
+    body: str
+    is_read: bool = False
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    type: str = "general"  # "general", "transaction", "budget", "system"
+
+    class Settings:
+        name = "notifications"
+        indexes = [
+            IndexModel([("user_id", ASCENDING)]),
+            IndexModel([("created_at", DESCENDING)]),
+            IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)])
+        ]
+
+
+class AppSettingsModel(Document):
+    key: str = "global"
+    apk_url: Optional[str] = None
+
+    class Settings:
+        name = "app_settings"
+
+
 # ✅ Register Beanie models
 document_models = [
     UserModel,
@@ -102,4 +128,6 @@ document_models = [
     BudgetModel,
     SavingsGoalModel,
     RecurringTransactionModel,
+    NotificationModel,
+    AppSettingsModel,
 ]

@@ -103,9 +103,26 @@ class TransactionService:
         return combined
 
     async def get_accounts(self, user_id: str) -> list:
-        used = await self.repo.get_distinct_accounts(user_id)
-        combined = list(dict.fromkeys(self.DEFAULT_ACCOUNTS + [a for a in used if a and a not in self.DEFAULT_ACCOUNTS]))
-        return combined
+        aggregated = await self.repo.get_accounts_with_balances(user_id)
+        
+        # Build mapping of balances, initialized with default accounts
+        balances = {acc: 0.0 for acc in self.DEFAULT_ACCOUNTS}
+        
+        for item in aggregated:
+            name = item.get("name") or "Other"
+            balance = item.get("balance") or 0.0
+            balances[name] = balance
+            
+        # Define sort priority
+        def get_sort_key(acc_name):
+            try:
+                return self.DEFAULT_ACCOUNTS.index(acc_name)
+            except ValueError:
+                return len(self.DEFAULT_ACCOUNTS)
+                
+        result = [{"name": name, "balance": balance} for name, balance in balances.items()]
+        result.sort(key=lambda x: (get_sort_key(x["name"]), x["name"]))
+        return result
 
     async def get_app_stats(self, user_id: str):
         return await self.repo.get_app_stats(user_id)

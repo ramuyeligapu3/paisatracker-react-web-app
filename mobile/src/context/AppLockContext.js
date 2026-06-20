@@ -73,19 +73,23 @@ export const AppLockProvider = ({ children }) => {
 
         const subscription = AppState.addEventListener('change', async (nextState) => {
             const wasActive = appState.current === 'active';
-            const isNowBackground = nextState === 'background' || nextState === 'inactive';
+            // ✅ Only treat true 'background' as a real background event.
+            // 'inactive' is triggered by system dialogs (permission prompts, alerts,
+            // incoming calls) — locking on 'inactive' causes the app to appear to
+            // "go back" when SMS/notification permission dialogs appear.
+            const isNowTrueBackground = nextState === 'background';
             const isNowActive = nextState === 'active';
 
-            if (wasActive && isNowBackground) {
-                // App went to background — record time
+            if (wasActive && isNowTrueBackground) {
+                // App truly went to background — record time
                 backgroundTime.current = Date.now();
             }
 
-            if (isNowActive && appState.current !== 'active') {
-                // App came back to foreground
+            if (isNowActive && appState.current === 'background') {
+                // App came back from a REAL background (not just a dialog)
                 const elapsed = backgroundTime.current
                     ? (Date.now() - backgroundTime.current) / 1000
-                    : 999;
+                    : 0;
 
                 if (elapsed >= LOCK_AFTER_SECONDS && biometricAvailable) {
                     setIsLocked(true);

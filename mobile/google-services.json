@@ -1,0 +1,29 @@
+{
+    "project_info": {
+        "project_number": "965463876379",
+        "project_id": "paisaatracker-b4be4",
+        "storage_bucket": "paisaatracker-b4be4.firebasestorage.app"
+    },
+    "client": [
+        {
+            "client_info": {
+                "mobilesdk_app_id": "1:965463876379:android:4953ba05f73bffdf4a29be",
+                "android_client_info": {
+                    "package_name": "com.paisaatracker"
+                }
+            },
+            "oauth_client": [],
+            "api_key": [
+                {
+                    "current_key": "AIzaSyDSc0YQBBgI50r8R3FtaM0STmoaK4vyTvE"
+                }
+            ],
+            "services": {
+                "appinvite_service": {
+                    "other_platform_oauth_client": []
+                }
+            }
+        }
+    ],
+    "configuration_version": "1"
+}

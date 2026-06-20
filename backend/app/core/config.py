@@ -5,11 +5,13 @@ from pydantic import Field
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",
-        case_sensitive=True
+        case_sensitive=True,
+        extra="ignore"
     )
 
     APP_NAME: str = "Paisaatracker"
     DATABASE_URL: str = Field(..., description="MongoDB connection string")
+    FIREBASE_CREDENTIALS_JSON: str = Field("", description="Firebase Admin SDK service account key JSON")
 
     MAIL_HOST: str = Field("smtp.gmail.com")
     MAIL_PORT: int = Field(587,description="Port to send emails from")

@@ -1,9 +1,9 @@
 // frontend/src/pages/auth/AuthForm.jsx
-import { MdOutlineEmail, MdOutlineLock, MdOutlinePerson, MdVisibility, MdVisibilityOff } from 'react-icons/md';
+import { MdOutlineEmail, MdOutlineLock, MdOutlinePerson, MdVisibility, MdVisibilityOff, MdAndroid } from 'react-icons/md';
 import React, { useState, useEffect } from 'react';
 import './AuthForm.css';
 import Toast from '../../components/Toast';
-import { login, signup, forgotPassword, googleLogin as apiGoogleLogin } from '../../apis/authApi';
+import { login, signup, forgotPassword, googleLogin as apiGoogleLogin, getApkUrl } from '../../apis/authApi';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { GoogleLogin } from '@react-oauth/google';
@@ -15,6 +15,7 @@ const AuthForm = ({ view, onSwitchView }) => {
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
+  const [apkUrl, setApkUrl] = useState(null);
 
   const navigate = useNavigate();
   const { login: authLogin } = useAuth();
@@ -22,6 +23,20 @@ const AuthForm = ({ view, onSwitchView }) => {
   useEffect(() => {
     setErrors({});
   }, [view]);
+
+  useEffect(() => {
+    const fetchApk = async () => {
+      try {
+        const res = await getApkUrl();
+        if (res.success && res.apk_url) {
+          setApkUrl(res.apk_url);
+        }
+      } catch (err) {
+        console.error('Failed to fetch APK URL:', err);
+      }
+    };
+    fetchApk();
+  }, []);
 
   const togglePasswordVisibility = () => setShowPassword((prev) => !prev);
 
@@ -233,6 +248,15 @@ const AuthForm = ({ view, onSwitchView }) => {
         )}
       </div>
 
+      {apkUrl && (
+        <div className="apk-download-wrapper">
+          <a href={apkUrl} target="_blank" rel="noopener noreferrer" className="apk-download-link">
+            <MdAndroid size={20} style={{ marginRight: '8px' }} />
+            Download Android App (APK)
+          </a>
+        </div>
+      )}
+      
       <Toast show={toast.show} message={toast.message} type={toast.type} />
     </div>
   );

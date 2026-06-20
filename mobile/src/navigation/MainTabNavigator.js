@@ -9,6 +9,7 @@ import DashboardScreen from '../screens/DashboardScreen';
 import ChartsScreen from '../screens/ChartsScreen';
 import BudgetPlanningScreen from '../screens/BudgetPlanningScreen';
 import TransactionListScreen from '../screens/TransactionListScreen';
+import WalletsScreen from '../screens/WalletsScreen';
 
 const Tab = createBottomTabNavigator();
 
@@ -72,7 +73,7 @@ const MainTabNavigator = ({ navigation }) => {
             />
             <Tab.Screen
                 name="WalletTab"
-                component={BudgetPlanningScreen}
+                component={WalletsScreen}
                 options={{
                     tabBarLabel: 'Wallet',
                     tabBarIcon: ({ color, size }) => (

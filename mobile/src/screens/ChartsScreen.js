@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, RefreshControl, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, ActivityIndicator, Dimensions, RefreshControl, TouchableOpacity, FlatList, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { G, Path, Circle, Text as SvgText, Defs, LinearGradient, Stop, Rect } from 'react-native-svg';
-import * as d3Shape from 'd3-shape';
 import ChartsSkeleton from '../components/ChartsSkeleton';
 
 const { width } = Dimensions.get('window');
@@ -101,6 +100,39 @@ const ChartsScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [dataUpdating, setDataUpdating] = useState(false);
+
+    // Transactions Detail Modal States
+    const [selectedDetailCategory, setSelectedDetailCategory] = useState(null);
+    const [isDetailModalVisible, setIsDetailModalVisible] = useState(false);
+    const [detailTransactions, setDetailTransactions] = useState([]);
+    const [detailTransactionsLoading, setDetailTransactionsLoading] = useState(false);
+
+    const fetchCategoryTransactions = async (categoryName) => {
+        if (!user) return;
+        try {
+            setDetailTransactionsLoading(true);
+            const userId = await user;
+            const params = {
+                user_id: userId,
+                category: categoryName,
+                limit: 50
+            };
+            const res = await api.get('/api/transactions', { params });
+            const responseData = res.data.data || res.data;
+            const txs = Array.isArray(responseData.transactions) ? responseData.transactions : [];
+            setDetailTransactions(txs);
+        } catch (error) {
+            console.error('[Category Details Fetch Error]:', error.message);
+        } finally {
+            setDetailTransactionsLoading(false);
+        }
+    };
+
+    const handleCategoryClick = (categoryName) => {
+        setSelectedDetailCategory(categoryName);
+        setIsDetailModalVisible(true);
+        fetchCategoryTransactions(categoryName);
+    };
 
     // UI State
     const [timeFilter, setTimeFilter] = useState('Month');
@@ -293,6 +325,9 @@ const ChartsScreen = ({ navigation }) => {
                         <CategoryDonutAndList
                             pieData={pieData}
                             totalSpent={totalSpent}
+                            navigation={navigation}
+                            timeFilter={timeFilter}
+                            selectedDate={selectedDate}
                         />
 
                         <HighlightsCard
@@ -332,6 +367,87 @@ const ChartsScreen = ({ navigation }) => {
                     </View>
                 )}
             </View>
+
+            {/* Category Transaction Details Bottom-Sheet Modal */}
+            <Modal
+                visible={isDetailModalVisible}
+                animationType="slide"
+                transparent={true}
+                onRequestClose={() => setIsDetailModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        {/* Drag Handle Indicator */}
+                        <View style={styles.dragHandle} />
+
+                        {/* Modal Header */}
+                        <View style={styles.modalHeader}>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <View style={[styles.modalCatIconBg, { backgroundColor: getCategoryIcon(selectedDetailCategory || '').bg }]}>
+                                    <MaterialCommunityIcons 
+                                        name={getCategoryIcon(selectedDetailCategory || '').icon} 
+                                        size={22} 
+                                        color={getCategoryIcon(selectedDetailCategory || '').color} 
+                                    />
+                                </View>
+                                <View style={{ marginLeft: 12 }}>
+                                    <Text style={styles.modalTitle}>{selectedDetailCategory || 'Category'} Details</Text>
+                                    <Text style={styles.modalSubtitle}>Audit trails for current period</Text>
+                                </View>
+                            </View>
+                            <TouchableOpacity 
+                                onPress={() => setIsDetailModalVisible(false)}
+                                style={styles.modalCloseBtn}
+                            >
+                                <Feather name="x" size={20} color={COLORS.text} />
+                            </TouchableOpacity>
+                        </View>
+
+                        {/* Transactions List */}
+                        {detailTransactionsLoading ? (
+                            <View style={styles.modalLoadingContainer}>
+                                <ActivityIndicator size="large" color={COLORS.primary} />
+                                <Text style={styles.modalLoadingText}>Analyzing audit logs...</Text>
+                            </View>
+                        ) : detailTransactions.length === 0 ? (
+                            <View style={styles.modalEmptyContainer}>
+                                <Feather name="file-text" size={48} color={COLORS.textMuted} style={{ marginBottom: 12 }} />
+                                <Text style={styles.modalEmptyText}>No transactions found for this category.</Text>
+                            </View>
+                        ) : (
+                            <FlatList
+                                data={detailTransactions}
+                                keyExtractor={(item, index) => `${item.id}-${index}`}
+                                contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 40 }}
+                                showsVerticalScrollIndicator={false}
+                                renderItem={({ item }) => {
+                                    const isIncome = item.type === 'income' || item.amount > 0;
+                                    const absAmount = Math.abs(item.amount || 0);
+                                    return (
+                                        <View style={styles.modalTxCard}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={styles.modalTxTitle} numberOfLines={1}>
+                                                    {item.title || item.description || 'Transaction'}
+                                                </Text>
+                                                <Text style={styles.modalTxDate}>
+                                                    {new Date(item.date).toLocaleDateString('en-IN', { 
+                                                        month: 'short', 
+                                                        day: 'numeric',
+                                                        year: 'numeric'
+                                                    })}
+                                                </Text>
+                                            </View>
+                                            <Text style={[styles.modalTxAmount, { color: isIncome ? '#10B981' : COLORS.text }]}>
+                                                {isIncome ? '+' : '-'}₹{absAmount.toLocaleString('en-IN')}
+                                            </Text>
+                                        </View>
+                                    );
+                                }}
+                            />
+                        )}
+                    </View>
+                </View>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -775,40 +891,78 @@ const WeeklyBarChart = ({ timeFilter, selectedDate, setSelectedDate, totalSpent,
     );
 };
 
-const CategoryDonutAndList = ({ pieData, totalSpent }) => {
-    const pieSize = 130;
-    const pieRadius = pieSize / 2;
-    const innerRadius = pieRadius - 18;
+const getDateRangeForInterval = (filter, anchorDateStr) => {
+    const anchor = new Date(anchorDateStr);
+    let start = new Date(anchor);
+    let end = new Date(anchor);
 
-    const validPieData = pieData.map(d => ({ ...d, value: isNaN(d.value) ? 0 : d.value }));
-    const arcs = d3Shape.pie().value((item) => item.value)(validPieData);
+    if (filter === 'Day') {
+        start.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
+    } else if (filter === 'Week') {
+        start.setHours(0, 0, 0, 0);
+        end.setDate(start.getDate() + 6);
+        end.setHours(23, 59, 59, 999);
+    } else if (filter === 'Month') {
+        start.setDate(1);
+        start.setHours(0, 0, 0, 0);
+        end = new Date(start.getFullYear(), start.getMonth() + 1, 0);
+        end.setHours(23, 59, 59, 999);
+    } else if (filter === 'Year') {
+        start.setMonth(0, 1);
+        start.setHours(0, 0, 0, 0);
+        end = new Date(start.getFullYear(), 11, 31);
+        end.setHours(23, 59, 59, 999);
+    }
+
+    return {
+        startDate: start.toISOString(),
+        endDate: end.toISOString()
+    };
+};
+
+const CategoryDonutAndList = ({ pieData, totalSpent, navigation, timeFilter, selectedDate }) => {
+    // Math to compute Donut segments using native react-native-svg
+    const radius = 35;
+    const strokeWidth = 10;
+    const circumference = 2 * Math.PI * radius;
+    let accumulatedPercentage = 0;
 
     return (
         <View style={{ marginBottom: 24 }}>
             <View style={styles.sectionHeaderRow}>
-                <Text style={styles.sectionHeader}>Category Breakdown</Text>
+                <View>
+                    <Text style={styles.sectionHeader}>Category Breakdown</Text>
+                    <Text style={{ fontSize: 11, color: COLORS.textMuted, marginTop: 2, fontWeight: '500' }}>Tap category to audit transactions</Text>
+                </View>
                 <TouchableOpacity><Text style={styles.seeAllText}>See All</Text></TouchableOpacity>
             </View>
 
             <View style={styles.donutCard}>
                 <View style={styles.donutTopSection}>
                     <View style={styles.donutWrapper}>
-                        {validPieData.length > 0 ? (
-                            <View style={{ width: pieSize, height: pieSize }}>
-                                <Svg width={pieSize} height={pieSize} viewBox={`0 0 ${pieSize} ${pieSize}`}>
-                                    <G x={pieRadius} y={pieRadius}>
-                                        {arcs.map((arc, index) => {
-                                            const arcGenerator = d3Shape.arc()
-                                                .outerRadius(pieRadius)
-                                                .innerRadius(innerRadius)
-                                                .padAngle(0.02)
-                                                .cornerRadius(0);
-
+                        {pieData.length > 0 ? (
+                            <View style={{ width: 120, height: 120, justifyContent: 'center', alignItems: 'center' }}>
+                                <Svg width={120} height={120} viewBox="0 0 100 100">
+                                    <G transform="rotate(-90 50 50)">
+                                        <Circle cx="50" cy="50" r={radius} fill="transparent" stroke="#F3F4F6" strokeWidth={strokeWidth} />
+                                        {pieData.map((item, index) => {
+                                            const strokeDashoffset = circumference - (item.percentage / 100) * circumference;
+                                            const rotation = (accumulatedPercentage / 100) * 360;
+                                            accumulatedPercentage += item.percentage;
                                             return (
-                                                <Path
+                                                <Circle
                                                     key={`arc-${index}`}
-                                                    d={arcGenerator(arc) || ''}
-                                                    fill={pieData[index]?.color || '#CCC'}
+                                                    cx="50"
+                                                    cy="50"
+                                                    r={radius}
+                                                    fill="transparent"
+                                                    stroke={item.color}
+                                                    strokeWidth={strokeWidth}
+                                                    strokeDasharray={circumference}
+                                                    strokeDashoffset={strokeDashoffset}
+                                                    strokeLinecap="round"
+                                                    transform={`rotate(${rotation} 50 50)`}
                                                 />
                                             );
                                         })}
@@ -816,21 +970,17 @@ const CategoryDonutAndList = ({ pieData, totalSpent }) => {
                                 </Svg>
                                 <View style={{
                                     position: 'absolute',
-                                    top: 0,
-                                    left: 0,
-                                    width: '100%',
-                                    height: '100%',
                                     justifyContent: 'center',
                                     alignItems: 'center'
                                 }}>
-                                    <Text style={{ fontSize: 10, color: COLORS.textMuted, fontWeight: 'bold', marginBottom: 2 }}>TOTAL</Text>
-                                    <Text style={{ fontSize: 14, color: COLORS.text, fontWeight: 'bold' }}>
+                                    <Text style={{ fontSize: 9, color: COLORS.textMuted, fontWeight: 'bold' }}>TOTAL</Text>
+                                    <Text style={{ fontSize: 13, color: COLORS.text, fontWeight: 'bold', marginTop: 2 }}>
                                         ₹{totalSpent >= 1000 ? (totalSpent / 1000).toFixed(1) + 'k' : totalSpent}
                                     </Text>
                                 </View>
                             </View>
                         ) : (
-                            <View style={[styles.donutPlaceholder, { width: pieSize, height: pieSize, borderRadius: pieRadius }]} />
+                            <View style={[styles.donutPlaceholder, { width: 120, height: 120, borderRadius: 60 }]} />
                         )}
                     </View>
 
@@ -851,7 +1001,38 @@ const CategoryDonutAndList = ({ pieData, totalSpent }) => {
                     {pieData.map((item, index) => {
                         const iconData = getCategoryIcon(item.name);
                         return (
-                            <View key={`cat-${index}`} style={styles.categoryRow}>
+                            <TouchableOpacity
+                                key={`cat-${index}`}
+                                style={styles.categoryRow}
+                                onPress={() => {
+                                    if (navigation) {
+                                        const range = getDateRangeForInterval(timeFilter, selectedDate);
+                                        let label = '';
+                                        const anchor = new Date(selectedDate);
+                                        if (timeFilter === 'Day') {
+                                            label = anchor.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+                                        } else if (timeFilter === 'Week') {
+                                            const next = new Date(anchor);
+                                            next.setDate(anchor.getDate() + 6);
+                                            label = `${anchor.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} - ${next.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+                                        } else if (timeFilter === 'Month') {
+                                            label = anchor.toLocaleDateString(undefined, { year: 'numeric', month: 'long' });
+                                        } else if (timeFilter === 'Year') {
+                                            label = anchor.toLocaleDateString(undefined, { year: 'numeric' });
+                                        }
+
+                                        navigation.navigate('CategoryDetail', { 
+                                            category: item.name, 
+                                            amount: item.value, 
+                                            percentage: item.percentage,
+                                            startDate: range.startDate,
+                                            endDate: range.endDate,
+                                            periodLabel: label
+                                        });
+                                    }
+                                }}
+                                activeOpacity={0.7}
+                            >
                                 <View style={[styles.categoryIconBg, { backgroundColor: iconData.bg }]} >
                                     <MaterialCommunityIcons name={iconData.icon} size={22} color={iconData.color} />
                                 </View>
@@ -859,11 +1040,14 @@ const CategoryDonutAndList = ({ pieData, totalSpent }) => {
                                     <Text style={styles.categoryName}>{item.name}</Text>
                                     <Text style={styles.categorySubtext}>Expenses for {item.name.toLowerCase()}</Text>
                                 </View>
-                                <View style={styles.categoryValues}>
-                                    <Text style={styles.categoryAmount}>-₹{item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
-                                    <Text style={styles.categorySubPercent}>{item.percentage}%</Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                                    <View style={styles.categoryValues}>
+                                        <Text style={styles.categoryAmount}>-₹{item.value.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                                        <Text style={styles.categorySubPercent}>{item.percentage}%</Text>
+                                    </View>
+                                    <Feather name="chevron-right" size={16} color="#CBD5E1" />
                                 </View>
-                            </View>
+                            </TouchableOpacity>
                         );
                     })}
                     {pieData.length === 0 && (
@@ -1348,6 +1532,112 @@ const styles = StyleSheet.create({
     barLabel: {
         fontSize: 10,
         textAlign: 'center',
+    },
+    // Category Details Modal Styles
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.45)', // Soft dark overlay
+        justifyContent: 'flex-end',
+    },
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderTopLeftRadius: 32,
+        borderTopRightRadius: 32,
+        maxHeight: '80%',
+        minHeight: '50%',
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: -10 },
+        shadowOpacity: 0.1,
+        shadowRadius: 20,
+        elevation: 10,
+    },
+    dragHandle: {
+        width: 40,
+        height: 5,
+        backgroundColor: '#E2E8F0',
+        borderRadius: 3,
+        alignSelf: 'center',
+        marginTop: 12,
+    },
+    modalHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingHorizontal: 24,
+        paddingTop: 16,
+        paddingBottom: 20,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F1F5F9',
+    },
+    modalCatIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: 14,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1E293B',
+    },
+    modalSubtitle: {
+        fontSize: 12,
+        color: '#64748B',
+        fontWeight: '500',
+        marginTop: 2,
+    },
+    modalCloseBtn: {
+        width: 36,
+        height: 36,
+        borderRadius: 18,
+        backgroundColor: '#F1F5F9',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalLoadingContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+    },
+    modalLoadingText: {
+        marginTop: 16,
+        fontSize: 14,
+        color: '#64748B',
+        fontWeight: '600',
+    },
+    modalEmptyContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+        paddingVertical: 60,
+    },
+    modalEmptyText: {
+        fontSize: 14,
+        color: '#64748B',
+        fontWeight: '500',
+    },
+    modalTxCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingVertical: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F8FAFC',
+    },
+    modalTxTitle: {
+        fontSize: 15,
+        fontWeight: '700',
+        color: '#1E293B',
+        marginBottom: 4,
+    },
+    modalTxDate: {
+        fontSize: 12,
+        color: '#94A3B8',
+        fontWeight: '500',
+    },
+    modalTxAmount: {
+        fontSize: 15,
+        fontWeight: '800',
     },
 });
 

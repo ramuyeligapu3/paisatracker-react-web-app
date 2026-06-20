@@ -1,13 +1,59 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
     View, Text, StyleSheet, SafeAreaView, ScrollView,
-    TouchableOpacity, ActivityIndicator, Dimensions, Modal, TextInput, KeyboardAvoidingView, Platform, Alert
+    TouchableOpacity, ActivityIndicator, Dimensions, Modal, TextInput, KeyboardAvoidingView, Platform, Alert,
+    DeviceEventEmitter
 } from 'react-native';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import api from '../api/api';
+import BudgetSkeleton from '../components/BudgetSkeleton';
 
 const { width } = Dimensions.get('window');
+
+const getCategoryStyles = (category) => {
+    const cat = category?.toLowerCase() || '';
+    if (cat.includes('food') || cat.includes('dining') || cat.includes('restaurant')) {
+        return { bg: '#FEF3C7', fg: '#F59E0B', icon: 'food-fork-drink' };
+    }
+    if (cat.includes('grocer')) {
+        return { bg: '#ECFCCB', fg: '#84CC16', icon: 'cart-outline' };
+    }
+    if (cat.includes('hous') || cat.includes('rent') || cat.includes('home')) {
+        return { bg: '#DBEAFE', fg: '#3B82F6', icon: 'home-city-outline' };
+    }
+    if (cat.includes('transport') || cat.includes('car')) {
+        return { bg: '#EDE9FE', fg: '#8B5CF6', icon: 'car-outline' };
+    }
+    if (cat.includes('fuel') || cat.includes('gas')) {
+        return { bg: '#FFE4E6', fg: '#F43F5E', icon: 'gas-station' };
+    }
+    if (cat.includes('travel')) {
+        return { bg: '#FFEDD5', fg: '#F97316', icon: 'airplane' };
+    }
+    if (cat.includes('utilit') || cat.includes('bill')) {
+        return { bg: '#E0F2FE', fg: '#0284C7', icon: 'receipt' };
+    }
+    if (cat.includes('entertain') || cat.includes('movie')) {
+        return { bg: '#FCE7F3', fg: '#EC4899', icon: 'movie-outline' };
+    }
+    if (cat.includes('shop')) {
+        return { bg: '#CCFBF1', fg: '#14B8A6', icon: 'shopping-outline' };
+    }
+    if (cat.includes('health') || cat.includes('medical')) {
+        return { bg: '#D1FAE5', fg: '#10B981', icon: 'hospital-box-outline' };
+    }
+    if (cat.includes('educat')) {
+        return { bg: '#FEF9C3', fg: '#EAB308', icon: 'school-outline' };
+    }
+    if (cat.includes('salary') || cat.includes('income')) {
+        return { bg: '#E0E7FF', fg: '#6366F1', icon: 'cash-multiple' };
+    }
+    if (cat.includes('invest')) {
+        return { bg: '#F3E8FF', fg: '#A855F7', icon: 'chart-line' };
+    }
+    return { bg: '#F3F4F6', fg: '#6B7280', icon: 'dots-horizontal' };
+};
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const BudgetsScreen = ({ route }) => {
@@ -56,6 +102,15 @@ const BudgetsScreen = ({ route }) => {
 
     useEffect(() => {
         fetchBudgets();
+
+        // Listen for transaction updates (add, edit, delete) to dynamically reload budget spent values
+        const subscription = DeviceEventEmitter.addListener('refresh_transactions', () => {
+            fetchBudgets();
+        });
+
+        return () => {
+            subscription.remove();
+        };
     }, [fetchBudgets]);
 
     const handleSaveBudget = async () => {
@@ -151,8 +206,8 @@ const BudgetsScreen = ({ route }) => {
 
     if (loading && budgets.length === 0) {
         return (
-            <SafeAreaView style={styles.centerContainer}>
-                <ActivityIndicator size="large" color={COLORS.primary} />
+            <SafeAreaView style={[styles.container, { padding: SPACING.lg, paddingTop: 40 }]}>
+                <BudgetSkeleton />
             </SafeAreaView>
         );
     }
@@ -414,59 +469,67 @@ const BudgetsScreen = ({ route }) => {
                         </View>
                     ) : (
                         budgets.map((b, index) => {
-                            const spent = b.spent_amount || 0;
-                            const limit = b.budget_amount || 0;
-                            const pct = limit > 0 ? (spent / limit) * 100 : 0;
-                            const isOver = pct > 100;
-
-                            // Visuals
-                            const barColor = isOver ? COLORS.danger : (pct > 85 ? '#FF9800' : COLORS.success);
-                            const remaining = Math.max(limit - spent, 0);
-
-                            return (
-                                <TouchableOpacity
-                                    key={`cat-${index}`}
-                                    style={styles.categoryCard}
-                                    onPress={() => {
-                                        setSelectedCategory(b);
-                                        setEditAmount(limit > 0 ? String(limit) : '');
-                                    }}
-                                >
-                                    <View style={styles.catHeader}>
-                                        <Text style={styles.catName}>{b.category}</Text>
-                                        <Text style={styles.catRatio}>
-                                            ₹{Math.round(spent).toLocaleString()} / ₹{Math.round(limit).toLocaleString()}
-                                        </Text>
-                                    </View>
-
-                                    <View style={styles.catTrack}>
-                                        <View
-                                            style={[
-                                                styles.catFill,
-                                                { width: `${Math.min(pct, 100)}%`, backgroundColor: barColor }
-                                            ]}
-                                        />
-                                    </View>
-
-                                    <View style={styles.catFooter}>
-                                        {limit > 0 ? (
-                                            isOver ? (
-                                                <Text style={[styles.catSubtext, { color: COLORS.danger }]}>
-                                                    Over by ₹{Math.round(spent - limit).toLocaleString()}
-                                                </Text>
-                                            ) : (
-                                                <Text style={styles.catSubtext}>
-                                                    ₹{Math.round(remaining).toLocaleString()} remaining
-                                                </Text>
-                                            )
-                                        ) : (
-                                            <Text style={styles.catSubtext}>No limit set</Text>
-                                        )}
-
-                                        <MaterialIcons name="edit" size={14} color={COLORS.textMuted} />
-                                    </View>
-                                </TouchableOpacity>
-                            );
+                             const spent = b.spent_amount || 0;
+                             const limit = b.budget_amount || 0;
+                             const pct = limit > 0 ? (spent / limit) * 100 : 0;
+                             const isOver = pct > 100;
+ 
+                             // Visuals
+                             const catStyle = getCategoryStyles(b.category);
+                             const barColor = isOver ? COLORS.danger : (pct > 85 ? '#FF9800' : COLORS.success);
+                             const remaining = Math.max(limit - spent, 0);
+ 
+                             return (
+                                 <TouchableOpacity
+                                     key={`cat-${index}`}
+                                     style={styles.categoryCard}
+                                     onPress={() => {
+                                         setSelectedCategory(b);
+                                         setEditAmount(limit > 0 ? String(limit) : '');
+                                     }}
+                                 >
+                                     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+                                         {/* Color-coded Icon Squircle Badge */}
+                                         <View style={[styles.categoryIconBg, { backgroundColor: catStyle.bg }]}>
+                                             <MaterialCommunityIcons name={catStyle.icon} size={22} color={catStyle.fg} />
+                                         </View>
+                                         <View style={{ flex: 1, marginLeft: 12 }}>
+                                             <Text style={styles.catName}>{b.category}</Text>
+                                             {limit > 0 ? (
+                                                 isOver ? (
+                                                     <Text style={[styles.catSubtext, { color: COLORS.danger, fontWeight: '700' }]}>
+                                                         Over budget by ₹{Math.round(spent - limit).toLocaleString('en-IN')}
+                                                     </Text>
+                                                 ) : (
+                                                     <Text style={styles.catSubtext}>
+                                                         ₹{Math.round(remaining).toLocaleString('en-IN')} remaining
+                                                     </Text>
+                                                 )
+                                             ) : (
+                                                 <Text style={styles.catSubtext}>No limit set</Text>
+                                             )}
+                                         </View>
+                                         <View style={{ alignItems: 'flex-end' }}>
+                                             <Text style={styles.catRatio}>
+                                                 ₹{Math.round(spent).toLocaleString('en-IN')}
+                                             </Text>
+                                             <Text style={{ fontSize: 11, color: COLORS.textMuted }}>
+                                                 of ₹{Math.round(limit).toLocaleString('en-IN')}
+                                             </Text>
+                                         </View>
+                                     </View>
+ 
+                                     {/* Progress track */}
+                                     <View style={styles.catTrack}>
+                                         <View
+                                             style={[
+                                                 styles.catFill,
+                                                 { width: `${Math.min(pct, 100)}%`, backgroundColor: barColor }
+                                             ]}
+                                         />
+                                     </View>
+                                 </TouchableOpacity>
+                             );
                         })
                     )}
                 </View>
@@ -498,14 +561,14 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 32,
         paddingHorizontal: SPACING.lg,
-        backgroundColor: '#1A362B', // Premium dark green
+        backgroundColor: '#2ABB8C', // Brand Teal
         borderBottomLeftRadius: 36,
         borderBottomRightRadius: 36,
-        elevation: 15,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 15 },
-        shadowOpacity: 0.15,
-        shadowRadius: 20,
+        elevation: 6,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.08,
+        shadowRadius: 12,
         marginBottom: SPACING.xl,
         position: 'relative',
     },
@@ -566,11 +629,11 @@ const styles = StyleSheet.create({
     // Hero Progress Block
     heroProgressBlock: {
         width: '100%',
-        backgroundColor: 'rgba(255,255,255,0.08)',
+        backgroundColor: 'rgba(255,255,255,0.16)',
         borderRadius: BORDER_RADIUS.lg,
         padding: SPACING.lg,
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.1)',
+        borderColor: 'rgba(255,255,255,0.25)',
     },
     heroProgressHeader: {
         flexDirection: 'row',
@@ -579,7 +642,7 @@ const styles = StyleSheet.create({
         marginBottom: SPACING.sm,
     },
     heroProgressLabel: {
-        color: 'rgba(255,255,255,0.8)',
+        color: 'rgba(255,255,255,0.85)',
         fontSize: 14,
         fontWeight: '500',
     },
@@ -590,22 +653,23 @@ const styles = StyleSheet.create({
     },
     heroTrack: {
         width: '100%',
-        height: 12,
-        backgroundColor: 'rgba(0,0,0,0.3)',
-        borderRadius: 6,
+        height: 10,
+        backgroundColor: 'rgba(255,255,255,0.25)',
+        borderRadius: 5,
         overflow: 'hidden',
         marginBottom: SPACING.sm,
     },
     heroFill: {
         height: '100%',
-        borderRadius: 6,
+        borderRadius: 5,
+        backgroundColor: '#FFFFFF',
     },
     heroProgressFooter: {
         flexDirection: 'row',
         justifyContent: 'space-between',
     },
     heroFooterAmount: {
-        color: 'rgba(255,255,255,0.6)',
+        color: 'rgba(255,255,255,0.75)',
         fontSize: 12,
     },
     // Category List Styles
@@ -631,16 +695,23 @@ const styles = StyleSheet.create({
     },
     categoryCard: {
         backgroundColor: COLORS.card,
-        borderRadius: BORDER_RADIUS.md,
+        borderRadius: 20,
         padding: SPACING.lg,
         marginBottom: SPACING.md,
-        elevation: 3,
-        shadowColor: COLORS.shadow,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 8,
+        elevation: 2,
+        shadowColor: '#000000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.04,
+        shadowRadius: 10,
         borderWidth: 1,
         borderColor: COLORS.border,
+    },
+    categoryIconBg: {
+        width: 44,
+        height: 44,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
     },
     catHeader: {
         flexDirection: 'row',

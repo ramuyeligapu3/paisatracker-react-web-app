@@ -2,7 +2,7 @@ from backend.app.common.utils import *
 from backend.app.core.config import settings
 from backend.app.core.security import verify_refresh_token
 from backend.app.core.email import send_email_async, render_welcome_html
-from .schemas import UserCreate, UserLogin, ForgotPasswordRequest, ResetPasswordRequest, ProfileUpdate, ChangePasswordRequest
+from .schemas import UserCreate, UserLogin, ForgotPasswordRequest, ResetPasswordRequest, ProfileUpdate, ChangePasswordRequest, FCMTokenRequest
 from .service import AuthService
 from .repository import UserRepository
 
@@ -151,4 +151,30 @@ async def google_login(request: Request, body: dict, service: AuthService = Depe
     )
     return res
 
+
+@auth_router.post("/register-fcm-token")
+async def register_fcm_token(
+    body: FCMTokenRequest,
+    current_user: str = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service)
+):
+    await service.register_fcm_token(current_user, body.token)
+    return ORJSONResponse(status_code=200, content=response(True, None, "FCM Token registered successfully"))
+
+
+@auth_router.post("/unregister-fcm-token")
+async def unregister_fcm_token(
+    body: FCMTokenRequest,
+    current_user: str = Depends(get_current_user),
+    service: AuthService = Depends(get_auth_service)
+):
+    await service.unregister_fcm_token(current_user, body.token)
+    return ORJSONResponse(status_code=200, content=response(True, None, "FCM Token unregistered successfully"))
+
     
+@auth_router.get("/apk-url")
+async def get_apk_url():
+    from backend.app.models.models import AppSettingsModel
+    settings_doc = await AppSettingsModel.find_one(AppSettingsModel.key == "global")
+    apk_url = settings_doc.apk_url if (settings_doc and settings_doc.apk_url) else "https://expo.dev"
+    return ORJSONResponse(status_code=200, content={"success": True, "apk_url": apk_url})

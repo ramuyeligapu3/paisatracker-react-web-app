@@ -9,12 +9,14 @@ from backend.app.common.utils import *
 
 # from backend.app.models.models import init_beanie, db, document_models, client
 from backend.app.core.database import init_db,client
+from backend.app.core.firebase import init_firebase
 from backend.app.modules.auth.router import auth_router
 from backend.app.modules.transactions.router import transaction_router
 from backend.app.modules.budgets.router import budget_router
 from backend.app.modules.goals.router import goal_router
 from backend.app.modules.recurring.router import recurring_router
 from backend.app.modules.admin.router import admin_router
+from backend.app.modules.notifications.router import notification_router
 from backend.app.core.exceptions import *
 import traceback
 # from backend.app.controller.auth_router import auth_router
@@ -28,6 +30,7 @@ async def lifespan(app: FastAPI):
     # await init_beanie(database=db, document_models=document_models)
     await init_db()
     print("✅ Beanie initialized")
+    init_firebase()
     yield
     client.close()
     print("🛑 MongoDB client closed")
@@ -74,6 +77,7 @@ app.include_router(budget_router, prefix="/api", tags=["budgets"], dependencies=
 app.include_router(goal_router, prefix="/api", tags=["goals"], dependencies=[Depends(get_current_user)])
 app.include_router(recurring_router, prefix="/api", tags=["recurring"], dependencies=[Depends(get_current_user)])
 app.include_router(admin_router, prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
+app.include_router(notification_router, prefix="/api/notifications", tags=["notifications"], dependencies=[Depends(get_current_user)])
 
 
 @app.exception_handler(AppException)

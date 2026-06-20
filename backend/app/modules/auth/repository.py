@@ -56,3 +56,17 @@ class UserRepository:
             user.email_digest = email_digest
         await user.save()
         return user
+
+    async def add_fcm_token(self, user: UserModel, token: str) -> UserModel:
+        if user.fcm_tokens is None:
+            user.fcm_tokens = []
+        if token not in user.fcm_tokens:
+            user.fcm_tokens.append(token)
+            await user.save()
+        return user
+
+    async def remove_fcm_token(self, user: UserModel, token: str) -> UserModel:
+        if user.fcm_tokens and token in user.fcm_tokens:
+            user.fcm_tokens.remove(token)
+            await user.save()
+        return user
