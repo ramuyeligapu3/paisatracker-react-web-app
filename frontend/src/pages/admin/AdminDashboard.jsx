@@ -23,6 +23,7 @@ const AdminDashboard = () => {
 
     const [apkUrlInput, setApkUrlInput] = useState('');
     const [savingApkUrl, setSavingApkUrl] = useState(false);
+    const [uploadingApk, setUploadingApk] = useState(false);
 
     const showToast = (message, type = 'success') => {
         setToast({ show: true, message, type });
@@ -88,6 +89,39 @@ const AdminDashboard = () => {
             showToast(err.response?.data?.message || 'Error updating URL', 'error');
         } finally {
             setSavingApkUrl(false);
+        }
+    };
+
+    const handleFileChange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        if (!file.name.endsWith('.apk')) {
+            showToast('Please select a valid .apk file', 'error');
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+
+        setUploadingApk(true);
+        try {
+            const res = await api.post('/admin/upload-apk', formData, {
+                headers: {
+                    'Content-Type': 'multipart/form-data',
+                },
+            });
+            if (res.data.success) {
+                const newUrl = res.data.data.apkUrl;
+                setApkUrlInput(newUrl);
+                showToast('APK file uploaded and hosted successfully!');
+            } else {
+                showToast(res.data.message || 'Upload failed', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error uploading file', 'error');
+        } finally {
+            setUploadingApk(false);
         }
     };
 
@@ -186,19 +220,49 @@ const AdminDashboard = () => {
             <section className="admin-settings-section">
                 <h2>App Settings</h2>
                 <div className="admin-setting-card">
-                    <h3>Expo Dev APK Build URL</h3>
-                    <p className="setting-desc">Updating this URL will refresh the Android APK download button displayed on the login page.</p>
-                    <div className="apk-url-input-wrapper">
-                        <input
-                            type="text"
-                            placeholder="https://expo.dev/artifacts/eas/..."
-                            value={apkUrlInput}
-                            onChange={(e) => setApkUrlInput(e.target.value)}
-                            className="apk-url-input"
-                        />
-                        <button className="save-apk-url-btn" onClick={handleSaveApkUrl} disabled={savingApkUrl}>
-                            {savingApkUrl ? 'Saving...' : 'Save URL'}
-                        </button>
+                    <h3>Expo Dev APK Build URL / Direct File Upload</h3>
+                    <p className="setting-desc">You can directly upload your built `.apk` file below to host it on the server, or paste an external EAS build URL.</p>
+                    <div className="apk-url-input-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '15px', alignItems: 'stretch' }}>
+                        <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
+                            <input
+                                type="text"
+                                placeholder="https://expo.dev/artifacts/eas/..."
+                                value={apkUrlInput}
+                                onChange={(e) => setApkUrlInput(e.target.value)}
+                                className="apk-url-input"
+                                style={{ flex: 1, margin: 0 }}
+                            />
+                            <button className="save-apk-url-btn" onClick={handleSaveApkUrl} disabled={savingApkUrl}>
+                                {savingApkUrl ? 'Saving...' : 'Save URL'}
+                            </button>
+                        </div>
+                        
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                            <label className="save-apk-url-btn" style={{
+                                backgroundColor: 'var(--primary-color)',
+                                color: 'white',
+                                padding: '10px 20px',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                fontSize: '0.95rem',
+                                fontWeight: '600',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                width: 'auto',
+                                opacity: uploadingApk ? 0.7 : 1
+                            }}>
+                                <input
+                                    type="file"
+                                    accept=".apk"
+                                    onChange={handleFileChange}
+                                    style={{ display: 'none' }}
+                                    disabled={uploadingApk}
+                                />
+                                {uploadingApk ? 'Uploading...' : 'Upload Direct APK File'}
+                            </label>
+                            {uploadingApk && <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Uploading APK file to server static folder...</span>}
+                        </div>
                     </div>
                 </div>
             </section>

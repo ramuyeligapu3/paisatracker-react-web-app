@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, status, File, UploadFile, Request
 from pydantic import BaseModel
 from backend.app.models.models import UserModel
 from backend.app.core.security import get_current_admin
@@ -85,4 +85,40 @@ async def update_apk_url(
         settings_doc.apk_url = payload.apkUrl
     await settings_doc.save()
     return response(success=True, message="APK download URL updated successfully")
+
+
+@admin_router.post("/upload-apk")
+async def upload_apk(
+    request: Request,
+    file: UploadFile = File(...),
+    admin: UserModel = Depends(get_current_admin)
+):
+    """Uploads the APK file and saves it in the static folder."""
+    import os
+    import shutil
+    
+    # Ensure static directory exists
+    os.makedirs("static", exist_ok=True)
+    
+    # Save the uploaded file
+    file_path = os.path.join("static", "paisatracker.apk")
+    with open(file_path, "wb") as buffer:
+        shutil.copyfileobj(file.file, buffer)
+        
+    # Generate the download URL
+    base_url = str(request.base_url)
+    if not base_url.endswith("/"):
+        base_url += "/"
+    apk_url = f"{base_url}static/paisatracker.apk"
+    
+    # Update AppSettingsModel
+    from backend.app.models.models import AppSettingsModel
+    settings_doc = await AppSettingsModel.find_one(AppSettingsModel.key == "global")
+    if not settings_doc:
+        settings_doc = AppSettingsModel(key="global", apk_url=apk_url)
+    else:
+        settings_doc.apk_url = apk_url
+    await settings_doc.save()
+    
+    return response(success=True, data={"apkUrl": apk_url}, message="APK uploaded and URL updated successfully")
 
