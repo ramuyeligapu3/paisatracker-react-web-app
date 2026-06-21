@@ -35,7 +35,8 @@ async def set_budget(
     current_user: str = Depends(get_current_user),
     service: BudgetService = Depends(get_budget_service),
 ):
-    await service.set_budget(current_user, body.category, body.month, body.year, body.amount)
+    threshold = body.alert_threshold if body.alert_threshold is not None else 80.0
+    await service.set_budget(current_user, body.category, body.month, body.year, body.amount, threshold)
     return ORJSONResponse(status_code=200, content=response(True, None, "Budget updated"))
 
 

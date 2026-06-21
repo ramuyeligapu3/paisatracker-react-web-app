@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime
 from typing import Optional
 from backend.app.modules.transactions.repository import TransactionRepository
@@ -9,7 +10,9 @@ class TransactionService:
         self.repo = repo
 
     async def create_transaction(self, user_id: str, data: dict):
-        return await self.repo.create_transaction(user_id, data)
+        new_tx = await self.repo.create_transaction(user_id, data)
+        asyncio.create_task(self.check_and_notify_budget(user_id, new_tx.category, new_tx.date))
+        return new_tx
     async def list_transactions(
         self,
         user_id: str,
@@ -43,7 +46,87 @@ class TransactionService:
         tx = await self.repo.get_transaction_by_id(id)
         if not tx:
             raise AppException("Transaction not found", 404)
-        return await self.repo.update_transaction(tx, data)
+        await self.repo.update_transaction(tx, data)
+        asyncio.create_task(self.check_and_notify_budget(str(tx.user_id.id), tx.category, tx.date))
+
+    async def check_and_notify_budget(self, user_id: str, category: str, date_obj: datetime):
+        try:
+            from backend.app.models.models import BudgetModel, NotificationModel, UserModel
+            from beanie import PydanticObjectId
+            from bson import ObjectId
+            
+            month = date_obj.month
+            year = date_obj.year
+            uid = ObjectId(user_id)
+            
+            budget = await BudgetModel.find_one(
+                BudgetModel.user_id.id == uid,
+                BudgetModel.category == category,
+                BudgetModel.month == month,
+                BudgetModel.year == year
+            )
+            if not budget:
+                return
+
+            month_start = datetime(year, month, 1)
+            if month == 12:
+                month_end = datetime(year + 1, 1, 1)
+            else:
+                month_end = datetime(year, month + 1, 1)
+                
+            from backend.app.models.models import TransactionModel
+            transactions = await TransactionModel.find(
+                TransactionModel.user_id.id == uid,
+                TransactionModel.category == category,
+                TransactionModel.date >= month_start,
+                TransactionModel.date < month_end,
+                TransactionModel.amount < 0
+            ).to_list()
+            
+            total_spent = sum(abs(t.amount) for t in transactions)
+            
+            threshold = getattr(budget, "alert_threshold", 80.0) or 80.0
+            threshold_fraction = threshold / 100.0
+            
+            if total_spent >= budget.amount * threshold_fraction:
+                is_exceeded = total_spent > budget.amount
+                month_name = date_obj.strftime("%B")
+                if is_exceeded:
+                    title = f"Budget Limit Reached: {category}"
+                    body = f"You have exceeded your {month_name} budget of ₹{budget.amount:.2f} for {category}. Current spending is ₹{total_spent:.2f}."
+                else:
+                    percent_used = int(round(total_spent / budget.amount * 100))
+                    title = f"Budget Nearing Limit: {category}"
+                    body = f"You have used {percent_used}% of your {month_name} budget of ₹{budget.amount:.2f} for {category}. Current spending is ₹{total_spent:.2f}."
+
+                existing = await NotificationModel.find_one(
+                    NotificationModel.user_id.id == uid,
+                    NotificationModel.type == "budget",
+                    NotificationModel.title == title,
+                    NotificationModel.created_at >= month_start,
+                    NotificationModel.created_at < month_end
+                )
+                if not existing:
+                    user = await UserModel.get(PydanticObjectId(user_id))
+                    if not user:
+                        return
+                        
+                    notification = NotificationModel(
+                        user_id=user,
+                        title=title,
+                        body=body,
+                        type="budget"
+                    )
+                    await notification.insert()
+                    
+                    try:
+                        from backend.app.common.notification_service import send_push_notification
+                        await send_push_notification(user, title, body)
+                    except Exception as pe:
+                        print(f"[Push Alert Error]: {pe}")
+        except Exception as e:
+            print(f"[Budget Alert Error]: {e}")
+
         
     async def delete_transaction(self, id: str):
         tx = await self.repo.get_transaction_by_id(id)
