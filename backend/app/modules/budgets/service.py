@@ -19,11 +19,12 @@ class BudgetService:
                 "category": b.category,
                 "budget_amount": b.amount,
                 "spent_amount": spent,
+                "alert_threshold": getattr(b, "alert_threshold", 80.0) or 80.0,
             })
         return result
 
-    async def set_budget(self, user_id: str, category: str, month: int, year: int, amount: float):
-        return await self.budget_repo.set_budget(user_id, category, month, year, amount)
+    async def set_budget(self, user_id: str, category: str, month: int, year: int, amount: float, alert_threshold: float = 80.0):
+        return await self.budget_repo.set_budget(user_id, category, month, year, amount, alert_threshold)
 
     async def bulk_set_budgets(self, user_id: str, month: int, year: int, budgets: List[dict]):
         # Clear existing budgets for this month/year to handle synchronization and deletions

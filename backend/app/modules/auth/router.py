@@ -1,3 +1,4 @@
+import asyncio
 from backend.app.common.utils import *
 from backend.app.core.config import settings
 from backend.app.core.security import verify_refresh_token
@@ -73,8 +74,19 @@ async def signup(user: UserCreate, service: AuthService = Depends(get_auth_servi
 
    
 @auth_router.post("/login")
-async def login(credentials: UserLogin, service: AuthService = Depends(get_auth_service)):
+async def login(request: Request, credentials: UserLogin, service: AuthService = Depends(get_auth_service)):
     user = await service.authenticate(credentials)
+    
+    # Extract IP and User-Agent
+    x_forwarded = request.headers.get("x-forwarded-for")
+    if x_forwarded:
+        ip = x_forwarded.split(",")[0].strip()
+    else:
+        ip = request.client.host if request.client else "127.0.0.1"
+    user_agent = request.headers.get("user-agent", "")
+    
+    asyncio.create_task(service.send_login_alert(user.get("userId"), ip, user_agent))
+    
     res=ORJSONResponse(status_code=200, content=response(True, {"userId":user.get("userId"), "accessToken":user.get("accessToken"), "role":user.get("role"),"refreshToken":user.get("refreshToken")}, "Login Successful"))
     # Use secure=False when frontend is localhost so cookie is sent over HTTP
     is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
@@ -129,6 +141,16 @@ async def google_login(request: Request, body: dict, service: AuthService = Depe
         raise AppException(message="Credential missing", status_code=400)
     
     user_data = await service.google_login(credential)
+    
+    # Extract IP and User-Agent
+    x_forwarded = request.headers.get("x-forwarded-for")
+    if x_forwarded:
+        ip = x_forwarded.split(",")[0].strip()
+    else:
+        ip = request.client.host if request.client else "127.0.0.1"
+    user_agent = request.headers.get("user-agent", "")
+    
+    asyncio.create_task(service.send_login_alert(user_data.get("userId"), ip, user_agent))
     res = ORJSONResponse(
         status_code=200, 
         content=response(True, {

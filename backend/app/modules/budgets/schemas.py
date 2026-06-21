@@ -7,6 +7,7 @@ class BudgetSet(BaseModel):
     month: int
     year: int
     amount: float
+    alert_threshold: Optional[float] = 80.0
 
 
 class BudgetWithSpent(BaseModel):

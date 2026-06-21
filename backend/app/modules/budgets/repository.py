@@ -14,14 +14,16 @@ class BudgetRepository:
             BudgetModel.year == year,
         )
 
-    async def set_budget(self, user_id: str, category: str, month: int, year: int, amount: float) -> BudgetModel:
+    async def set_budget(self, user_id: str, category: str, month: int, year: int, amount: float, alert_threshold: Optional[float] = 80.0) -> BudgetModel:
         existing = await self.get_budget(user_id, category, month, year)
         uid = PydanticObjectId(user_id)
         if existing:
             existing.amount = amount
+            if alert_threshold is not None:
+                existing.alert_threshold = alert_threshold
             await existing.save()
             return existing
-        budget = BudgetModel(user_id=uid, category=category, month=month, year=year, amount=amount)
+        budget = BudgetModel(user_id=uid, category=category, month=month, year=year, amount=amount, alert_threshold=alert_threshold if alert_threshold is not None else 80.0)
         await budget.insert()
         return budget
 

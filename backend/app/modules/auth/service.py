@@ -148,3 +148,82 @@ class AuthService:
         if not user:
             raise AppException(message="User not found", status_code=404)
         await self.repo.remove_fcm_token(user, token)
+
+    async def send_login_alert(self, user_id: str, ip: str = "127.0.0.1", user_agent: str = ""):
+        try:
+            from backend.app.models.models import NotificationModel
+            from backend.app.common.notification_service import send_push_notification
+            import httpx
+            
+            user = await self.repo.get_by_id(user_id)
+            if not user:
+                return
+
+            # Parse User-Agent
+            device = "Unknown Device"
+            if user_agent:
+                ua_lower = user_agent.lower()
+                os_name = "Unknown OS"
+                if "windows" in ua_lower:
+                    os_name = "Windows"
+                elif "macintosh" in ua_lower or "mac os" in ua_lower:
+                    os_name = "macOS"
+                elif "iphone" in ua_lower:
+                    os_name = "iPhone"
+                elif "ipad" in ua_lower:
+                    os_name = "iPad"
+                elif "android" in ua_lower:
+                    os_name = "Android"
+                elif "linux" in ua_lower:
+                    os_name = "Linux"
+
+                browser_name = "Browser"
+                if "chrome" in ua_lower:
+                    browser_name = "Chrome"
+                elif "safari" in ua_lower:
+                    browser_name = "Safari"
+                elif "firefox" in ua_lower:
+                    browser_name = "Firefox"
+                elif "edge" in ua_lower:
+                    browser_name = "Edge"
+                elif "postman" in ua_lower:
+                    browser_name = "Postman"
+                elif "expo" in ua_lower:
+                    browser_name = "Expo App"
+
+                device = f"{browser_name} on {os_name}"
+
+            # Geolocate IP
+            location = "Unknown Location"
+            if ip and ip not in ["127.0.0.1", "localhost", "::1"]:
+                try:
+                    async with httpx.AsyncClient() as client:
+                        resp = await client.get(f"http://ip-api.com/json/{ip}", timeout=2.0)
+                        if resp.status_code == 200:
+                            data = resp.json()
+                            if data.get("status") == "success":
+                                city = data.get("city", "")
+                                country = data.get("countryCode", "")
+                                if city and country:
+                                    location = f"{city}, {country}"
+                                elif city:
+                                    location = city
+                except Exception:
+                    pass
+            else:
+                location = "Mumbai, IN"  # Fallback for localhost testing to match UI style regex
+
+            title = "Security Alert: New Sign-in"
+            body = f"Suspicious login attempt detected from {location} using {device}. Was this you?"
+            
+            notification = NotificationModel(
+                user_id=user,
+                title=title,
+                body=body,
+                type="security"
+            )
+            await notification.insert()
+            
+            await send_push_notification(user, title, body)
+        except Exception as e:
+            print(f"[Login Alert Error]: {e}")

@@ -52,6 +52,7 @@ class BudgetModel(Document):
     month: int
     year: int
     amount: float
+    alert_threshold: float = 80.0
 
     class Settings:
         name = "budgets"

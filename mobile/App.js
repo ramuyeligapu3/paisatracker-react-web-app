@@ -1,10 +1,10 @@
-// App.js
 import 'react-native-gesture-handler';
 import React from 'react';
 import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { NotificationProvider } from './src/context/NotificationContext';
 import { AppLockProvider, useAppLock } from './src/context/AppLockContext';
@@ -121,19 +121,21 @@ const AppLockGate = ({ children }) => {
 
 export default function App() {
   return (
-    <SafeAreaProvider>
-      <StatusBar barStyle="dark-content" backgroundColor="#F5F6F8" translucent={false} />
-      <AuthProvider>
-        <NotificationProvider>
-          <AppLockProvider>
-            <AppLockGate>
-              <NavigationContainer>
-                <Navigation />
-              </NavigationContainer>
-            </AppLockGate>
-          </AppLockProvider>
-        </NotificationProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <StatusBar barStyle="dark-content" backgroundColor="#F5F6F8" translucent={false} />
+        <AuthProvider>
+          <NotificationProvider>
+            <AppLockProvider>
+              <AppLockGate>
+                <NavigationContainer>
+                  <Navigation />
+                </NavigationContainer>
+              </AppLockGate>
+            </AppLockProvider>
+          </NotificationProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }

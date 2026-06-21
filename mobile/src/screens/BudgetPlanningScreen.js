@@ -1,9 +1,9 @@
 // src/screens/BudgetPlanningScreen.js
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
     View, Text, StyleSheet, ScrollView, TouchableOpacity,
     Dimensions, Platform, ActivityIndicator, Modal, TextInput,
-    KeyboardAvoidingView, Alert
+    KeyboardAvoidingView, Alert, PanResponder
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
@@ -152,6 +152,38 @@ const BudgetPlanningScreen = ({ navigation }) => {
     const [budgetPeriod, setBudgetPeriod] = useState('Monthly'); // 'Monthly' or 'Weekly'
     const [alertThreshold, setAlertThreshold] = useState(80);
 
+    const trackRef = useRef(null);
+    const trackLayoutRef = useRef({ x: 0, width: 250 });
+
+    const onTrackLayout = () => {
+        trackRef.current?.measureInWindow((x, y, width, height) => {
+            if (width > 0) {
+                trackLayoutRef.current = { x, width };
+            }
+        });
+    };
+
+    const panResponder = useRef(
+        PanResponder.create({
+            onStartShouldSetPanResponder: () => true,
+            onMoveShouldSetPanResponder: () => true,
+            onPanResponderGrant: (evt, gestureState) => {
+                const touchX = evt.nativeEvent.pageX;
+                const { x, width } = trackLayoutRef.current;
+                let percentage = Math.round(((touchX - x) / width) * 100);
+                percentage = Math.max(0, Math.min(100, percentage));
+                setAlertThreshold(percentage);
+            },
+            onPanResponderMove: (evt, gestureState) => {
+                const touchX = evt.nativeEvent.pageX;
+                const { x, width } = trackLayoutRef.current;
+                let percentage = Math.round(((touchX - x) / width) * 100);
+                percentage = Math.max(0, Math.min(100, percentage));
+                setAlertThreshold(percentage);
+            },
+        })
+    ).current;
+
     const fetchBudgets = useCallback(async () => {
         try {
             setLoading(true);
@@ -222,7 +254,8 @@ const BudgetPlanningScreen = ({ navigation }) => {
                 category: addCategory,
                 month: selectedMonth,
                 year: selectedYear,
-                amount: parseFloat(addAmount)
+                amount: parseFloat(addAmount),
+                alert_threshold: alertThreshold
             });
             if (res.data.success) {
                 await fetchBudgets();
@@ -544,9 +577,9 @@ const BudgetPlanningScreen = ({ navigation }) => {
                                 <Text style={styles.sectionLabel}>ALERT THRESHOLD</Text>
                                 <Text style={styles.thresholdValue}>{alertThreshold}%</Text>
                             </View>
-                            <View style={styles.sliderContainer}>
+                            <View style={styles.sliderContainer} {...panResponder.panHandlers}>
                                 <Text style={styles.sliderHint}>Receive alert at</Text>
-                                <View style={styles.track}>
+                                <View ref={trackRef} onLayout={onTrackLayout} style={styles.track}>
                                     <View style={[styles.fill, { width: `${alertThreshold}%` }]} />
                                     <View style={[styles.thumb, { left: `${alertThreshold}%` }]} />
                                 </View>

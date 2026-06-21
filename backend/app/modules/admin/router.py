@@ -100,14 +100,18 @@ async def upload_apk(
     # Ensure static directory exists
     os.makedirs("static", exist_ok=True)
     
-    # Save the uploaded file
-    file_path = os.path.join("static", "paisatracker.apk")
-    if os.path.exists(file_path):
+    # Delete all files in the static folder to clean up old files and save space
+    for item in os.listdir("static"):
+        item_path = os.path.join("static", item)
         try:
-            os.remove(file_path)
+            if os.path.isfile(item_path):
+                os.remove(item_path)
+            elif os.path.isdir(item_path):
+                shutil.rmtree(item_path)
         except Exception:
             pass
             
+    file_path = os.path.join("static", "paisatracker.apk")
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
         
