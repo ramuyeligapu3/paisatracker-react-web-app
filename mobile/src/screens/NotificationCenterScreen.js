@@ -417,9 +417,22 @@ const NotificationCenterScreen = ({ navigation }) => {
                     <TouchableOpacity 
                         onPress={handleMarkAllAsRead} 
                         disabled={unreadCount === 0}
-                        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                        style={[
+                            styles.markAllReadBtn, 
+                            unreadCount === 0 && styles.markAllReadBtnDisabled
+                        ]}
+                        activeOpacity={0.7}
                     >
-                        <Text style={[styles.markAllReadText, unreadCount === 0 && styles.markAllReadTextDisabled]}>
+                        <MaterialCommunityIcons 
+                            name="check-all" 
+                            size={14} 
+                            color={unreadCount === 0 ? '#94A3B8' : '#FFFFFF'} 
+                            style={{ marginRight: 4 }} 
+                        />
+                        <Text style={[
+                            styles.markAllReadText, 
+                            unreadCount === 0 && styles.markAllReadTextDisabled
+                        ]}>
                             Mark all read
                         </Text>
                     </TouchableOpacity>
@@ -566,7 +579,7 @@ const styles = StyleSheet.create({
         paddingHorizontal: 16,
         paddingVertical: 8,
         borderRadius: 20,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderWidth: 1,
         borderColor: COLORS.border,
     },
@@ -649,7 +662,7 @@ const styles = StyleSheet.create({
         elevation: 1,
     },
     unreadCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderColor: COLORS.primary,
         shadowOpacity: 0.04,
         shadowRadius: 10,
@@ -728,17 +741,17 @@ const styles = StyleSheet.create({
         fontWeight: '700',
     },
     secondaryActionButton: {
-        backgroundColor: '#F5F5F7',
+        backgroundColor: COLORS.border,
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 8,
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#E8ECF4',
+        borderColor: COLORS.border,
     },
     secondaryActionText: {
-        color: '#1E232C',
+        color: COLORS.text,
         fontSize: 12,
         fontWeight: '600',
     },
@@ -827,19 +840,41 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.card,
         paddingVertical: 8,
         paddingHorizontal: 16,
         marginHorizontal: 16,
         marginBottom: 8,
         borderRadius: 12,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         gap: 6,
     },
     tipText: {
         fontSize: 12,
-        color: '#64748B',
+        color: COLORS.textMuted,
         fontWeight: '500',
+    },
+    markAllReadBtn: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#2ABB8C',
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#2ABB8C',
+    },
+    markAllReadBtnDisabled: {
+        backgroundColor: COLORS.border,
+        borderColor: COLORS.border,
+    },
+    markAllReadText: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#FFFFFF',
+    },
+    markAllReadTextDisabled: {
+        color: COLORS.textMuted,
     },
 });

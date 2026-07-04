@@ -13,11 +13,11 @@ const { width } = Dimensions.get('window');
 const COLORS = {
     primary: '#2ABB8C',
     primaryLight: '#E6F8F0',
-    background: '#F8FBFF',
-    card: '#FFFFFF',
-    text: '#111827',
-    textMuted: '#6B7280',
-    border: '#F3F4F6',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F8FBFF'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#111827'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#6B7280'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#F3F4F6'; },
     // Category colors
     housing: '#3B82F6', // Blue
     food: '#F59E0B',    // Orange
@@ -96,6 +96,7 @@ const parseLocalDate = (ymd) => {
 };
 
 const ChartsScreen = ({ navigation }) => {
+    const styles = getStyles();
     const { user } = useAuth();
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -274,7 +275,7 @@ const ChartsScreen = ({ navigation }) => {
                 <View style={styles.header}>
                     <Text style={styles.headerTitle}>Statistics</Text>
                     <TouchableOpacity style={styles.calendarBtn}>
-                        <Feather name="calendar" size={18} color="#000" />
+                        <Feather name="calendar" size={18} color={COLORS.text} />
                     </TouchableOpacity>
                 </View>
                 <ChartsSkeleton />
@@ -287,7 +288,7 @@ const ChartsScreen = ({ navigation }) => {
             <View style={styles.header}>
                 <Text style={styles.headerTitle}>Statistics</Text>
                 <TouchableOpacity style={styles.calendarBtn}>
-                    <Feather name="calendar" size={18} color="#000" />
+                    <Feather name="calendar" size={18} color={COLORS.text} />
                 </TouchableOpacity>
             </View>
 
@@ -349,7 +350,7 @@ const ChartsScreen = ({ navigation }) => {
                         justifyContent: 'center', alignItems: 'center', pointerEvents: 'none'
                     }}>
                         <View style={{
-                            backgroundColor: '#FFFFFF',
+                            backgroundColor: COLORS.card,
                             borderRadius: 16,
                             padding: 16,
                             shadowColor: '#000',
@@ -454,23 +455,27 @@ const ChartsScreen = ({ navigation }) => {
 
 // --- Sub-Components ---
 
-const DateFilter = ({ timeFilter, setTimeFilter }) => (
-    <View style={styles.filterContainer}>
-        {TIME_FILTERS.map(filter => (
-            <TouchableOpacity
-                key={filter}
-                style={[styles.filterBtn, timeFilter === filter && styles.filterBtnActive]}
-                onPress={() => setTimeFilter(filter)}
-            >
-                <Text style={[styles.filterText, timeFilter === filter && styles.filterTextActive]}>
-                    {filter}
-                </Text>
-            </TouchableOpacity>
-        ))}
-    </View>
-);
+const DateFilter = ({ timeFilter, setTimeFilter }) => {
+    const styles = getStyles();
+    return (
+        <View style={styles.filterContainer}>
+            {TIME_FILTERS.map(filter => (
+                <TouchableOpacity
+                    key={filter}
+                    style={[styles.filterBtn, timeFilter === filter && styles.filterBtnActive]}
+                    onPress={() => setTimeFilter(filter)}
+                >
+                    <Text style={[styles.filterText, timeFilter === filter && styles.filterTextActive]}>
+                        {filter}
+                    </Text>
+                </TouchableOpacity>
+            ))}
+        </View>
+    );
+};
 
 const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, savingsPercentile, incomeChange, expenseChange }) => {
+    const styles = getStyles();
     const netSavings = totalIncome - totalSpent;
     const formattedSavings = netSavings >= 0 ? `₹${netSavings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-₹${Math.abs(netSavings).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -506,19 +511,19 @@ const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, sav
             <Text style={styles.savingsTitleText}>{titleLabel}</Text>
             <View style={styles.savingsAmountRow}>
                 <Text style={styles.savingsAmountText}>{formattedSavings}</Text>
-                <View style={styles.savingsBadge}>
+                <View style={[styles.savingsBadge, { backgroundColor: global.isDarkMode ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' }]}>
                     <Feather name="arrow-up-right" size={12} color="#10B981" style={{ marginRight: 4 }} />
                     <Text style={styles.savingsBadgeText}>Better than {savingsPercentile}% of {timeFilter.toLowerCase() === 'day' ? 'days' : timeFilter.toLowerCase() + 's'}</Text>
                 </View>
             </View>
 
             <View style={styles.savingsSplitRow}>
-                <View style={[styles.savingsSplitBox, { backgroundColor: '#F2FAF7' }]}>
+                <View style={[styles.savingsSplitBox, { backgroundColor: global.isDarkMode ? 'rgba(42, 187, 140, 0.15)' : '#F2FAF7' }]}>
                     <Text style={styles.splitBoxTitle}>Total Income</Text>
                     <Text style={styles.splitBoxAmount}>₹{totalIncome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                     <Text style={incomeChange >= 0 ? styles.splitBoxSubtextPositive : styles.splitBoxSubtextNegative}>{incChangeStr} vs last {timeFilter.toLowerCase()}</Text>
                 </View>
-                <View style={[styles.savingsSplitBox, { backgroundColor: '#FFF9F9' }]}>
+                <View style={[styles.savingsSplitBox, { backgroundColor: global.isDarkMode ? 'rgba(239, 68, 68, 0.15)' : '#FFF9F9' }]}>
                     <Text style={styles.splitBoxTitle}>Total Expenses</Text>
                     <Text style={styles.splitBoxAmount}>₹{totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
                     <Text style={expenseChange >= 0 ? styles.splitBoxSubtextPositive : styles.splitBoxSubtextNegative}>{expChangeStr} vs last {timeFilter.toLowerCase()}</Text>
@@ -529,6 +534,7 @@ const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, sav
 };
 
 const WeeklyBarChart = ({ timeFilter, selectedDate, setSelectedDate, totalSpent, expenseChange, barData }) => {
+    const styles = getStyles();
     const chartHeight = 150;
     const flatListRef = useRef(null);
     const hasInitialScrolled = useRef(false);
@@ -922,6 +928,7 @@ const getDateRangeForInterval = (filter, anchorDateStr) => {
 };
 
 const CategoryDonutAndList = ({ pieData, totalSpent, navigation, timeFilter, selectedDate }) => {
+    const styles = getStyles();
     // Math to compute Donut segments using native react-native-svg
     const radius = 35;
     const strokeWidth = 10;
@@ -1060,6 +1067,7 @@ const CategoryDonutAndList = ({ pieData, totalSpent, navigation, timeFilter, sel
 };
 
 const HighlightsCard = ({ totalIncome, totalSpent, incomeChange, expenseChange, pieData, timeFilter, savingsPercentile }) => {
+    const styles = getStyles();
     const netSavings = totalIncome - totalSpent;
     const savingsRate = totalIncome > 0 ? ((netSavings / totalIncome) * 100).toFixed(1) : 0;
     const isSaving = netSavings >= 0;
@@ -1155,7 +1163,7 @@ const HighlightsCard = ({ totalIncome, totalSpent, incomeChange, expenseChange, 
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,

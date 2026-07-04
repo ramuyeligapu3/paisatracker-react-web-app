@@ -17,9 +17,9 @@ def check_greeting(prompt: str) -> Optional[Dict[str, Any]]:
             "is_greeting": True,
             "greeting_response": (
                 "Hello! I am your AI Finance Assistant. 🌟 You can say things like:\n\n"
-                "• *\"Spent 150 on coffee today\"*\n"
-                "• *\"Received salary of 45000\"*\n"
-                "• *\"Paid 1200 electricity bill yesterday\"*\n\n"
+                "• **\"Spent 150 on coffee today\"**\n"
+                "• **\"Received salary of 45000\"**\n"
+                "• **\"Paid 1200 electricity bill yesterday\"**\n\n"
                 "How can I help you track your money today?"
             )
         }

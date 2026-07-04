@@ -11,18 +11,18 @@ export const COLORS = {
     warning: '#F3C969', // Warm Yellow
     info: '#85ADC8', // Muted Blue
 
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF',
-    surfaceHover: '#F0EFEB',
-    surfaceVariant: '#F0EFEB',
-    glass: 'rgba(255, 255, 255, 0.7)',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; }, // Warm Eggshell
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get surfaceHover() { return global.isDarkMode ? '#2C3530' : '#F0EFEB'; },
+    get surfaceVariant() { return global.isDarkMode ? '#2C3530' : '#F0EFEB'; },
+    get glass() { return global.isDarkMode ? 'rgba(36, 43, 39, 0.7)' : 'rgba(255, 255, 255, 0.7)'; },
     primaryGlass: 'rgba(78, 122, 94, 0.1)',
 
-    text: '#1E232C', // Darker text for titles
-    textMuted: '#8391A1', // Muted text for subtitles
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; }, // Darker text for titles
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; }, // Muted text for subtitles
 
-    border: '#E8ECF4',
-    shadow: 'rgba(0, 0, 0, 0.05)',
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
+    get shadow() { return global.isDarkMode ? '#000000' : 'rgba(0, 0, 0, 0.05)'; },
 
     // Dashboard specific colors
     primaryBlue: '#2ABB8C', // Updated to Brand Teal

@@ -1,11 +1,19 @@
 // src/screens/AddTransactionScreen.js
-import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity, TextInput, Dimensions, Modal, KeyboardAvoidingView, Platform, DeviceEventEmitter, ActivityIndicator } from 'react-native';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity, TextInput, Dimensions, Modal, KeyboardAvoidingView, Platform, DeviceEventEmitter, ActivityIndicator, Animated } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 import { Feather, MaterialIcons, Ionicons } from '@expo/vector-icons';
 import Button from '../components/Button';
+
+// Graceful import — null in Expo Go, real module in dev-build APK
+let ExpoSpeechRecognitionModule = null;
+try {
+    ExpoSpeechRecognitionModule = require('expo-speech-recognition').ExpoSpeechRecognitionModule;
+} catch (e) {
+    console.log('[Voice] Not available in this bundle');
+}
 
 const { width } = Dimensions.get('window');
 
@@ -26,20 +34,24 @@ const CATEGORIES = [
 
 const ACCOUNTS = ["Checking Account", "Savings Account", "Credit Card"];
 
-const SelectableRow = ({ icon, iconBg, label, value, onPress, color }) => (
-    <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
-        <View style={[styles.rowIconContainer, { backgroundColor: iconBg }]}>
-            <Feather name={icon} size={20} color={color || COLORS.primary} />
-        </View>
-        <Text style={styles.rowLabel}>{label}</Text>
-        <View style={styles.rowValueContainer}>
-            <Text style={styles.rowValue} numberOfLines={1}>{value}</Text>
-            <Feather name="chevron-right" size={18} color="#A0AEC0" />
-        </View>
-    </TouchableOpacity>
-);
+const SelectableRow = ({ icon, iconBg, label, value, onPress, color }) => {
+    const styles = getStyles();
+    return (
+        <TouchableOpacity style={styles.rowCard} onPress={onPress} activeOpacity={0.7}>
+            <View style={[styles.rowIconContainer, { backgroundColor: iconBg }]}>
+                <Feather name={icon} size={20} color={color || COLORS.primary} />
+            </View>
+            <Text style={styles.rowLabel}>{label}</Text>
+            <View style={styles.rowValueContainer}>
+                <Text style={styles.rowValue} numberOfLines={1}>{value}</Text>
+                <Feather name="chevron-right" size={18} color={COLORS.textMuted} />
+            </View>
+        </TouchableOpacity>
+    );
+};
 
 const CategoryModal = ({ visible, onClose, onSelect, currentCategory, transactionType }) => {
+    const styles = getStyles();
     const visibleCategories = transactionType === 'income'
         ? CATEGORIES.filter(c => c.name === 'Income')
         : CATEGORIES.filter(c => c.name !== 'Income');
@@ -51,7 +63,7 @@ const CategoryModal = ({ visible, onClose, onSelect, currentCategory, transactio
                     <View style={styles.modalHeader}>
                         <Text style={styles.modalTitle}>Select Category</Text>
                         <TouchableOpacity onPress={onClose} style={styles.modalCloseBtn}>
-                            <Feather name="x" size={24} color="#1E232C" />
+                            <Feather name="x" size={24} color={COLORS.text} />
                         </TouchableOpacity>
                     </View>
                     <ScrollView showsVerticalScrollIndicator={false}>
@@ -74,7 +86,6 @@ const CategoryModal = ({ visible, onClose, onSelect, currentCategory, transactio
                                     <Text style={styles.categoryItemText} numberOfLines={1}>{cat.name}</Text>
                                 </TouchableOpacity>
                             ))}
-                            {/* Spacers to keep last row left-aligned in space-between grid */}
                             {Array.from({ length: (3 - (visibleCategories.length % 3)) % 3 }).map((_, i) => (
                                 <View key={`spacer-${i}`} style={styles.categoryItem} />
                             ))}
@@ -87,6 +98,7 @@ const CategoryModal = ({ visible, onClose, onSelect, currentCategory, transactio
 };
 
 const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
+    const styles = getStyles();
     const [viewDate, setViewDate] = useState(new Date(currentDate));
     const [selectedDate, setSelectedDate] = useState(currentDate);
 
@@ -138,7 +150,7 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
                     {/* Calendar Header */}
                     <View style={styles.calendarHeader}>
                         <TouchableOpacity onPress={() => changeMonth(-1)} style={styles.calendarNavBtn}>
-                            <Feather name="chevron-left" size={24} color="#1E232C" />
+                            <Feather name="chevron-left" size={24} color={COLORS.text} />
                         </TouchableOpacity>
                         <Text style={styles.calendarMonthYear}>
                             {months[viewDate.getMonth()]} {viewDate.getFullYear()}
@@ -148,7 +160,7 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
                             style={[styles.calendarNavBtn, isCurrentMonth && { opacity: 0.25 }]}
                             disabled={isCurrentMonth}
                         >
-                            <Feather name="chevron-right" size={24} color="#1E232C" />
+                            <Feather name="chevron-right" size={24} color={COLORS.text} />
                         </TouchableOpacity>
                     </View>
 
@@ -211,6 +223,7 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
 };
 
 const AddTransactionScreen = ({ route, navigation }) => {
+    const styles = getStyles();
     const { user } = useAuth();
     const { transaction } = route.params || {};
     const noteInputRef = React.useRef(null);
@@ -251,6 +264,111 @@ const AddTransactionScreen = ({ route, navigation }) => {
     const [errors, setErrors] = useState({});
     const [aiPrompt, setAiPrompt] = useState('');
     const [aiLoading, setAiLoading] = useState(false);
+
+    // Voice Speech Recognition setup
+    const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+    const [voiceError, setVoiceError] = useState('');
+    const voicePulseAnim = useRef(new Animated.Value(1)).current;
+
+    useEffect(() => {
+        let pulse;
+        if (isRecordingVoice) {
+            pulse = Animated.loop(
+                Animated.sequence([
+                    Animated.timing(voicePulseAnim, {
+                        toValue: 0.3,
+                        duration: 600,
+                        useNativeDriver: true,
+                    }),
+                    Animated.timing(voicePulseAnim, {
+                        toValue: 1,
+                        duration: 600,
+                        useNativeDriver: true,
+                    })
+                ])
+            );
+            pulse.start();
+        } else {
+            voicePulseAnim.setValue(1);
+        }
+        return () => {
+            if (pulse) pulse.stop();
+        };
+    }, [isRecordingVoice]);
+
+    useEffect(() => {
+        if (!ExpoSpeechRecognitionModule) return;
+
+        const startSubscription = ExpoSpeechRecognitionModule.addListener('start', () => {
+            setIsRecordingVoice(true);
+            setVoiceError('');
+        });
+
+        const endSubscription = ExpoSpeechRecognitionModule.addListener('end', () => {
+            setIsRecordingVoice(false);
+        });
+
+        const resultSubscription = ExpoSpeechRecognitionModule.addListener('result', (event) => {
+            const transcript = event.results[0]?.transcript || '';
+            if (transcript) setAiPrompt(transcript);
+        });
+
+        const errorSubscription = ExpoSpeechRecognitionModule.addListener('error', (event) => {
+            console.warn('[Add Transaction Voice Error]:', event.error, event.message);
+            setIsRecordingVoice(false);
+            const errStr = String(event.error || '');
+            if (errStr !== 'no-speech' && errStr !== 'no_match') {
+                setVoiceError('Could not hear you clearly. Tap mic and try again.');
+                setTimeout(() => setVoiceError(''), 3000);
+            }
+        });
+
+        return () => {
+            startSubscription.remove();
+            endSubscription.remove();
+            resultSubscription.remove();
+            errorSubscription.remove();
+            try {
+                ExpoSpeechRecognitionModule.abort();
+            } catch (_) {}
+        };
+    }, []);
+
+    const handleMicPress = useCallback(async () => {
+        if (!ExpoSpeechRecognitionModule) {
+            Alert.alert(
+                '🎤 Voice Not Available',
+                'Voice recognition requires the Development Build APK. Run `expo run:android` to rebuild and enable it.',
+                [{ text: 'OK' }]
+            );
+            return;
+        }
+        try {
+            if (isRecordingVoice) {
+                await ExpoSpeechRecognitionModule.stop();
+                setIsRecordingVoice(false);
+            } else {
+                const permissionResult = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+                if (!permissionResult.granted) {
+                    Alert.alert(
+                        '🎤 Permission Denied',
+                        'Microphone and Speech Recognition permissions are required to use voice input.',
+                        [{ text: 'OK' }]
+                    );
+                    return;
+                }
+                setAiPrompt('');
+                setVoiceError('');
+                await ExpoSpeechRecognitionModule.start({
+                    lang: 'en-IN',
+                    interimResults: true
+                });
+            }
+        } catch (e) {
+            console.warn('[Voice] start/stop error:', e);
+            setIsRecordingVoice(false);
+        }
+    }, [isRecordingVoice]);
 
     const handleAiParse = async () => {
         if (!aiPrompt.trim()) return;
@@ -373,7 +491,7 @@ const AddTransactionScreen = ({ route, navigation }) => {
                 {/* Custom Header */}
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                        <Feather name="arrow-left" size={24} color="#1E232C" />
+                        <Feather name="arrow-left" size={24} color={COLORS.text} />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>{transaction ? 'Edit' : 'Add'} Transaction</Text>
                     <View style={{ width: 40 }} />
@@ -395,17 +513,32 @@ const AddTransactionScreen = ({ route, navigation }) => {
                                 <Text style={styles.aiHelperTitle}>AI Quick Autofill</Text>
                             </View>
                             <View style={styles.aiHelperInputRow}>
-                                <TextInput
-                                    style={styles.aiHelperInput}
-                                    placeholder="e.g. Spent 150 on coffee today from Credit Card"
-                                    placeholderTextColor="#8391A1"
-                                    value={aiPrompt}
-                                    onChangeText={setAiPrompt}
-                                />
+                                <View style={styles.aiHelperInputWrap}>
+                                    <TextInput
+                                        style={styles.aiHelperInputInner}
+                                        placeholder={isRecordingVoice ? "🎙️ Listening... Speak now" : "e.g. Spent 150 on coffee today"}
+                                        placeholderTextColor={isRecordingVoice ? COLORS.primary : "#8391A1"}
+                                        value={aiPrompt}
+                                        onChangeText={setAiPrompt}
+                                        editable={!isRecordingVoice}
+                                    />
+                                    <TouchableOpacity 
+                                        style={styles.micBtn}
+                                        onPress={handleMicPress}
+                                    >
+                                        <Animated.View style={{ opacity: voicePulseAnim }}>
+                                            <Feather 
+                                                name="mic" 
+                                                size={18} 
+                                                color={isRecordingVoice ? '#EF4444' : '#6B7280'} 
+                                            />
+                                        </Animated.View>
+                                    </TouchableOpacity>
+                                </View>
                                 <TouchableOpacity 
                                     style={[styles.aiHelperBtn, aiLoading && styles.aiHelperBtnDisabled]}
                                     onPress={handleAiParse}
-                                    disabled={aiLoading}
+                                    disabled={aiLoading || isRecordingVoice}
                                 >
                                     {aiLoading ? (
                                         <ActivityIndicator size="small" color="#FFFFFF" />
@@ -414,6 +547,9 @@ const AddTransactionScreen = ({ route, navigation }) => {
                                     )}
                                 </TouchableOpacity>
                             </View>
+                            {voiceError ? (
+                                <Text style={styles.voiceErrorText}>{voiceError}</Text>
+                            ) : null}
                         </View>
                     )}
 
@@ -425,6 +561,7 @@ const AddTransactionScreen = ({ route, navigation }) => {
                             <TextInput
                                 style={styles.amountInput}
                                 placeholder="0.00"
+                                placeholderTextColor={COLORS.textMuted}
                                 keyboardType="decimal-pad"
                                 returnKeyType="next"
                                 blurOnSubmit={false}
@@ -556,10 +693,10 @@ const AddTransactionScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F8FBFF',
+        backgroundColor: COLORS.background,
     },
     header: {
         flexDirection: 'row',
@@ -567,7 +704,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 35,
         paddingBottom: 15,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
         padding: 5,
@@ -575,7 +714,7 @@ const styles = StyleSheet.create({
     headerTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
         marginLeft: 15,
     },
     scrollContent: {
@@ -590,7 +729,7 @@ const styles = StyleSheet.create({
     },
     amountLabel: {
         fontSize: 14,
-        color: '#718096',
+        color: COLORS.textMuted,
         marginBottom: 4,
     },
     amountInputContainer: {
@@ -600,24 +739,26 @@ const styles = StyleSheet.create({
     currencySymbol: {
         fontSize: 32,
         fontWeight: '600',
-        color: '#A0AEC0',
+        color: COLORS.textMuted,
         marginRight: 4,
         marginTop: 4,
     },
     amountInput: {
         fontSize: 54,
         fontWeight: '900',
-        color: '#1E232C',
+        color: COLORS.text,
         minWidth: 100,
         textAlign: 'left',
         letterSpacing: -1,
     },
     typeSelector: {
         flexDirection: 'row',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 16,
         padding: 4,
         marginBottom: 24,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
@@ -636,7 +777,7 @@ const styles = StyleSheet.create({
     typeText: {
         fontSize: 15,
         fontWeight: '600',
-        color: '#718096',
+        color: COLORS.textMuted,
     },
     typeTextActive: {
         color: '#FFFFFF',
@@ -644,7 +785,7 @@ const styles = StyleSheet.create({
     sectionHeader: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#002244',
+        color: COLORS.text,
         marginBottom: 12,
         marginTop: 8,
     },
@@ -654,10 +795,12 @@ const styles = StyleSheet.create({
     rowCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 16,
         padding: 16,
         marginBottom: 12,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
@@ -675,7 +818,7 @@ const styles = StyleSheet.create({
         flex: 1,
         fontSize: 16,
         fontWeight: '600',
-        color: '#1E232C',
+        color: COLORS.text,
         marginLeft: 16,
     },
     rowValueContainer: {
@@ -684,17 +827,19 @@ const styles = StyleSheet.create({
     },
     rowValue: {
         fontSize: 14,
-        color: '#718096',
+        color: COLORS.textMuted,
         marginRight: 8,
         maxWidth: 120,
     },
     noteContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 16,
         padding: 16,
         marginBottom: 12,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: "#000",
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
@@ -703,7 +848,7 @@ const styles = StyleSheet.create({
     },
     rowTextInput: {
         fontSize: 16,
-        color: '#1E232C',
+        color: COLORS.text,
         textAlign: 'left',
         flex: 1,
         paddingVertical: 10,
@@ -724,9 +869,9 @@ const styles = StyleSheet.create({
         paddingHorizontal: SPACING.lg,
         paddingTop: 12,
         paddingBottom: Platform.OS === 'ios' ? 10 : 20,
-        backgroundColor: '#F8FBFF',
+        backgroundColor: COLORS.card,
         borderTopWidth: 1,
-        borderTopColor: 'rgba(0,0,0,0.02)',
+        borderTopColor: COLORS.border,
     },
     modalOverlayBottom: {
         flex: 1,
@@ -740,7 +885,7 @@ const styles = StyleSheet.create({
         padding: 20,
     },
     calendarContainer: {
-        backgroundColor: 'white',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         padding: 20,
         shadowColor: "#000",
@@ -757,13 +902,13 @@ const styles = StyleSheet.create({
     },
     calendarNavBtn: {
         padding: 8,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: COLORS.background,
         borderRadius: 12,
     },
     calendarMonthYear: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     daysOfWeekContainer: {
         flexDirection: 'row',
@@ -775,7 +920,7 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         fontSize: 12,
         fontWeight: 'bold',
-        color: '#A0AEC0',
+        color: COLORS.textMuted,
     },
     daysGrid: {
         flexDirection: 'row',
@@ -800,7 +945,7 @@ const styles = StyleSheet.create({
     },
     dayText: {
         fontSize: 14,
-        color: '#1E232C',
+        color: COLORS.text,
         fontWeight: '500',
     },
     selectedDayText: {
@@ -822,7 +967,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
         marginTop: 20,
         borderTopWidth: 1,
-        borderTopColor: '#F7F8F9',
+        borderTopColor: COLORS.border,
         paddingTop: 20,
     },
     calendarCancelBtn: {
@@ -831,7 +976,7 @@ const styles = StyleSheet.create({
         marginRight: 10,
     },
     calendarCancelText: {
-        color: '#718096',
+        color: COLORS.textMuted,
         fontWeight: '600',
     },
     calendarSelectBtn: {
@@ -851,7 +996,7 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     successModalContent: {
-        backgroundColor: 'white',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         padding: 30,
         width: '80%',
@@ -866,7 +1011,7 @@ const styles = StyleSheet.create({
         width: 80,
         height: 80,
         borderRadius: 40,
-        backgroundColor: '#F0FFF4',
+        backgroundColor: global.isDarkMode ? 'rgba(16,185,129,0.15)' : '#F0FFF4',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 20,
@@ -874,7 +1019,7 @@ const styles = StyleSheet.create({
     successTitle: {
         fontSize: 22,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
         marginBottom: 10,
     },
     successMessage: {
@@ -917,7 +1062,7 @@ const styles = StyleSheet.create({
         fontWeight: '600',
     },
     categoryContainer: {
-        backgroundColor: 'white',
+        backgroundColor: COLORS.card,
         borderTopLeftRadius: 32,
         borderTopRightRadius: 32,
         padding: 24,
@@ -932,11 +1077,11 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 20,
         fontWeight: '800',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     modalCloseBtn: {
         padding: 8,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: COLORS.background,
         borderRadius: 12,
     },
     categoryGrid: {
@@ -952,7 +1097,7 @@ const styles = StyleSheet.create({
         borderRadius: 16,
     },
     selectedCategoryItem: {
-        backgroundColor: '#F0FFF4',
+        backgroundColor: global.isDarkMode ? 'rgba(16,185,129,0.15)' : '#F0FFF4',
         borderWidth: 1,
         borderColor: '#10B981',
     },
@@ -967,17 +1112,17 @@ const styles = StyleSheet.create({
     categoryItemText: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#1E232C',
+        color: COLORS.text,
         textAlign: 'center',
     },
     aiHelperContainer: {
-        backgroundColor: '#E6F8F0',
+        backgroundColor: global.isDarkMode ? 'rgba(42,187,140,0.1)' : '#E6F8F0',
         borderRadius: 16,
         padding: 16,
         marginTop: 20,
         marginBottom: 10,
         borderWidth: 1,
-        borderColor: '#C2EFEB',
+        borderColor: global.isDarkMode ? 'rgba(42,187,140,0.2)' : '#C2EFEB',
     },
     aiHelperHeader: {
         flexDirection: 'row',
@@ -993,17 +1138,32 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
     },
-    aiHelperInput: {
+    aiHelperInputWrap: {
         flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
         height: 40,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 10,
         paddingHorizontal: 12,
-        fontSize: 13,
-        color: '#1E232C',
         marginRight: 8,
         borderWidth: 1,
-        borderColor: '#E8ECF4',
+        borderColor: COLORS.border,
+    },
+    aiHelperInputInner: {
+        flex: 1,
+        fontSize: 13,
+        color: COLORS.text,
+        paddingVertical: 0,
+    },
+    micBtn: {
+        padding: 4,
+    },
+    voiceErrorText: {
+        fontSize: 11,
+        color: '#EF4444',
+        marginTop: 6,
+        fontWeight: '600',
     },
     aiHelperBtn: {
         width: 40,
@@ -1018,18 +1178,21 @@ const styles = StyleSheet.create({
     },
 });
 
-const SuccessModal = ({ visible, onClose }) => (
-    <Modal visible={visible} transparent animationType="fade">
-        <View style={styles.successModalOverlay}>
-            <View style={styles.successModalContent}>
-                <View style={styles.successIconContainer}>
-                    <Feather name="check-circle" size={48} color="#10B981" />
+const SuccessModal = ({ visible, onClose }) => {
+    const styles = getStyles();
+    return (
+        <Modal visible={visible} transparent animationType="fade">
+            <View style={styles.successModalOverlay}>
+                <View style={styles.successModalContent}>
+                    <View style={styles.successIconContainer}>
+                        <Feather name="check-circle" size={48} color="#10B981" />
+                    </View>
+                    <Text style={styles.successTitle}>Success!</Text>
+                    <Text style={styles.successMessage}>Transaction has been saved successfully.</Text>
                 </View>
-                <Text style={styles.successTitle}>Success!</Text>
-                <Text style={styles.successMessage}>Transaction has been saved successfully.</Text>
             </View>
-        </View>
-    </Modal>
-);
+        </Modal>
+    );
+};
 
 export default AddTransactionScreen;

@@ -1,6 +1,10 @@
 import 'react-native-gesture-handler';
 import React from 'react';
-import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar } from 'react-native';
+import { View, Text, ActivityIndicator, TouchableOpacity, StatusBar, DeviceEventEmitter, StyleSheet } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
+
+
+
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -122,15 +126,38 @@ const AppLockGate = ({ children }) => {
 };
 
 export default function App() {
+  const [darkMode, setDarkMode] = React.useState(false);
+
+  React.useEffect(() => {
+    // Load persisted preference
+    SecureStore.getItemAsync('dark_mode_enabled').then(val => {
+      const isDark = val === 'true';
+      setDarkMode(isDark);
+      global.isDarkMode = isDark;
+    });
+
+    // Listen for changes
+    const sub = DeviceEventEmitter.addListener('dark_mode_changed', (val) => {
+      setDarkMode(val);
+      global.isDarkMode = val;
+    });
+
+    return () => sub.remove();
+  }, []);
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar barStyle="dark-content" backgroundColor="#F5F6F8" translucent={false} />
+        <StatusBar 
+          barStyle={darkMode ? "light-content" : "dark-content"} 
+          backgroundColor={darkMode ? "#1A1F1C" : "#F5F6F8"} 
+          translucent={false} 
+        />
         <AuthProvider>
           <NotificationProvider>
             <AppLockProvider>
               <AppLockGate>
-                <NavigationContainer>
+                <NavigationContainer key={darkMode ? 'dark' : 'light'}>
                   <Navigation />
                 </NavigationContainer>
               </AppLockGate>

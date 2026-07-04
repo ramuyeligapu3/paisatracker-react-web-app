@@ -67,11 +67,11 @@ const COLORS = {
     primary: '#2ABB8C', // Brand Teal
     primaryDark: '#11221B', // Dark Green
     primaryLight: '#E6F8F0', // Soft Green Tint
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF', // Clean White Cards
-    text: '#1E232C', // Dark slate text
-    textMuted: '#8391A1', // Muted subtitles
-    border: '#E8ECF4', // Light border
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; }, // Warm Eggshell
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; }, // Clean White Cards
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; }, // Dark slate text
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; }, // Muted subtitles
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; }, // Light border
     success: '#83B692', // Theme Soft Green
     danger: '#E27D60', // Theme Terracotta/Coral
     warning: '#F3C969', // Theme Warm Yellow

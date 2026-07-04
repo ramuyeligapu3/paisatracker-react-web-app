@@ -1,10 +1,12 @@
 // src/screens/ProfileScreen.js
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch, Dimensions, Animated } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch, Dimensions, Animated, DeviceEventEmitter, StatusBar } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { Feather, MaterialIcons } from '@expo/vector-icons';
+import { COLORS, DARK_COLORS } from '../theme/theme';
+import * as SecureStore from 'expo-secure-store';
 
 const { width } = Dimensions.get('window');
 
@@ -13,12 +15,26 @@ const ProfileScreen = ({ navigation }) => {
     const [loading, setLoading] = useState(true);
     const [profile, setProfile] = useState({ email: '', display_name: '' });
     const [darkMode, setDarkMode] = useState(false);
+    const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+
+    const activeColors = darkMode ? DARK_COLORS : COLORS;
+    const skeletonBg = darkMode ? '#2C3530' : '#E5E7EB';
 
     // Animation value for skeleton
     const pulseAnim = useRef(new Animated.Value(0.3)).current;
 
     useEffect(() => {
         fetchProfile();
+
+        SecureStore.getItemAsync('dark_mode_enabled').then(val => {
+            if (val === 'true') {
+                setDarkMode(true);
+            }
+        });
+
+        const subscription = DeviceEventEmitter.addListener('refresh_profile', () => {
+            fetchProfile();
+        });
 
         // Start skeleton pulse animation
         Animated.loop(
@@ -35,6 +51,10 @@ const ProfileScreen = ({ navigation }) => {
                 }),
             ])
         ).start();
+
+        return () => {
+            subscription.remove();
+        };
     }, []);
 
     const fetchProfile = async () => {
@@ -43,6 +63,7 @@ const ProfileScreen = ({ navigation }) => {
             const res = await api.get('/auth/me');
             if (res.data.success) {
                 setProfile(res.data.data);
+                setNotificationsEnabled(res.data.data.email_digest !== false);
             }
         } catch (err) {
             console.log('[Profile Fetch Error]:', err.message);
@@ -51,87 +72,111 @@ const ProfileScreen = ({ navigation }) => {
         }
     };
 
+    const handleToggleNotifications = async (value) => {
+        setNotificationsEnabled(value);
+        try {
+            await api.patch('/auth/profile', {
+                email_digest: value
+            });
+        } catch (err) {
+            console.log('[Toggle Notifications Error]:', err.message);
+        }
+    };
+
+    const handleToggleDarkMode = async (value) => {
+        setDarkMode(value);
+        await SecureStore.setItemAsync('dark_mode_enabled', value ? 'true' : 'false').catch(() => {});
+        DeviceEventEmitter.emit('dark_mode_changed', value);
+    };
+
     const handleAction = (title) => {
         Alert.alert(title, `${title} feature coming soon!`);
     };
 
     const renderSettingRow = (iconName, title, isSwitch = false, switchValue, onSwitchChange, isLast = false) => (
         <TouchableOpacity
-            style={[styles.settingRow, !isLast && styles.settingRowBorder]}
+            style={[
+                styles.settingRow, 
+                !isLast && styles.settingRowBorder,
+                !isLast && { borderBottomColor: activeColors.border }
+            ]}
             onPress={() => {
                 if (isSwitch) return;
                 if (title === 'Personal Information') {
                     navigation.navigate('PersonalInfo');
                 } else if (title === 'Security & Privacy') {
                     navigation.navigate('SecurityPrivacy');
+                } else if (title === 'Notifications') {
+                    navigation.navigate('NotificationCenter');
                 } else {
                     handleAction(title);
                 }
             }}
             activeOpacity={isSwitch ? 1 : 0.7}
         >
-            <View style={styles.settingIconContainer}>
-                <Feather name={iconName} size={20} color="#4B5563" />
+            <View style={[styles.settingIconContainer, { backgroundColor: darkMode ? '#2C3530' : '#F3F4F6' }]}>
+                <Feather name={iconName} size={20} color={activeColors.text} />
             </View>
-            <Text style={styles.settingTitle}>{title}</Text>
+            <Text style={[styles.settingTitle, { color: activeColors.text }]}>{title}</Text>
             {isSwitch ? (
                 <Switch
                     value={switchValue}
                     onValueChange={onSwitchChange}
-                    trackColor={{ false: '#E5E7EB', true: '#10B981' }} // Changed #1DA1F2 to #10B981 (Green)
+                    trackColor={{ false: darkMode ? '#323E37' : '#E5E7EB', true: '#10B981' }}
                     thumbColor="#FFFFFF"
                     style={{ transform: [{ scaleX: 0.9 }, { scaleY: 0.9 }] }}
                 />
             ) : (
-                <Feather name="chevron-right" size={20} color="#9CA3AF" />
+                <Feather name="chevron-right" size={20} color={activeColors.textMuted} />
             )}
         </TouchableOpacity>
     );
 
     if (loading) {
         return (
-            <SafeAreaView style={styles.container}>
-                <View style={styles.header}>
+            <SafeAreaView style={[styles.container, { backgroundColor: activeColors.background }]}>
+                <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
+                <View style={[styles.header, { backgroundColor: activeColors.background }]}>
                     <TouchableOpacity style={styles.backButton} disabled>
-                        <Feather name="arrow-left" size={24} color="#D1D5DB" />
+                        <Feather name="arrow-left" size={24} color={activeColors.textMuted} />
                     </TouchableOpacity>
-                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 24, opacity: pulseAnim }]} />
-                    <View style={[styles.settingsBtn, { borderColor: '#E5E7EB' }]}>
-                        <Feather name="settings" size={20} color="#D1D5DB" />
+                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 24, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                    <View style={[styles.settingsBtn, { borderColor: activeColors.border, backgroundColor: activeColors.card }]}>
+                        <Feather name="settings" size={20} color={activeColors.textMuted} />
                     </View>
                 </View>
 
                 <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={false}>
                     <View style={styles.profileInfoContainer}>
-                        <Animated.View style={[styles.skeletonAvatar, { opacity: pulseAnim }]} />
-                        <Animated.View style={[styles.skeletonBlock, { width: 150, height: 20, marginBottom: 8, opacity: pulseAnim }]} />
-                        <Animated.View style={[styles.skeletonBlock, { width: 200, height: 16, marginBottom: 16, opacity: pulseAnim }]} />
-                        <Animated.View style={[styles.skeletonBlock, { width: 120, height: 24, borderRadius: 12, opacity: pulseAnim }]} />
+                        <Animated.View style={[styles.skeletonAvatar, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 150, height: 20, marginBottom: 8, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 200, height: 16, marginBottom: 16, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                        <Animated.View style={[styles.skeletonBlock, { width: 120, height: 24, borderRadius: 12, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
                     </View>
 
-                    <Animated.View style={[styles.skeletonBanner, { opacity: pulseAnim }]} />
+                    <Animated.View style={[styles.skeletonBanner, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
 
-                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim }]} />
-                    <View style={styles.sectionCard}>
+                    <Animated.View style={[styles.skeletonBlock, { width: 80, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                    <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
                         <View style={styles.settingRow}>
-                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
-                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
                         </View>
                     </View>
 
-                    <Animated.View style={[styles.skeletonBlock, { width: 100, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim }]} />
-                    <View style={styles.sectionCard}>
-                        <View style={[styles.settingRow, styles.settingRowBorder]}>
-                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
-                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                    <Animated.View style={[styles.skeletonBlock, { width: 100, height: 14, marginBottom: 12, marginLeft: 4, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                    <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
+                        <View style={[styles.settingRow, styles.settingRowBorder, { borderBottomColor: activeColors.border }]}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
                         </View>
-                        <View style={[styles.settingRow, styles.settingRowBorder]}>
-                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
-                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                        <View style={[styles.settingRow, styles.settingRowBorder, { borderBottomColor: activeColors.border }]}>
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
                         </View>
                         <View style={styles.settingRow}>
-                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim }]} />
-                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim }]} />
+                            <Animated.View style={[styles.skeletonIcon, { opacity: pulseAnim, backgroundColor: skeletonBg }]} />
+                            <Animated.View style={[styles.skeletonBlock, { flex: 1, height: 20, opacity: pulseAnim, backgroundColor: skeletonBg }]} />
                         </View>
                     </View>
                 </ScrollView>
@@ -140,14 +185,15 @@ const ProfileScreen = ({ navigation }) => {
     }
 
     return (
-        <SafeAreaView style={styles.container}>
-            <View style={styles.header}>
+        <SafeAreaView style={[styles.container, { backgroundColor: activeColors.background }]}>
+            <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
+            <View style={[styles.header, { backgroundColor: activeColors.background }]}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                    <Feather name="arrow-left" size={24} color="#111827" />
+                    <Feather name="arrow-left" size={24} color={activeColors.text} />
                 </TouchableOpacity>
-                <Text style={styles.headerTitle}>Profile</Text>
-                <TouchableOpacity style={styles.settingsBtn} onPress={() => handleAction('Settings')}>
-                    <Feather name="settings" size={20} color="#4B5563" />
+                <Text style={[styles.headerTitle, { color: activeColors.text }]}>Profile</Text>
+                <TouchableOpacity style={[styles.settingsBtn, { backgroundColor: activeColors.card, borderColor: activeColors.border }]} onPress={() => handleAction('Settings')}>
+                    <Feather name="settings" size={20} color={activeColors.text} />
                 </TouchableOpacity>
             </View>
 
@@ -156,32 +202,36 @@ const ProfileScreen = ({ navigation }) => {
                 {/* Profile Info Section */}
                 <View style={styles.profileInfoContainer}>
                     <View style={styles.avatarWrapper}>
-                        <View style={styles.avatarContainer}>
-                            <Text style={styles.avatarLetter}>
-                                {profile.display_name?.charAt(0).toUpperCase() || profile.email?.charAt(0).toUpperCase() || '?'}
-                            </Text>
+                        <View style={[styles.avatarContainer, { backgroundColor: darkMode ? '#2C3530' : '#E5E7EB', borderColor: darkMode ? '#2C3530' : '#E5E7EB' }]}>
+                            {profile.display_name?.trim() || profile.email?.trim() ? (
+                                <Text style={[styles.avatarLetter, { color: darkMode ? '#E1E8E4' : '#9CA3AF' }]}>
+                                    {(profile.display_name?.trim() || profile.email?.trim()).charAt(0).toUpperCase()}
+                                </Text>
+                            ) : (
+                                <Feather name="user" size={38} color={darkMode ? '#E1E8E4' : '#9CA3AF'} />
+                            )}
                         </View>
                         <TouchableOpacity style={styles.editAvatarBtn} onPress={() => handleAction('Change Avatar')}>
                             <Feather name="camera" size={12} color="#FFFFFF" />
                         </TouchableOpacity>
                     </View>
 
-                    <Text style={styles.profileName}>{profile.display_name || 'Zen User'}</Text>
-                    <Text style={styles.profileEmail}>{profile.email}</Text>
+                    <Text style={[styles.profileName, { color: activeColors.text }]}>{profile.display_name || 'Zen User'}</Text>
+                    <Text style={[styles.profileEmail, { color: activeColors.textMuted }]}>{profile.email}</Text>
 
-                    <View style={styles.verifiedBadge}>
+                    <View style={[styles.verifiedBadge, { backgroundColor: darkMode ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' }]}>
                         <Feather name="check-circle" size={12} color="#10B981" />
                         <Text style={styles.verifiedText}>Verified Account</Text>
                     </View>
                 </View>
 
                 {/* Pro Upgrade Banner */}
-                <View style={styles.proBanner}>
+                <View style={[styles.proBanner, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
                     <View style={styles.proBannerTopLine} />
                     <View style={styles.proBannerContent}>
                         <View style={styles.proBannerTextGroup}>
-                            <Text style={styles.proBannerTitle}>PaisaTracker Pro</Text>
-                            <Text style={styles.proBannerSubtitle}>Get advanced analytics & reports</Text>
+                            <Text style={[styles.proBannerTitle, { color: activeColors.text }]}>PaisaTracker Pro</Text>
+                            <Text style={[styles.proBannerSubtitle, { color: activeColors.textMuted }]}>Get advanced analytics & reports</Text>
                         </View>
                         <TouchableOpacity style={styles.upgradeBtn} onPress={() => handleAction('Upgrade to Pro')}>
                             <Text style={styles.upgradeBtnText}>Upgrade</Text>
@@ -190,17 +240,17 @@ const ProfileScreen = ({ navigation }) => {
                 </View>
 
                 {/* Account Section */}
-                <Text style={styles.sectionHeader}>ACCOUNT</Text>
-                <View style={styles.sectionCard}>
+                <Text style={[styles.sectionHeader, { color: activeColors.textMuted }]}>ACCOUNT</Text>
+                <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
                     {renderSettingRow('user', 'Personal Information', false, null, null, true)}
                 </View>
 
                 {/* Preferences Section */}
-                <Text style={styles.sectionHeader}>PREFERENCES</Text>
-                <View style={styles.sectionCard}>
-                    {renderSettingRow('bell', 'Notifications')}
+                <Text style={[styles.sectionHeader, { color: activeColors.textMuted }]}>PREFERENCES</Text>
+                <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
+                    {renderSettingRow('bell', 'Notifications', true, notificationsEnabled, handleToggleNotifications, false)}
                     {renderSettingRow('shield', 'Security & Privacy')}
-                    {renderSettingRow('moon', 'Dark Mode', true, darkMode, setDarkMode, true)}
+                    {renderSettingRow('moon', 'Dark Mode', true, darkMode, handleToggleDarkMode, true)}
                 </View>
 
                 {/* Logout Button */}

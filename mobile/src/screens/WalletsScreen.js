@@ -11,11 +11,11 @@ const CARD_WIDTH = width * 0.76;
 const COLORS = {
     primary: '#2ABB8C',
     primaryLight: '#E6F8F0',
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF',
-    text: '#1E232C',
-    textMuted: '#8391A1',
-    border: '#E8ECF4',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
 };
 
 const WALLET_THEMES = {
@@ -73,18 +73,22 @@ const getWalletTheme = (name) => {
 };
 
 // Custom loader skeleton
-const WalletSkeletonRow = () => (
-    <View style={styles.skeletonRow}>
-        <View style={styles.skeletonIcon} />
-        <View style={{ flex: 1, gap: 6 }}>
-            <View style={styles.skeletonTextLong} />
-            <View style={styles.skeletonTextShort} />
+const WalletSkeletonRow = () => {
+    const styles = getStyles();
+    return (
+        <View style={styles.skeletonRow}>
+            <View style={styles.skeletonIcon} />
+            <View style={{ flex: 1, gap: 6 }}>
+                <View style={styles.skeletonTextLong} />
+                <View style={styles.skeletonTextShort} />
+            </View>
+            <View style={styles.skeletonAmount} />
         </View>
-        <View style={styles.skeletonAmount} />
-    </View>
-);
+    );
+};
 
 const WalletsScreen = ({ navigation }) => {
+    const styles = getStyles();
     const { user } = useAuth();
     const [accounts, setAccounts] = useState([]);
     const [allTransactions, setAllTransactions] = useState([]);
@@ -262,11 +266,11 @@ const WalletsScreen = ({ navigation }) => {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                    <Ionicons name="arrow-back" size={22} color="#1E232C" />
+                    <Ionicons name="arrow-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>My Digital Wallets</Text>
                 <TouchableOpacity onPress={onRefresh} style={styles.backBtn}>
-                    <Feather name="refresh-cw" size={18} color="#1E232C" />
+                    <Feather name="refresh-cw" size={18} color={COLORS.text} />
                 </TouchableOpacity>
             </View>
 
@@ -334,12 +338,42 @@ const WalletsScreen = ({ navigation }) => {
                         contentContainerStyle={styles.list}
                     />
                 )}
+                {/* Coming Soon Banner */}
+                <View style={{
+                    marginHorizontal: 20,
+                    marginTop: 8,
+                    marginBottom: 20,
+                    backgroundColor: global.isDarkMode ? 'rgba(124,58,237,0.15)' : '#F5F3FF',
+                    borderRadius: 20,
+                    padding: 20,
+                    borderWidth: 1,
+                    borderColor: global.isDarkMode ? 'rgba(124,58,237,0.3)' : '#DDD6FE',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 14,
+                }}>
+                    <View style={{
+                        width: 44, height: 44, borderRadius: 14,
+                        backgroundColor: global.isDarkMode ? 'rgba(124,58,237,0.25)' : '#EDE9FE',
+                        justifyContent: 'center', alignItems: 'center'
+                    }}>
+                        <Ionicons name="rocket-outline" size={22} color="#7C3AED" />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#7C3AED', marginBottom: 2 }}>
+                            More Wallet Features Coming Soon
+                        </Text>
+                        <Text style={{ fontSize: 11, color: COLORS.textMuted, fontWeight: '500' }}>
+                            Advanced wallet analytics &amp; smart insights are on the way.
+                        </Text>
+                    </View>
+                </View>
             </ScrollView>
         </SafeAreaView>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
@@ -351,22 +385,22 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 16,
         paddingBottom: 16,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.background,
         justifyContent: 'center',
         alignItems: 'center',
     },
     headerTitle: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     carouselHeader: {
         flexDirection: 'row',
