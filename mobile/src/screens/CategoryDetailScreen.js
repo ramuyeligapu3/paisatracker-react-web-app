@@ -38,11 +38,11 @@ const getCategoryTheme = (catName) => {
 const COLORS = {
     primary: '#2ABB8C',
     primaryLight: '#E6F8F0',
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF',
-    text: '#1E232C',
-    textMuted: '#8391A1',
-    border: '#E8ECF4',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
 };
 
 // Shimmer Skeleton for ultra-premium perceived load

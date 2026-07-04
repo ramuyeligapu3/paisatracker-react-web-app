@@ -8,11 +8,11 @@ import Skeleton from '../components/Skeleton';
 
 // Sky Blue Theme Defines
 const COLORS = {
-    background: '#FFFFFF',
-    card: '#FFFFFF',
-    text: '#1E293B',
-    textMuted: '#64748B',
-    border: '#E2E8F0',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#FFFFFF'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E293B'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#64748B'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E2E8F0'; },
     primary: '#3B82F6',   // Sky Blue
     primaryLight: '#EFF6FF',
     primarySoft: '#DBEAFE',
@@ -22,8 +22,8 @@ const COLORS = {
     warningLight: '#FFFBEB',
     danger: '#EF4444',
     dangerLight: '#FEF2F2',
-    heroCard: '#FFFFFF',
-    heroBorder: '#E0EEFC'
+    get heroCard() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get heroBorder() { return global.isDarkMode ? '#323E37' : '#E0EEFC'; }
 };
 const SPACING = { sm: 8, md: 16, lg: 20, xl: 24, xxl: 32 };
 

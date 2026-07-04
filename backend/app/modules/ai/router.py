@@ -87,6 +87,40 @@ async def parse_prompt(
             for t in user_txs[:5]
         ]
 
+        # Group all user transactions by year and month to build a historical summary
+        monthly_stats = {}
+        for t in user_txs:
+            key = (t.date.year, t.date.month)
+            if key not in monthly_stats:
+                monthly_stats[key] = {"income": 0.0, "expenses": 0.0, "categories": {}}
+            
+            if t.amount > 0:
+                monthly_stats[key]["income"] += t.amount
+            else:
+                amt = abs(t.amount)
+                monthly_stats[key]["expenses"] += amt
+                monthly_stats[key]["categories"][t.category] = monthly_stats[key]["categories"].get(t.category, 0.0) + amt
+
+        # Format historical summaries for Gemini context
+        historical_summaries = []
+        import calendar
+        sorted_keys = sorted(monthly_stats.keys(), reverse=True)
+        for key in sorted_keys:
+            yr, mth = key
+            stats = monthly_stats[key]
+            month_name = calendar.month_name[mth]
+            
+            # Get top 3 categories for this month
+            top_cats_month = sorted(stats["categories"].items(), key=lambda x: x[1], reverse=True)[:3]
+            
+            historical_summaries.append({
+                "month": f"{month_name} {yr}",
+                "total_income": f"₹{stats['income']:.2f}",
+                "total_expenses": f"₹{stats['expenses']:.2f}",
+                "net_savings": f"₹{(stats['income'] - stats['expenses']):.2f}",
+                "top_categories": [{"category": cat, "total": f"₹{amt:.2f}"} for cat, amt in top_cats_month]
+            })
+
         financial_context = {
             "this_month_summary": {
                 "total_income": f"₹{total_income:.2f}",
@@ -96,6 +130,7 @@ async def parse_prompt(
                     {"category": cat, "total": f"₹{amt:.2f}"} for cat, amt in top_categories
                 ]
             },
+            "historical_monthly_summaries": historical_summaries,
             "recent_transactions": recent_txs,
             "budgets": [
                 {"category": b.category, "limit": f"₹{b.amount:.2f}"} for b in user_budgets
@@ -120,7 +155,7 @@ async def parse_prompt(
     # Check if the query is a conversational insight or spending trend query to attach rich payloads
     # Only attach if no transaction amount was parsed (i.e. it is a conversational request, not a transaction entry)
     clean_p = request.prompt.lower().strip()
-    if parsed_data.get("amount", 0.0) == 0.0:
+    if parsed_data.get("amount", 0.0) == 0.0 and not parsed_data.get("is_gemini", False):
         # 1. Top Expenses Only Check
         if any(w in clean_p for w in ["top expense", "top expenses", "top categories", "top expesss", "top expens", "highest expense", "highest expenses", "most spent"]):
             import datetime

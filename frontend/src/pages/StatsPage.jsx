@@ -2,6 +2,7 @@
 import React, { useEffect, useState, useRef, useCallback } from "react";
 import { getChartsData } from "../apis/dashboardApi";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
+import { useTheme } from "../context/ThemeContext";
 import {
     MdRestaurant, MdLocalGroceryStore, MdHome, MdDirectionsCar,
     MdLocalGasStation, MdFlight, MdReceipt, MdMovie, MdShoppingBag,
@@ -16,12 +17,12 @@ const symbol = CURRENCY_SYMBOLS["INR"];
 // Theme Colors to match mobile
 const COLORS = {
     primary: '#2ABB8C',
-    primaryLight: '#E6F8F0',
-    background: '#F8FBFF',
-    card: '#FFFFFF',
-    text: '#111827',
-    textMuted: '#6B7280',
-    border: '#F3F4F6',
+    get primaryLight() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#1F3F35' : '#E6F8F0'; },
+    get background() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#1A1F1C' : '#F8FBFF'; },
+    get card() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#242B27' : '#FFFFFF'; },
+    get text() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#E1E8E4' : '#111827'; },
+    get textMuted() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#8BA094' : '#6B7280'; },
+    get border() { return document.documentElement.getAttribute('data-theme') === 'dark' ? '#323E37' : '#F3F4F6'; },
     housing: '#3B82F6', food: '#F59E0B', transport: '#EF4444', others: '#10B981',
 };
 
@@ -92,6 +93,7 @@ const DateFilter = ({ timeFilter, setTimeFilter }) => (
 );
 
 const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, savingsPercentile, incomeChange, expenseChange }) => {
+    const { isDark } = useTheme();
     const netSavings = totalIncome - totalSpent;
     const formattedSavings = netSavings >= 0 ? `${symbol}${netSavings.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : `-${symbol}${Math.abs(netSavings).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -120,19 +122,19 @@ const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, sav
             <div className="savings-title">{titleLabel}</div>
             <div className="savings-amount-row">
                 <div className="savings-amount">{formattedSavings}</div>
-                <div className="savings-badge">
+                <div className="savings-badge" style={{ backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' }}>
                     <FiArrowUpRight size={14} style={{ marginRight: 4 }} />
                     <span className="savings-badge-text">Better than {savingsPercentile}% of {timeFilter.toLowerCase() === 'day' ? 'days' : timeFilter.toLowerCase() + 's'}</span>
                 </div>
             </div>
 
             <div className="savings-split-row">
-                <div className="savings-split-box" style={{ backgroundColor: '#F2FAF7' }}>
+                <div className="savings-split-box" style={{ backgroundColor: isDark ? 'rgba(42, 187, 140, 0.15)' : '#F2FAF7' }}>
                     <div className="split-title">Total Income</div>
                     <div className="split-amount">{symbol}{totalIncome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                     <div className={incomeChange >= 0 ? "split-subtext-pos" : "split-subtext-neg"}>{incChangeStr} vs last {timeFilter.toLowerCase()}</div>
                 </div>
-                <div className="savings-split-box" style={{ backgroundColor: '#FFF9F9' }}>
+                <div className="savings-split-box" style={{ backgroundColor: isDark ? 'rgba(239, 68, 68, 0.15)' : '#FFF9F9' }}>
                     <div className="split-title">Total Expenses</div>
                     <div className="split-amount">{symbol}{totalSpent.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
                     <div className={expenseChange >= 0 ? "split-subtext-pos" : "split-subtext-neg"}>{expChangeStr} vs last {timeFilter.toLowerCase()}</div>
@@ -143,6 +145,7 @@ const NetSavingsCard = ({ timeFilter, selectedDate, totalIncome, totalSpent, sav
 };
 
 const WeeklyBarChart = ({ timeFilter, selectedDate, setSelectedDate, totalSpent, expenseChange, barData }) => {
+    const { isDark } = useTheme();
     const chartHeight = 150;
     const scrollContainerRef = useRef(null);
 
@@ -229,6 +232,7 @@ const WeeklyBarChart = ({ timeFilter, selectedDate, setSelectedDate, totalSpent,
 };
 
 const CategoryDonutAndList = ({ pieData, totalSpent }) => {
+    const { isDark } = useTheme();
     return (
         <div className="stats-breakdown-container">
             <div className="section-header-row">
@@ -253,7 +257,17 @@ const CategoryDonutAndList = ({ pieData, totalSpent }) => {
                                         <Cell key={`cell-${index}`} fill={entry.color} />
                                     ))}
                                 </Pie>
-                                <Tooltip formatter={(value) => `${symbol}${value.toLocaleString()}`} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                                <Tooltip 
+                                    formatter={(value) => `${symbol}${value.toLocaleString()}`} 
+                                    contentStyle={{ 
+                                        borderRadius: '12px', 
+                                        border: 'none', 
+                                        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                                        backgroundColor: isDark ? '#2C3530' : '#FFF',
+                                        color: isDark ? '#E1E8E4' : '#333'
+                                    }} 
+                                    itemStyle={{ color: isDark ? '#E1E8E4' : '#333' }}
+                                />
                             </PieChart>
                         </ResponsiveContainer>
                         <div className="donut-center-text">
@@ -365,6 +379,7 @@ const HighlightsCard = ({ totalIncome, totalSpent, incomeChange, expenseChange, 
 }
 
 const StatsPage = () => {
+    const { isDark } = useTheme();
     const [loading, setLoading] = useState(true);
 
     // UI State

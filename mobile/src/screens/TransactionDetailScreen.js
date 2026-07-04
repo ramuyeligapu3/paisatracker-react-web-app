@@ -39,14 +39,15 @@ const getCategoryTheme = (catName) => {
 const COLORS = {
     primary: '#2ABB8C',
     primaryLight: '#E6F8F0',
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF',
-    text: '#1E232C',
-    textMuted: '#8391A1',
-    border: '#E8ECF4',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
 };
 
 const TransactionDetailScreen = ({ route, navigation }) => {
+    const styles = getStyles();
     const { transaction } = route.params || {};
     const { user } = useAuth();
     const [deleting, setDeleting] = useState(false);
@@ -122,7 +123,7 @@ const TransactionDetailScreen = ({ route, navigation }) => {
                     onPress={() => navigation.goBack()}
                     style={styles.backButton}
                 >
-                    <Ionicons name="arrow-back" size={22} color="#1E232C" />
+                    <Ionicons name="arrow-back" size={22} color={COLORS.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Audit Trail</Text>
                 <View style={{ width: 40 }} />
@@ -153,7 +154,7 @@ const TransactionDetailScreen = ({ route, navigation }) => {
                         {/* Amount & Status Panel */}
                         <View style={styles.amountPanel}>
                             <Text style={styles.amountLabel}>TRANSACTION AMOUNT</Text>
-                            <Text style={[styles.amountValue, { color: isExpense ? '#1E232C' : '#10B981' }]}>
+                            <Text style={[styles.amountValue, { color: isExpense ? COLORS.text : '#10B981' }]}>
                                 {isExpense ? '-' : '+'}₹{absAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                             </Text>
                             <View style={[styles.pillBadge, { backgroundColor: isExpense ? '#FFF1F2' : '#E6F8F0' }]}>
@@ -268,7 +269,7 @@ const TransactionDetailScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
@@ -280,22 +281,22 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 16,
         paddingBottom: 16,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
+        borderBottomColor: COLORS.border,
     },
     backButton: {
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.background,
         justifyContent: 'center',
         alignItems: 'center',
     },
     headerTitle: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     scrollContent: {
         padding: 20,
@@ -310,7 +311,7 @@ const styles = StyleSheet.create({
         elevation: 4,
     },
     receiptCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 28,
         overflow: 'hidden',
         borderWidth: 1,
@@ -347,13 +348,13 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         paddingVertical: 24,
         borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
-        backgroundColor: '#FFFFFF',
+        borderBottomColor: COLORS.border,
+        backgroundColor: COLORS.card,
     },
     amountLabel: {
         fontSize: 9,
         fontWeight: '800',
-        color: '#94A3B8',
+        color: COLORS.textMuted,
         letterSpacing: 0.5,
         marginBottom: 6,
     },
@@ -382,40 +383,40 @@ const styles = StyleSheet.create({
     },
     bentoDetailsGrid: {
         padding: 20,
-        backgroundColor: '#FCFCFB',
+        backgroundColor: COLORS.background,
         gap: 12,
     },
     bentoDetailBox: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 16,
         padding: 16,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
+        borderColor: COLORS.border,
     },
     detailBoxLabel: {
         fontSize: 9,
         fontWeight: '800',
-        color: '#94A3B8',
+        color: COLORS.textMuted,
         letterSpacing: 0.5,
         marginBottom: 6,
     },
     detailBoxValue: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#1E293B',
+        color: COLORS.text,
         marginBottom: 2,
     },
     detailBoxSub: {
         fontSize: 11,
-        color: '#94A3B8',
+        color: COLORS.textMuted,
         fontWeight: '500',
     },
     bentoDetailNotesBox: {
-        backgroundColor: '#FFFBEB',
+        backgroundColor: global.isDarkMode ? 'rgba(217,119,6,0.1)' : '#FFFBEB',
         borderRadius: 16,
         padding: 16,
         borderWidth: 1,
-        borderColor: '#FEF3C7',
+        borderColor: global.isDarkMode ? 'rgba(217,119,6,0.2)' : '#FEF3C7',
     },
     notesHeader: {
         flexDirection: 'row',
@@ -462,11 +463,11 @@ const styles = StyleSheet.create({
         width: 54,
         height: 54,
         borderRadius: 18,
-        backgroundColor: '#FFF1F2',
+        backgroundColor: global.isDarkMode ? 'rgba(244,63,94,0.15)' : '#FFF1F2',
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#FFE4E6',
+        borderColor: global.isDarkMode ? 'rgba(244,63,94,0.25)' : '#FFE4E6',
         shadowColor: '#F43F5E',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.05,
@@ -480,18 +481,18 @@ const styles = StyleSheet.create({
     },
     errorText: {
         fontSize: 15,
-        color: '#94A3B8',
+        color: COLORS.textMuted,
         fontWeight: '600',
     },
     modalOverlay: {
         flex: 1,
-        backgroundColor: 'rgba(15, 23, 42, 0.3)',
+        backgroundColor: 'rgba(15, 23, 42, 0.5)',
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalContent: {
         width: width * 0.85,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         padding: 24,
         alignItems: 'center',
@@ -507,7 +508,7 @@ const styles = StyleSheet.create({
         width: 60,
         height: 60,
         borderRadius: 20,
-        backgroundColor: '#FFF1F2',
+        backgroundColor: global.isDarkMode ? 'rgba(244,63,94,0.15)' : '#FFF1F2',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 16,
@@ -515,12 +516,12 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#1E293B',
+        color: COLORS.text,
         marginBottom: 8,
     },
     modalMessage: {
         fontSize: 13,
-        color: '#64748B',
+        color: COLORS.textMuted,
         textAlign: 'center',
         lineHeight: 18,
         marginBottom: 20,
@@ -534,12 +535,12 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 46,
         borderRadius: 12,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.border,
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalCancelText: {
-        color: '#64748B',
+        color: COLORS.textMuted,
         fontWeight: '800',
         fontSize: 14,
     },

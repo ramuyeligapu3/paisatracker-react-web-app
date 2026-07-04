@@ -42,10 +42,11 @@ class AIService:
         categories = user_categories or DEFAULT_CATEGORIES
         accounts = user_accounts or DEFAULT_ACCOUNTS
 
-        # 1. Handle conversational greetings and help requests
-        greeting_data = check_greeting(prompt)
-        if greeting_data:
-            return greeting_data
+        # 1. Handle conversational greetings and help requests locally if Gemini is not available
+        if not settings.GEMINI_API_KEY:
+            greeting_data = check_greeting(prompt)
+            if greeting_data:
+                return greeting_data
 
         # 2. Primary Parse: Gemini API
         logger.info(f"[AI Service] settings.GEMINI_API_KEY value is set: {bool(settings.GEMINI_API_KEY)}")
@@ -63,7 +64,12 @@ class AIService:
                     f"Available Accounts: {', '.join(accounts)}\n"
                     "Determine if the user wants to log a transaction or is having a general conversational/financial chat:\n"
                     "1. If they want to log a transaction, set is_chat=false, analyze the details and populate the transaction fields.\n"
-                    "2. If they are asking general financial/budgeting questions, greeting you, or asking about their spending habits/trends/history, set is_chat=true and reply with a helpful, personalized response using the provided 'User Financial Context' in chat_response.\n"
+                    "2. If they are asking about spending habits, trends, budgets, savings goals, previous months' data/history, or general financial questions, set is_chat=true. "
+                    "Use the provided 'User Financial Context' (including current month summary and historical monthly summaries) to generate a highly detailed, structured, and comprehensive response. "
+                    "You can answer questions about previous months, trends, or compare spending across different months using the 'historical_monthly_summaries' data in the context. "
+                    "Include sections for Monthly Summary (Total Income, Total Expenses, Net Savings), Top spending categories (sorted by amount), Active budgets, and Savings goals progress if present and relevant. "
+                    "Use markdown lists, bold headers, and clean line breaks to present a premium and readable breakdown. "
+                    "If they just say hello or ask general assistance, greet them and list examples of how they can track transactions or ask about their finances.\n"
                     "3. Always format all monetary values in chat response using the Indian Rupee symbol (₹); do not use dollars ($)."
                 )
                 
@@ -117,7 +123,8 @@ class AIService:
                             "account": "Checking Account",
                             "date": today_str,
                             "is_greeting": True,
-                            "greeting_response": parsed.get("chat_response", "")
+                            "greeting_response": parsed.get("chat_response", ""),
+                            "is_gemini": True
                         }
 
                     # Normalize response to match constraints

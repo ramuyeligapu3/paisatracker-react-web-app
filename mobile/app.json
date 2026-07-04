@@ -36,7 +36,14 @@
       ]
     },
     "plugins": [
-      "@react-native-firebase/app"
+      "@react-native-firebase/app",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Allow PaisaTracker to use your microphone to record voice commands.",
+          "speechRecognitionPermission": "Allow PaisaTracker to convert your voice commands into transaction entries."
+        }
+      ]
     ],
     "web": {
       "favicon": "./assets/favicon.png"

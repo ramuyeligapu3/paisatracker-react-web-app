@@ -1,5 +1,5 @@
 // src/screens/TransactionListScreen.js
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { View, Text, StyleSheet, FlatList, SafeAreaView, ActivityIndicator, RefreshControl, TouchableOpacity, Dimensions, TextInput, DeviceEventEmitter } from 'react-native';
 import { MaterialIcons, Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
@@ -54,6 +54,7 @@ const getCategoryStyles = (category) => {
 };
 
 const TransactionListScreen = ({ route, navigation }) => {
+    const styles = getStyles();
     const { user } = useAuth();
     const { month, year } = route?.params || {};
 
@@ -65,13 +66,23 @@ const TransactionListScreen = ({ route, navigation }) => {
     const [hasMore, setHasMore] = useState(true);
     const [searchQuery, setSearchQuery] = useState('');
     const LIMIT = 15;
+    const isFetching = useRef(false);
 
     const fetchTransactions = async (pageNum = 1, shouldRefresh = false) => {
         if (!user) return;
+        // Prevent concurrent fetches — skip if one is already running
+        if (isFetching.current && !shouldRefresh) return;
+        isFetching.current = true;
         try {
-            if (shouldRefresh) setRefreshing(true);
-            else if (pageNum === 1) setLoading(true);
-            else setLoadingMore(true);
+            if (shouldRefresh) {
+                setRefreshing(true);
+                setHasMore(true); // Allow pagination again after a manual refresh
+            } else if (pageNum === 1) {
+                setLoading(true);
+                setHasMore(true);
+            } else {
+                setLoadingMore(true);
+            }
 
             const userId = await user;
             const params = { user_id: userId, page: pageNum, limit: LIMIT };
@@ -103,7 +114,10 @@ const TransactionListScreen = ({ route, navigation }) => {
             setPage(pageNum);
         } catch (error) {
             console.log('[List Error]:', error.message);
+            // Stop pagination attempts on any network/server error
+            setHasMore(false);
         } finally {
+            isFetching.current = false;
             setLoading(false);
             setRefreshing(false);
             setLoadingMore(false);
@@ -163,7 +177,7 @@ const TransactionListScreen = ({ route, navigation }) => {
                     </Text>
                 </View>
                 <View style={styles.amountBox}>
-                    <Text style={[styles.amount, { color: isIncome ? '#2ABB8C' : '#1E232C' }]}>
+                    <Text style={[styles.amount, { color: isIncome ? '#2ABB8C' : COLORS.text }]}>
                         {isIncome ? '+' : '-'}₹{absAmount.toLocaleString('en-IN')}
                     </Text>
                     <Ionicons name="chevron-forward" size={14} color="#D1D5DB" />
@@ -177,7 +191,7 @@ const TransactionListScreen = ({ route, navigation }) => {
             {/* Header */}
             <View style={styles.header}>
                 <TouchableOpacity onPress={() => navigation.goBack()} style={styles.iconBtn}>
-                    <Ionicons name="arrow-back" size={24} color="#1E232C" />
+                    <Ionicons name="arrow-back" size={24} color={COLORS.text} />
                 </TouchableOpacity>
                 <Text style={styles.headerTitle}>Transaction History</Text>
                 <View style={{ width: 40 }} />
@@ -230,10 +244,10 @@ const TransactionListScreen = ({ route, navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F6F8',
+        backgroundColor: COLORS.background,
     },
     header: {
         flexDirection: 'row',
@@ -242,31 +256,35 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 35,
         paddingBottom: 15,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
+        borderBottomWidth: 1,
+        borderBottomColor: COLORS.border,
     },
     iconBtn: {
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: COLORS.background,
         justifyContent: 'center',
         alignItems: 'center',
     },
     headerTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         marginHorizontal: 20,
         marginTop: 10,
         marginBottom: 5,
         paddingHorizontal: 15,
         paddingVertical: 12,
         borderRadius: 16,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.05,
@@ -277,7 +295,7 @@ const styles = StyleSheet.create({
         flex: 1,
         marginLeft: 10,
         fontSize: 16,
-        color: '#1E232C',
+        color: COLORS.text,
     },
     list: {
         padding: 20,
@@ -286,10 +304,12 @@ const styles = StyleSheet.create({
     card: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 20,
         padding: 16,
         marginBottom: 12,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.03,
@@ -310,12 +330,12 @@ const styles = StyleSheet.create({
     title: {
         fontSize: 16,
         fontWeight: '700',
-        color: '#1E232C',
+        color: COLORS.text,
         marginBottom: 4,
     },
     date: {
         fontSize: 12,
-        color: '#8E8E93',
+        color: COLORS.textMuted,
         fontWeight: '500',
     },
     amountBox: {
@@ -339,12 +359,12 @@ const styles = StyleSheet.create({
     emptyTitle: {
         fontSize: 18,
         fontWeight: '700',
-        color: '#1E232C',
+        color: COLORS.text,
         marginTop: 15,
     },
     emptyText: {
         fontSize: 14,
-        color: '#8E8E93',
+        color: COLORS.textMuted,
         marginTop: 5,
     }
 });

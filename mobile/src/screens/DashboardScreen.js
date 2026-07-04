@@ -67,6 +67,7 @@ const formatCurrency = (amount) => {
 const PROFILE_CACHE_KEY = 'cached_profile';
 
 const DashboardScreen = ({ navigation }) => {
+    const styles = getStyles();
     const { user } = useAuth();
     const [stats, setStats] = useState({ balance: 0, income: 0, expenses: 0 });
     const [transactions, setTransactions] = useState([]);
@@ -192,10 +193,16 @@ const DashboardScreen = ({ navigation }) => {
             fetchData();
         });
 
+        // Listen for profile updates
+        const profileSubscription = DeviceEventEmitter.addListener('refresh_profile', () => {
+            fetchData();
+        });
+
         return () => {
             subscription.remove();
             smsSubscription.remove();
             notifSubscription.remove();
+            profileSubscription.remove();
         };
     }, [fetchData]);
 
@@ -224,7 +231,7 @@ const DashboardScreen = ({ navigation }) => {
     const renderActionBtn = (icon, label, onPress) => (
         <TouchableOpacity style={styles.actionBtn} onPress={onPress}>
             <View style={styles.actionIconContainer}>
-                <Feather name={icon} size={24} color="#1E232C" />
+                <Feather name={icon} size={24} color={COLORS.text} />
             </View>
             <Text style={styles.actionLabel}>{label}</Text>
         </TouchableOpacity>
@@ -240,9 +247,13 @@ const DashboardScreen = ({ navigation }) => {
                     activeOpacity={0.7}
                 >
                     <View style={styles.avatarPlaceholder}>
-                        <Text style={styles.avatarLetter}>
-                            {profile.display_name?.charAt(0).toUpperCase() || profile.email?.charAt(0).toUpperCase() || '?'}
-                        </Text>
+                        {profile.display_name?.trim() || profile.email?.trim() ? (
+                            <Text style={styles.avatarLetter}>
+                                {(profile.display_name?.trim() || profile.email?.trim()).charAt(0).toUpperCase()}
+                            </Text>
+                        ) : (
+                            <Feather name="user" size={22} color="#FFFFFF" />
+                        )}
                     </View>
                     <View>
                         <Text style={styles.welcomeText}>{getGreeting()}</Text>
@@ -255,7 +266,7 @@ const DashboardScreen = ({ navigation }) => {
                         onPress={() => navigation.navigate('SmsInbox')}
                         activeOpacity={0.7}
                     >
-                        <MaterialCommunityIcons name="message-alert-outline" size={22} color="#1E232C" />
+                        <MaterialCommunityIcons name="message-alert-outline" size={22} color={COLORS.text} />
                         {smsAlerts.length > 0 && (
                             <View style={styles.smsInboxHeaderDot}>
                                 <Text style={styles.smsInboxHeaderDotText}>{smsAlerts.length}</Text>
@@ -267,7 +278,7 @@ const DashboardScreen = ({ navigation }) => {
                         onPress={() => navigation.navigate('NotificationCenter')}
                         activeOpacity={0.7}
                     >
-                        <Feather name="bell" size={20} color="#1E232C" />
+                        <Feather name="bell" size={20} color={COLORS.text} />
                         {unreadNotificationsCount > 0 && (
                             <View style={styles.smsInboxHeaderDot}>
                                 <Text style={styles.smsInboxHeaderDotText}>{unreadNotificationsCount}</Text>
@@ -403,7 +414,7 @@ const DashboardScreen = ({ navigation }) => {
                                                 </Text>
                                             </View>
                                             <View style={styles.transactionAmounts}>
-                                                <Text style={[styles.transactionValue, { color: isIncome ? COLORS.iconFgGreen : '#1E232C' }]}>
+                                                <Text style={[styles.transactionValue, { color: isIncome ? COLORS.iconFgGreen : COLORS.text }]}>
                                                     {isIncome ? '+' : '-'}₹ {formatCurrency(Math.abs(item.amount))}
                                                 </Text>
                                                 <Text style={styles.transactionCategory}>{item.category_name || item.category}</Text>
@@ -443,11 +454,11 @@ const DashboardScreen = ({ navigation }) => {
                         {/* Year Selector */}
                         <View style={styles.yearSelector}>
                             <TouchableOpacity onPress={() => setTempYear(y => y - 1)} style={styles.yearArrow}>
-                                <Feather name="chevron-left" size={24} color="#1E232C" />
+                                <Feather name="chevron-left" size={24} color={COLORS.text} />
                             </TouchableOpacity>
                             <Text style={styles.yearText}>{tempYear}</Text>
                             <TouchableOpacity onPress={() => setTempYear(y => y + 1)} style={styles.yearArrow}>
-                                <Feather name="chevron-right" size={24} color="#1E232C" />
+                                <Feather name="chevron-right" size={24} color={COLORS.text} />
                             </TouchableOpacity>
                         </View>
 
@@ -488,10 +499,10 @@ const DashboardScreen = ({ navigation }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: '#F5F6F8', // Lighter background conforming to image 1
+        backgroundColor: COLORS.background,
     },
     scrollContent: {
         paddingHorizontal: SPACING.lg,
@@ -531,13 +542,15 @@ const styles = StyleSheet.create({
     userName: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     notificationBtn: {
         width: 44,
         height: 44,
         borderRadius: 22,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         justifyContent: 'center',
         alignItems: 'center',
         shadowColor: '#000',
@@ -654,7 +667,7 @@ const styles = StyleSheet.create({
         width: 60,
         height: 60,
         borderRadius: 20,
-        backgroundColor: '#E6F8F0', // Light blue background
+        backgroundColor: global.isDarkMode ? 'rgba(42, 187, 140, 0.15)' : '#E6F8F0',
         justifyContent: 'center',
         alignItems: 'center',
         marginBottom: 8,
@@ -662,7 +675,7 @@ const styles = StyleSheet.create({
     actionLabel: {
         fontSize: 12,
         fontWeight: '600',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     sectionHeader: {
         flexDirection: 'row',
@@ -673,7 +686,7 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: 18,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     seeAll: {
         color: '#2ABB8C',
@@ -686,10 +699,12 @@ const styles = StyleSheet.create({
     transactionCard: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 16,
         padding: 16,
         marginBottom: 12,
+        borderWidth: 1,
+        borderColor: COLORS.border,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
         shadowOpacity: 0.02,
@@ -710,7 +725,7 @@ const styles = StyleSheet.create({
     transactionTitle: {
         fontSize: 16,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
         marginBottom: 4,
     },
     transactionDate: {
@@ -736,7 +751,7 @@ const styles = StyleSheet.create({
         justifyContent: 'flex-end',
     },
     modalContent: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderTopLeftRadius: 30,
         borderTopRightRadius: 30,
         padding: SPACING.xl,
@@ -756,7 +771,7 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 20,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     yearSelector: {
         flexDirection: 'row',
@@ -766,13 +781,13 @@ const styles = StyleSheet.create({
     },
     yearArrow: {
         padding: 10,
-        backgroundColor: '#F5F6F8',
+        backgroundColor: COLORS.background,
         borderRadius: 12,
     },
     yearText: {
         fontSize: 22,
         fontWeight: 'bold',
-        color: '#1E232C',
+        color: COLORS.text,
         marginHorizontal: SPACING.xl,
     },
     monthGrid: {
@@ -784,7 +799,7 @@ const styles = StyleSheet.create({
     monthChip: {
         width: '30%',
         paddingVertical: 12,
-        backgroundColor: '#F5F6F8',
+        backgroundColor: COLORS.background,
         borderRadius: 16,
         alignItems: 'center',
         marginBottom: 12,
@@ -795,7 +810,7 @@ const styles = StyleSheet.create({
     monthText: {
         fontSize: 15,
         fontWeight: '600',
-        color: '#8391A1',
+        color: COLORS.textMuted,
     },
     activeMonthText: {
         color: '#FFFFFF',
@@ -853,12 +868,12 @@ const styles = StyleSheet.create({
     },
     smsAssistantContainer: {
         marginBottom: 20,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         paddingVertical: 16,
         paddingHorizontal: 16,
         borderWidth: 1,
-        borderColor: '#E8ECF4',
+        borderColor: COLORS.border,
         shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.02,
@@ -875,10 +890,10 @@ const styles = StyleSheet.create({
     smsAssistantTitle: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#1E293B',
+        color: COLORS.text,
     },
     smsAlertBadge: {
-        backgroundColor: '#E6F8F0',
+        backgroundColor: global.isDarkMode ? 'rgba(42,187,140,0.15)' : '#E6F8F0',
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 8,
@@ -893,11 +908,11 @@ const styles = StyleSheet.create({
     },
     smsAlertCard: {
         width: width - 72,
-        backgroundColor: '#FCFCFB',
+        backgroundColor: COLORS.background,
         borderRadius: 18,
         padding: 14,
         borderWidth: 1,
-        borderColor: '#F1F5F9',
+        borderColor: COLORS.border,
     },
     smsCardTop: {
         flexDirection: 'row',
@@ -906,7 +921,7 @@ const styles = StyleSheet.create({
         marginBottom: 8,
     },
     bankTagBg: {
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.border,
         paddingHorizontal: 6,
         paddingVertical: 2,
         borderRadius: 6,
@@ -914,11 +929,11 @@ const styles = StyleSheet.create({
     bankTagText: {
         fontSize: 9,
         fontWeight: '800',
-        color: '#475569',
+        color: COLORS.textMuted,
     },
     smsTimeText: {
         fontSize: 10,
-        color: '#94A3B8',
+        color: COLORS.textMuted,
         fontWeight: '500',
     },
     smsParsedAmt: {
@@ -927,7 +942,7 @@ const styles = StyleSheet.create({
     },
     smsBodyText: {
         fontSize: 11,
-        color: '#64748B',
+        color: COLORS.textMuted,
         lineHeight: 16,
         marginBottom: 10,
     },
@@ -939,9 +954,9 @@ const styles = StyleSheet.create({
     smsParsedDetailChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         paddingHorizontal: 8,
         paddingVertical: 4,
         borderRadius: 8,
@@ -949,7 +964,7 @@ const styles = StyleSheet.create({
     },
     smsParsedDetailText: {
         fontSize: 10,
-        color: '#475569',
+        color: COLORS.textMuted,
         fontWeight: '600',
     },
     smsActionsRow: {
@@ -960,7 +975,7 @@ const styles = StyleSheet.create({
     smsDismissBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.border,
         paddingHorizontal: 12,
         paddingVertical: 6,
         borderRadius: 10,
@@ -968,7 +983,7 @@ const styles = StyleSheet.create({
     },
     smsDismissBtnText: {
         fontSize: 11,
-        color: '#475569',
+        color: COLORS.textMuted,
         fontWeight: '700',
     },
     smsApproveBtn: {
@@ -996,7 +1011,7 @@ const styles = StyleSheet.create({
         justifyContent: 'center',
         alignItems: 'center',
         borderWidth: 1.5,
-        borderColor: '#FFFFFF',
+        borderColor: COLORS.card,
     },
     smsInboxHeaderDotText: {
         color: '#FFFFFF',

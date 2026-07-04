@@ -24,11 +24,11 @@ import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
 
 // Graceful import — null in Expo Go, real module in dev-build APK
-let Voice = null;
+let ExpoSpeechRecognitionModule = null;
 try {
-    Voice = require('@react-native-voice/voice').default;
+    ExpoSpeechRecognitionModule = require('expo-speech-recognition').ExpoSpeechRecognitionModule;
 } catch (e) {
-    console.warn('[Voice] @react-native-voice/voice not available in this build.');
+    console.warn('[Voice] expo-speech-recognition not available in this build.');
 }
 
 const QUICK_CHIPS = [
@@ -85,18 +85,43 @@ const getCategoryStyles = (category) => {
 
 const renderFormattedText = (text, style) => {
     if (!text) return null;
-    const parts = text.split(/\*\*/g);
+    const rawParts = text.split(/(\*\*|\*)/g);
+    const rendered = [];
+    let isBold = false;
+    
+    rawParts.forEach((part, index) => {
+        if (part === '**' || part === '*') {
+            isBold = !isBold;
+        } else if (part) {
+            if (isBold) {
+                rendered.push(
+                    <Text key={index} style={{ fontWeight: 'bold' }}>
+                        {part}
+                    </Text>
+                );
+            } else {
+                rendered.push(part);
+            }
+        }
+    });
+    
     return (
         <Text style={style}>
-            {parts.map((part, index) => {
-                if (index % 2 === 1) {
-                    return <Text key={index} style={{ fontWeight: 'bold' }}>{part}</Text>;
-                }
-                return part;
-            })}
+            {rendered}
         </Text>
     );
 };
+
+const AiAvatar = () => (
+    <LinearGradient
+        colors={[COLORS.primary, '#1E8F6A']}
+        style={styles.bubbleAiAvatar}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+    >
+        <MaterialCommunityIcons name="robot" size={15} color="#FFFFFF" />
+    </LinearGradient>
+);
 
 const AiAssistantScreen = ({ navigation }) => {
     const { user } = useAuth();
@@ -189,43 +214,47 @@ const AiAssistantScreen = ({ navigation }) => {
 
     // ─── Real Voice Recognition ───────────────────────────────────────────
     useEffect(() => {
-        if (!Voice) return;
+        if (!ExpoSpeechRecognitionModule) return;
 
-        Voice.onSpeechStart = () => {
+        const startSubscription = ExpoSpeechRecognitionModule.addListener('start', () => {
             setIsRecordingVoice(true);
             setVoiceError('');
-        };
-        Voice.onSpeechEnd = () => {
+        });
+
+        const endSubscription = ExpoSpeechRecognitionModule.addListener('end', () => {
             setIsRecordingVoice(false);
-        };
-        Voice.onSpeechPartialResults = (e) => {
-            // Stream partial transcript live into the input box
-            const partial = e.value?.[0] || '';
-            if (partial) setInputText(partial);
-        };
-        Voice.onSpeechResults = (e) => {
-            const result = e.value?.[0] || '';
-            if (result) setInputText(result);
+        });
+
+        const resultSubscription = ExpoSpeechRecognitionModule.addListener('result', (event) => {
+            const transcript = event.results[0]?.transcript || '';
+            if (transcript) setInputText(transcript);
+        });
+
+        const errorSubscription = ExpoSpeechRecognitionModule.addListener('error', (event) => {
+            console.warn('[Voice Error]:', event.error, event.message);
             setIsRecordingVoice(false);
-        };
-        Voice.onSpeechError = (e) => {
-            console.warn('[Voice Error]:', e.error);
-            setIsRecordingVoice(false);
-            const code = String(e.error?.code || e.error?.message || '');
-            // Code 7 = no speech detected — ignore silently
-            if (!code.includes('7')) {
+            const errStr = String(event.error || '');
+            // Ignore standard "no-speech" or "no_match" errors silently unless user actively asked
+            if (errStr !== 'no-speech' && errStr !== 'no_match') {
                 setVoiceError('Could not hear you clearly. Tap mic and try again.');
                 setTimeout(() => setVoiceError(''), 3000);
             }
-        };
+        });
 
         return () => {
-            Voice.destroy().then(Voice.removeAllListeners).catch(() => {});
+            startSubscription.remove();
+            endSubscription.remove();
+            resultSubscription.remove();
+            errorSubscription.remove();
+            // Best practice: Abort on unmount to release native audio resource
+            try {
+                ExpoSpeechRecognitionModule.abort();
+            } catch (_) {}
         };
     }, []);
 
     const handleMicPress = useCallback(async () => {
-        if (!Voice) {
+        if (!ExpoSpeechRecognitionModule) {
             Alert.alert(
                 '🎤 Voice Not Available',
                 'Voice recognition requires the Development Build APK. Run `expo run:android` to rebuild and enable it.',
@@ -235,18 +264,32 @@ const AiAssistantScreen = ({ navigation }) => {
         }
         try {
             if (isRecordingVoice) {
-                await Voice.stop();
+                await ExpoSpeechRecognitionModule.stop();
                 setIsRecordingVoice(false);
             } else {
+                // Request permissions dynamically before start
+                const permissionResult = await ExpoSpeechRecognitionModule.requestPermissionsAsync();
+                if (!permissionResult.granted) {
+                    Alert.alert(
+                        '🎤 Permission Denied',
+                        'Microphone and Speech Recognition permissions are required to use voice input.',
+                        [{ text: 'OK' }]
+                    );
+                    return;
+                }
                 setInputText('');
                 setVoiceError('');
-                await Voice.start('en-IN'); // Indian English for best accuracy
+                await ExpoSpeechRecognitionModule.start({
+                    lang: 'en-IN',
+                    interimResults: true
+                });
             }
         } catch (e) {
             console.warn('[Voice] start/stop error:', e);
             setIsRecordingVoice(false);
         }
     }, [isRecordingVoice]);
+
 
 
     useEffect(() => {
@@ -442,9 +485,7 @@ const AiAssistantScreen = ({ navigation }) => {
         if (item.type === 'text') {
             return (
                 <View style={styles.aiMsgContainer}>
-                    <View style={styles.bubbleAiAvatar}>
-                        <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                    </View>
+                    <AiAvatar />
                     <View style={styles.bubbleMeta}>
                         <View style={styles.aiBubble}>
                             {renderFormattedText(item.text, styles.aiText)}
@@ -461,10 +502,13 @@ const AiAssistantScreen = ({ navigation }) => {
             if (!data || !data.transactions) return null;
             return (
                 <View style={styles.aiMsgContainer}>
-                    <View style={styles.bubbleAiAvatar}>
-                        <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                    </View>
+                    <AiAvatar />
                     <View style={styles.bubbleMeta}>
+                        {item.text ? (
+                            <View style={[styles.aiBubble, { marginBottom: 12 }]}>
+                                {renderFormattedText(item.text, styles.aiText)}
+                            </View>
+                        ) : null}
                         <View style={styles.breakdownCard}>
                             {/* Header */}
                             <View style={styles.breakdownHeader}>
@@ -527,10 +571,13 @@ const AiAssistantScreen = ({ navigation }) => {
             if (!data) return null;
             return (
                 <View style={styles.aiMsgContainer}>
-                    <View style={styles.bubbleAiAvatar}>
-                        <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                    </View>
+                    <AiAvatar />
                     <View style={styles.bubbleMeta}>
+                        {item.text ? (
+                            <View style={[styles.aiBubble, { marginBottom: 12 }]}>
+                                {renderFormattedText(item.text, styles.aiText)}
+                            </View>
+                        ) : null}
                         <View style={styles.breakdownCard}>
                             {/* Header */}
                             <View style={styles.breakdownHeader}>
@@ -604,10 +651,13 @@ const AiAssistantScreen = ({ navigation }) => {
             
             return (
                 <View style={styles.aiMsgContainer}>
-                    <View style={styles.bubbleAiAvatar}>
-                        <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                    </View>
+                    <AiAvatar />
                     <View style={styles.bubbleMeta}>
+                        {item.text ? (
+                            <View style={[styles.aiBubble, { marginBottom: 12 }]}>
+                                {renderFormattedText(item.text, styles.aiText)}
+                            </View>
+                        ) : null}
                         <View style={styles.insightsCard}>
                             <Text style={styles.insightsHeader}>Here are 3 smart tips based on your habits 💡</Text>
                             
@@ -641,9 +691,7 @@ const AiAssistantScreen = ({ navigation }) => {
 
             return (
                 <View style={styles.aiMsgContainer}>
-                    <View style={styles.bubbleAiAvatar}>
-                        <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                    </View>
+                    <AiAvatar />
                     <View style={styles.bubbleMeta}>
                         <View style={[styles.cardBubble, isConfirmed && styles.confirmedCard, isCancelled && styles.cancelledCard]}>
                             <View style={styles.cardHeader}>
@@ -790,9 +838,7 @@ const AiAssistantScreen = ({ navigation }) => {
                 {/* Typing Indicator */}
                 {isTyping && (
                     <View style={styles.typingContainer}>
-                        <View style={styles.bubbleAiAvatar}>
-                            <MaterialCommunityIcons name="robot" size={16} color="#FFFFFF" />
-                        </View>
+                        <AiAvatar />
                         <View style={styles.typingBubble}>
                             <Animated.View style={[styles.typingDot, { opacity: dot1 }]} />
                             <Animated.View style={[styles.typingDot, { opacity: dot2 }]} />
@@ -845,7 +891,7 @@ const AiAssistantScreen = ({ navigation }) => {
 const styles = StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: COLORS.background,
+        backgroundColor: '#F8FAFC',
     },
     header: {
         flexDirection: 'row',
@@ -938,18 +984,23 @@ const styles = StyleSheet.create({
     quickChip: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingHorizontal: 13,
-        paddingVertical: 7,
-        borderRadius: 99,
-        backgroundColor: 'rgba(42, 187, 140, 0.08)',
-        borderColor: 'rgba(42, 187, 140, 0.22)',
-        borderWidth: 1.5,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 20,
+        backgroundColor: '#FFFFFF',
+        borderColor: '#E2E8F0',
+        borderWidth: 1,
         marginRight: 8,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 1 },
+        shadowOpacity: 0.04,
+        shadowRadius: 2,
+        elevation: 1,
     },
     quickChipText: {
         fontSize: 12,
         fontWeight: '600',
-        color: COLORS.primary,
+        color: COLORS.text,
     },
     chatList: {
         paddingHorizontal: SPACING.md,
@@ -966,9 +1017,9 @@ const styles = StyleSheet.create({
         maxWidth: '80%',
     },
     userBubble: {
-        paddingHorizontal: 14,
+        paddingHorizontal: 15,
         paddingVertical: 12,
-        borderRadius: 14,
+        borderRadius: 18,
         borderBottomRightRadius: 4,
     },
     userText: {
@@ -993,16 +1044,16 @@ const styles = StyleSheet.create({
     },
     aiBubble: {
         backgroundColor: '#FFFFFF',
-        paddingHorizontal: 14,
+        paddingHorizontal: 15,
         paddingVertical: 12,
-        borderRadius: 14,
+        borderRadius: 18,
         borderBottomLeftRadius: 4,
-        borderWidth: 1.5,
-        borderColor: COLORS.border,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.03,
-        shadowRadius: 4,
+        shadowOpacity: 0.04,
+        shadowRadius: 5,
         elevation: 1,
     },
     aiText: {
@@ -1187,11 +1238,12 @@ const styles = StyleSheet.create({
     inputContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        padding: 12,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
         backgroundColor: '#FFFFFF',
         borderTopWidth: 1,
-        borderTopColor: COLORS.border,
-        paddingBottom: 12,
+        borderTopColor: '#E2E8F0',
+        paddingBottom: Platform.OS === 'ios' ? 24 : 10,
     },
     attachBtn: {
         width: 40,
@@ -1206,26 +1258,26 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F5F6F8',
-        borderRadius: 22,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 24,
         paddingHorizontal: 16,
         marginRight: 10,
-        height: 44,
+        height: 48,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
     },
     input: {
         flex: 1,
         fontSize: 14,
         color: COLORS.text,
-        paddingVertical: 0,
-        height: '100%',
     },
     micBtn: {
         padding: 4,
     },
     sendBtn: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
         backgroundColor: COLORS.primary,
         justifyContent: 'center',
         alignItems: 'center',

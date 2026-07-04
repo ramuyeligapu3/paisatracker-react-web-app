@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter, Dimensions, TextInput, PermissionsAndroid, Platform, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter, Dimensions, TextInput, PermissionsAndroid, Platform, ActivityIndicator, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import api from '../api/api';
@@ -51,10 +51,10 @@ const { width } = Dimensions.get('window');
 
 const COLORS = {
     primary: '#2ABB8C',
-    background: '#F7F6F2', // Warm Eggshell
-    text: '#1E232C',
-    textMuted: '#8391A1',
-    border: '#E8ECF4',
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
 };
 
 // 📋 Predefined category and wallet options for dropdown menus
@@ -208,10 +208,34 @@ const SmsInboxScreen = ({ navigation }) => {
     const [editingAccount, setEditingAccount] = useState('');
     const [showCategorySelector, setShowCategorySelector] = useState(false);
     const [showAccountSelector, setShowAccountSelector] = useState(false);
+    const [syncModalVisible, setSyncModalVisible] = useState(false);
+    const [clearModalVisible, setClearModalVisible] = useState(false);
+    const [liveDetectModalVisible, setLiveDetectModalVisible] = useState(false);
+    const [liveDetectDetails, setLiveDetectDetails] = useState({ title: '', body: '' });
 
-    // ✅ On mount: automatically read real bank SMS messages from device
+    const triggerLiveDetect = (title, body) => {
+        setLiveDetectDetails({ title, body });
+        setLiveDetectModalVisible(true);
+    };
+
+    // Prompt the user to sync new messages
+    const promptSync = () => {
+        setSyncModalVisible(true);
+    };
+
+    // ✅ On mount: load existing cache first, and ask if they want to sync new messages
     useEffect(() => {
-        readSmsInbox();
+        const cached = getGlobalSmsAlerts();
+
+        if (cached && cached.length > 0) {
+            setRealAlertsList(cached);
+        }
+
+        const timer = setTimeout(() => {
+            setSyncModalVisible(true);
+        }, 300);
+
+        return () => clearTimeout(timer);
     }, []);
 
     // 💾 Incremental SMS sync — only fetches messages AFTER the last sync timestamp
@@ -278,8 +302,17 @@ const SmsInboxScreen = ({ navigation }) => {
                     // 💾 Persist the sync timestamp so next sync starts from here
                     await SecureStore.setItemAsync(LAST_SYNC_KEY, String(syncStartedAt));
 
-                    setRealAlertsList(parsedList);
-                    setGlobalSmsAlerts(parsedList);
+                    // Merge and prevent duplicates
+                    setRealAlertsList(prev => {
+                        const merged = [...parsedList];
+                        prev.forEach(item => {
+                            if (!merged.some(m => m.id === item.id || m.text === item.text)) {
+                                merged.push(item);
+                            }
+                        });
+                        setGlobalSmsAlerts(merged);
+                        return merged;
+                    });
                     setLoading(false);
                 }
             );
@@ -289,8 +322,8 @@ const SmsInboxScreen = ({ navigation }) => {
         }
     };
 
-    // Refresh button calls the same incremental sync
-    const fetchNativeSMSInbox = () => readSmsInbox();
+    // Refresh button calls the same incremental sync, but prompts first
+    const fetchNativeSMSInbox = () => promptSync();
 
     // 🔔 Live incoming OS SMS Broadcast Listener (native link)
     useEffect(() => {
@@ -311,10 +344,9 @@ const SmsInboxScreen = ({ navigation }) => {
                         setGlobalSmsAlerts(updated);
                         return updated;
                     });
-                    Alert.alert(
-                        "🔔 Real-Time Transaction Alert Caught!",
-                        `Auto-parsed raw SMS from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your inbox below!`,
-                        [{ text: "View Card", style: "default" }]
+                    triggerLiveDetect(
+                        "🔔 Real-Time Alert Caught!",
+                        `Auto-parsed raw SMS from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your inbox below!`
                     );
                 }
             });
@@ -350,10 +382,9 @@ const SmsInboxScreen = ({ navigation }) => {
                                 setGlobalSmsAlerts(updated);
                                 return updated;
                             });
-                            Alert.alert(
+                            triggerLiveDetect(
                                 "🔔 Live SMS Detected in Clipboard!",
-                                `Auto-parsed transaction from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically added to your inbox ledger list below!`,
-                                [{ text: "Awesome!", style: "default" }]
+                                `Auto-parsed transaction from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically added to your inbox ledger list below!`
                             );
                         }
                     }
@@ -376,10 +407,9 @@ const SmsInboxScreen = ({ navigation }) => {
                 return updated;
             });
 
-            Alert.alert(
+            triggerLiveDetect(
                 "🔔 Live SMS Notification Detected!",
-                `Auto-parsed a new transactional alert from ${newLiveAlert.bank} for ₹${newLiveAlert.parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your parsed message ledger below!`,
-                [{ text: "Awesome!", style: "default" }]
+                `Auto-parsed a new transactional alert from ${newLiveAlert.bank} for ₹${newLiveAlert.parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your parsed message ledger below!`
             );
         });
         return () => {
@@ -462,21 +492,7 @@ const SmsInboxScreen = ({ navigation }) => {
     };
 
     const handleClearAllAlerts = () => {
-        Alert.alert(
-            "Clear Smart Inbox?",
-            "Are you sure you want to dismiss all scanned transactions from your inbox list? This won't delete saved transactions from your wallet database.",
-            [
-                { text: "Cancel", style: "cancel" },
-                {
-                    text: "Clear All",
-                    style: "destructive",
-                    onPress: () => {
-                        setRealAlertsList([]);
-                        setGlobalSmsAlerts([]);
-                    }
-                }
-            ]
-        );
+        setClearModalVisible(true);
     };
 
     return (
@@ -499,7 +515,6 @@ const SmsInboxScreen = ({ navigation }) => {
                 contentContainerStyle={styles.list}
                 keyboardShouldPersistTaps="handled"
             >
-
                 {/* Live Bank SMS Inbox */}
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, marginTop: 6, paddingHorizontal: 4 }}>
                     <Text style={[styles.sectionTitle, { marginBottom: 0, marginTop: 0, paddingLeft: 0 }]}>
@@ -586,7 +601,7 @@ const SmsInboxScreen = ({ navigation }) => {
                                     />
 
                                     <Text style={styles.inlineEditLabel}>Category:</Text>
-                                    <TouchableOpacity 
+                                    <TouchableOpacity
                                         style={styles.dropdownSelector}
                                         onPress={() => {
                                             setShowCategorySelector(!showCategorySelector);
@@ -599,7 +614,7 @@ const SmsInboxScreen = ({ navigation }) => {
                                         </Text>
                                         <Feather name={showCategorySelector ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
                                     </TouchableOpacity>
-                                    
+
                                     {showCategorySelector && (
                                         <View style={styles.dropdownListContainer}>
                                             {CATEGORY_OPTIONS.map((cat) => (
@@ -620,14 +635,14 @@ const SmsInboxScreen = ({ navigation }) => {
                                                         editingCategory === cat && styles.dropdownItemTextActive
                                                     ]}>
                                                         {cat}
-                                                     </Text>
-                                                 </TouchableOpacity>
-                                             ))}
-                                         </View>
-                                     )}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    )}
 
                                     <Text style={styles.inlineEditLabel}>Account / Wallet:</Text>
-                                    <TouchableOpacity 
+                                    <TouchableOpacity
                                         style={styles.dropdownSelector}
                                         onPress={() => {
                                             setShowAccountSelector(!showAccountSelector);
@@ -640,7 +655,7 @@ const SmsInboxScreen = ({ navigation }) => {
                                         </Text>
                                         <Feather name={showAccountSelector ? "chevron-up" : "chevron-down"} size={16} color="#64748B" />
                                     </TouchableOpacity>
-                                    
+
                                     {showAccountSelector && (
                                         <View style={styles.dropdownListContainer}>
                                             {ACCOUNT_OPTIONS.map((acc) => (
@@ -661,11 +676,11 @@ const SmsInboxScreen = ({ navigation }) => {
                                                         editingAccount === acc && styles.dropdownItemTextActive
                                                     ]}>
                                                         {acc}
-                                                     </Text>
-                                                 </TouchableOpacity>
-                                             ))}
-                                         </View>
-                                     )}
+                                                    </Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    )}
 
                                     <View style={styles.inlineEditActions}>
                                         <TouchableOpacity
@@ -724,6 +739,110 @@ const SmsInboxScreen = ({ navigation }) => {
                     ))
                 )}
             </ScrollView>
+
+            {/* Sync Confirmation Modal */}
+            <Modal
+                visible={syncModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setSyncModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <View style={styles.modalIconBg}>
+                            <Feather name="alert-triangle" size={26} color="#D97706" />
+                        </View>
+                        <Text style={styles.modalTitle}>Sync Messages?</Text>
+                        <Text style={styles.modalText}>
+                            Please make sure to import or process any old messages first. Older un-imported messages from the previous period will be lost in this sync cycle.
+                        </Text>
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setSyncModalVisible(false)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={styles.modalConfirmBtn}
+                                onPress={() => {
+                                    setSyncModalVisible(false);
+                                    readSmsInbox();
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.modalConfirmText}>Sync Now</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* Clear All Confirmation Modal */}
+            <Modal
+                visible={clearModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setClearModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <View style={[styles.modalIconBg, { backgroundColor: '#FEE2E2' }]}>
+                            <Feather name="trash-2" size={26} color="#EF4444" />
+                        </View>
+                        <Text style={styles.modalTitle}>Clear Smart Inbox?</Text>
+                        <Text style={styles.modalText}>
+                            Are you sure you want to dismiss all scanned transactions from your inbox list? This won't delete saved transactions from your wallet database.
+                        </Text>
+                        <View style={styles.modalActions}>
+                            <TouchableOpacity
+                                style={styles.modalCancelBtn}
+                                onPress={() => setClearModalVisible(false)}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.modalCancelText}>Cancel</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity
+                                style={[styles.modalConfirmBtn, { backgroundColor: '#EF4444' }]}
+                                onPress={() => {
+                                    setClearModalVisible(false);
+                                    setRealAlertsList([]);
+                                    setGlobalSmsAlerts([]);
+                                }}
+                                activeOpacity={0.7}
+                            >
+                                <Text style={styles.modalConfirmText}>Clear All</Text>
+                            </TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+
+            {/* Live SMS Detected Modal */}
+            <Modal
+                visible={liveDetectModalVisible}
+                transparent={true}
+                animationType="fade"
+                onRequestClose={() => setLiveDetectModalVisible(false)}
+            >
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <View style={[styles.modalIconBg, { backgroundColor: '#E6F8F0' }]}>
+                            <Feather name="bell" size={26} color="#2ABB8C" />
+                        </View>
+                        <Text style={styles.modalTitle}>{liveDetectDetails.title}</Text>
+                        <Text style={styles.modalText}>{liveDetectDetails.body}</Text>
+                        <TouchableOpacity
+                            style={[styles.modalConfirmBtn, { width: '100%', marginTop: 8 }]}
+                            onPress={() => setLiveDetectModalVisible(false)}
+                            activeOpacity={0.7}
+                        >
+                            <Text style={styles.modalConfirmText}>Awesome!</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
         </View>
     );
 };
@@ -732,6 +851,81 @@ const styles = StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
+    },
+    modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(15, 23, 42, 0.6)',
+        justifyContent: 'center',
+        alignItems: 'center',
+        padding: 24,
+    },
+    modalContent: {
+        backgroundColor: '#FFFFFF',
+        borderRadius: 28,
+        padding: 24,
+        width: '100%',
+        maxWidth: 340,
+        alignItems: 'center',
+        elevation: 10,
+        shadowColor: '#0F172A',
+        shadowOffset: { width: 0, height: 8 },
+        shadowOpacity: 0.15,
+        shadowRadius: 16,
+    },
+    modalIconBg: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: '#FEF3C7',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    modalTitle: {
+        fontSize: 18,
+        fontWeight: '800',
+        color: '#1E232C',
+        marginBottom: 10,
+        textAlign: 'center',
+    },
+    modalText: {
+        fontSize: 13,
+        color: '#64748B',
+        lineHeight: 20,
+        textAlign: 'center',
+        marginBottom: 24,
+        fontWeight: '500',
+    },
+    modalActions: {
+        flexDirection: 'row',
+        gap: 12,
+        width: '100%',
+    },
+    modalCancelBtn: {
+        flex: 1,
+        height: 46,
+        borderRadius: 14,
+        backgroundColor: '#F1F5F9',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalCancelText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#64748B',
+    },
+    modalConfirmBtn: {
+        flex: 1,
+        height: 46,
+        borderRadius: 14,
+        backgroundColor: '#2ABB8C',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalConfirmText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#FFFFFF',
     },
     header: {
         flexDirection: 'row',
@@ -960,25 +1154,25 @@ const styles = StyleSheet.create({
         marginTop: 12,
         paddingTop: 12,
         borderTopWidth: 1,
-        borderTopColor: '#F1F5F9',
+        borderTopColor: COLORS.border,
     },
     inlineEditLabel: {
         fontSize: 10,
         fontWeight: '800',
-        color: '#64748B',
+        color: COLORS.textMuted,
         marginBottom: 6,
         textTransform: 'uppercase',
         letterSpacing: 0.5,
     },
     inlineEditInput: {
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.background,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 8,
         fontSize: 13,
-        color: '#1E293B',
+        color: COLORS.text,
         fontWeight: '600',
         marginBottom: 12,
     },
@@ -990,7 +1184,7 @@ const styles = StyleSheet.create({
     inlineCancelBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.border,
         paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 10,
@@ -998,7 +1192,7 @@ const styles = StyleSheet.create({
     },
     inlineCancelText: {
         fontSize: 11,
-        color: '#64748B',
+        color: COLORS.textMuted,
         fontWeight: '700',
     },
     inlineConfirmBtn: {
@@ -1016,9 +1210,9 @@ const styles = StyleSheet.create({
         fontWeight: '800',
     },
     dropdownSelector: {
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.background,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         borderRadius: 12,
         paddingHorizontal: 12,
         paddingVertical: 10,
@@ -1029,13 +1223,13 @@ const styles = StyleSheet.create({
     },
     dropdownSelectorText: {
         fontSize: 13,
-        color: '#1E293B',
+        color: COLORS.text,
         fontWeight: '600',
     },
     dropdownListContainer: {
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.background,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         borderRadius: 12,
         padding: 8,
         marginBottom: 12,
@@ -1047,20 +1241,20 @@ const styles = StyleSheet.create({
         paddingVertical: 6,
         paddingHorizontal: 10,
         borderRadius: 8,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.border,
         minWidth: '30%',
         alignItems: 'center',
         flexGrow: 1,
     },
     dropdownItemActive: {
-        backgroundColor: '#E6F8F0',
+        backgroundColor: global.isDarkMode ? 'rgba(42,187,140,0.15)' : '#E6F8F0',
         borderColor: '#2ABB8C',
     },
     dropdownItemText: {
         fontSize: 11,
-        color: '#475569',
+        color: COLORS.textMuted,
         fontWeight: '600',
     },
     dropdownItemTextActive: {
