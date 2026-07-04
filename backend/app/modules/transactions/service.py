@@ -46,8 +46,15 @@ class TransactionService:
         tx = await self.repo.get_transaction_by_id(id)
         if not tx:
             raise AppException("Transaction not found", 404)
+        
+        # Convert date to datetime if present, as BSON encoder does not support datetime.date
+        if "date" in data:
+            from datetime import date
+            if isinstance(data["date"], date) and not isinstance(data["date"], datetime):
+                data["date"] = datetime.combine(data["date"], datetime.min.time())
+
         await self.repo.update_transaction(tx, data)
-        asyncio.create_task(self.check_and_notify_budget(str(tx.user_id.id), tx.category, tx.date))
+        asyncio.create_task(self.check_and_notify_budget(str(tx.user_id.ref.id), tx.category, tx.date))
 
     async def check_and_notify_budget(self, user_id: str, category: str, date_obj: datetime):
         try:
@@ -215,8 +222,12 @@ class TransactionService:
 
     async def get_ai_insights(self, user_id: str):
         # 1. Fetch data
+        import calendar
+        from backend.app.models.models import BudgetModel, SavingsGoalModel, RecurringTransactionModel
+        from bson import ObjectId
+        
         now = datetime.now()
-        days_in_month = 30
+        _, days_in_month = calendar.monthrange(now.year, now.month)
         current_day = now.day
         
         summary = await self.get_monthly_summary(user_id)
@@ -226,6 +237,44 @@ class TransactionService:
         expenses = abs(summary.get("totalExpenses", 0))
         net = income - expenses
         
+        # Fetch actual budgets
+        try:
+            uid = ObjectId(user_id)
+            user_budgets = await BudgetModel.find(
+                BudgetModel.user_id.id == uid,
+                BudgetModel.month == now.month,
+                BudgetModel.year == now.year
+            ).to_list()
+            total_budget_limit = sum(b.amount for b in user_budgets if b.amount > 0)
+        except Exception as e:
+            print(f"[AI Insights Budget Fetch Error]: {e}")
+            user_budgets = []
+            total_budget_limit = 0
+
+        # Fetch active savings goals
+        try:
+            user_goals = await SavingsGoalModel.find(
+                SavingsGoalModel.user_id.id == uid
+            ).to_list()
+        except Exception as e:
+            print(f"[AI Insights Goals Fetch Error]: {e}")
+            user_goals = []
+
+        # Fetch active recurring transactions due in the next 7 days
+        try:
+            from datetime import timedelta
+            today_start = datetime(now.year, now.month, now.day)
+            upcoming_days_limit = today_start + timedelta(days=7)
+            user_recurring = await RecurringTransactionModel.find(
+                RecurringTransactionModel.user_id.id == uid,
+                RecurringTransactionModel.is_active == True,
+                RecurringTransactionModel.next_date >= today_start,
+                RecurringTransactionModel.next_date <= upcoming_days_limit
+            ).to_list()
+        except Exception as e:
+            print(f"[AI Insights Recurring Fetch Error]: {e}")
+            user_recurring = []
+            
         # --- HEALTH SCORE ---
         score = 50
         savings_rate = 0
@@ -235,7 +284,7 @@ class TransactionService:
         else:
             if expenses > 0: score = 30
             else: score = 50
-        
+            
         status = "Good"
         if score >= 85: status = "Excellent"
         elif score >= 60: status = "Good"
@@ -251,6 +300,8 @@ class TransactionService:
         
         # --- SMART RECOMMENDATIONS ---
         recs = []
+        proj_expense = int(expenses / current_day * days_in_month) if current_day > 0 else expenses
+
         if income == 0 and expenses > 0:
             recs.append({
                 "type": "warning",
@@ -260,53 +311,152 @@ class TransactionService:
                 "buttonType": "outline",
                 "icon": "alert-triangle"
             })
-        else:
-            if current_day > 5 and (expenses / current_day * days_in_month) > income and income > 0:
-                 proj_expense = int(expenses / current_day * days_in_month)
-                 recs.append({
-                     "type": "warning",
-                     "title": "Pacing over budget",
-                     "message": f"At your current spending pace, you will spend ₹{proj_expense} this month, slightly exceeding your income.",
-                     "buttonText": "Review Spending",
-                     "buttonType": "outline",
-                     "icon": "alert-triangle"
-                 })
-                 
-            if categories_data and expenses > 0:
-                 expense_cats = [c for c in categories_data if c.get("totalAmount", 0) < 0]
-                 if expense_cats:
-                     top_c = max(expense_cats, key=lambda x: abs(x.get("totalAmount", 0)))
-                     c_name = top_c.get("category", "Other")
-                     c_amt = abs(top_c.get("totalAmount", 0))
-                     if c_amt > (expenses * 0.4):
-                         recs.append({
-                             "type": "warning",
-                             "title": f"High spending in {c_name}",
-                             "message": f"This category takes up {int((c_amt/expenses)*100)}% of your expenses! Setting a limit is highly advised.",
-                             "buttonText": f"Budget {c_name}",
-                             "buttonType": "outline",
-                             "icon": "alert-circle"
-                         })
-                         
-            if net > 500:
+        
+        # Pacing over Budget Calculation (based on actual budget limit set)
+        if total_budget_limit > 0:
+            if proj_expense > total_budget_limit:
+                overage = proj_expense - total_budget_limit
                 recs.append({
-                    "type": "opportunity",
-                    "title": "Savings Opportunity",
-                    "message": f"Based on your steady balance, you can safely deploy ₹{int(net * 0.5)} to investments right now.",
-                    "buttonText": f"Invest ₹{int(net * 0.5)}",
-                    "buttonType": "solid",
-                    "icon": "trending-up"
+                    "type": "warning",
+                    "title": "Pacing Over Budget",
+                    "message": f"At your current pace, you're projected to spend ₹{proj_expense} this month, exceeding your total budget limit of ₹{total_budget_limit} by ₹{overage}.",
+                    "buttonText": "Review Spending",
+                    "buttonType": "outline",
+                    "icon": "alert-triangle"
                 })
-            elif net >= 0 and len(recs) == 0:
+            else:
                 recs.append({
-                    "type": "goal",
-                    "title": "On Track!",
-                    "message": "You are perfectly on track. Maintain your current pace to ensure you meet your end-of-month savings goal.",
-                    "buttonText": "View Goals",
-                    "buttonType": "solid_dual",
-                    "secondButtonText": "Remind me",
+                    "type": "success",
+                    "title": "Pacing On Track",
+                    "message": f"You are pacing beautifully within your monthly budget. Projected spending is ₹{proj_expense} against a limit of ₹{total_budget_limit}.",
+                    "buttonText": "View Budgets",
+                    "buttonType": "solid",
+                    "icon": "check-circle"
+                })
+        else:
+            # Fallback to income if no budget limits are set
+            if income > 0 and proj_expense > income:
+                overage = proj_expense - income
+                recs.append({
+                    "type": "warning",
+                    "title": "Pacing Over Income",
+                    "message": f"At your current pace, you're projected to spend ₹{proj_expense} this month, exceeding your income of ₹{income} by ₹{overage}.",
+                    "buttonText": "Review Spending",
+                    "buttonType": "outline",
+                    "icon": "alert-triangle"
+                })
+            else:
+                recs.append({
+                    "type": "info",
+                    "title": "Set Budget Limits",
+                    "message": "You haven't set any monthly budget limits yet. Setting budgets is the best way to keep your spending in check.",
+                    "buttonText": "Set Budgets",
+                    "buttonType": "solid",
                     "icon": "target"
                 })
+
+        # Category-specific pacing analysis
+        pacing_warnings = []
+        if user_budgets and categories_data:
+            for b in user_budgets:
+                if b.amount <= 0:
+                    continue
+                # Find matching category spent
+                cat_spent = 0
+                for c in categories_data:
+                    if c.get("category") == b.category:
+                        cat_spent = abs(c.get("totalAmount", 0))
+                        break
+                
+                # Projected spent for this category
+                proj_cat_spent = int(cat_spent / current_day * days_in_month) if current_day > 0 else cat_spent
+                if proj_cat_spent > b.amount:
+                    cat_overage = proj_cat_spent - b.amount
+                    pacing_warnings.append(f"{b.category} (exceeding by ₹{int(cat_overage)})")
+
+        if pacing_warnings:
+            recs.append({
+                "type": "warning",
+                "title": "Category Budget Warnings",
+                "message": f"You are pacing over budget in: {', '.join(pacing_warnings[:2])}. Consider cutting back in these categories.",
+                "buttonText": "Review Budgets",
+                "buttonType": "outline",
+                "icon": "trending-up"
+            })
+                  
+        if categories_data and expenses > 0:
+             expense_cats = [c for c in categories_data if c.get("totalAmount", 0) < 0]
+             if expense_cats:
+                 top_c = max(expense_cats, key=lambda x: abs(x.get("totalAmount", 0)))
+                 c_name = top_c.get("category", "Other")
+                 c_amt = abs(top_c.get("totalAmount", 0))
+                 if c_amt > (expenses * 0.4):
+                     recs.append({
+                         "type": "warning",
+                         "title": f"High spending in {c_name}",
+                         "message": f"This category takes up {int((c_amt/expenses)*100)}% of your expenses! Setting a limit is highly advised.",
+                         "buttonText": f"Budget {c_name}",
+                         "buttonType": "outline",
+                         "icon": "alert-circle"
+                     })
+                     
+        # Upcoming Recurring Bill Alert recommendation
+        if user_recurring:
+            for r in user_recurring[:1]:
+                recs.append({
+                    "type": "warning",
+                    "title": f"Upcoming Bill: {r.description}",
+                    "message": f"Your recurring payment of ₹{int(r.amount)} for {r.description} is due on {r.next_date.strftime('%b %d')}. Ensure your account has sufficient balance.",
+                    "buttonText": "View Subscriptions",
+                    "buttonType": "outline",
+                    "icon": "calendar"
+                })
+
+        # Savings Goal Acceleration recommendation
+        active_goals = [g for g in user_goals if g.current_amount < g.target_amount]
+        if active_goals:
+            closest_goal = min(active_goals, key=lambda g: g.deadline if g.deadline else datetime.max)
+            remaining = closest_goal.target_amount - closest_goal.current_amount
+            
+            if net > 1000:
+                boost_amt = int(net * 0.4)
+                recs.append({
+                    "type": "opportunity",
+                    "title": f"Boost your goal: {closest_goal.name}",
+                    "message": f"You have a surplus of ₹{int(net)} this month. Transfer ₹{boost_amt} to your '{closest_goal.name}' goal to reach it faster!",
+                    "buttonText": "Fund Goal",
+                    "buttonType": "solid",
+                    "icon": "target"
+                })
+            else:
+                recs.append({
+                    "type": "opportunity",
+                    "title": f"Track Savings: {closest_goal.name}",
+                    "message": f"You need ₹{int(remaining)} more to complete your goal '{closest_goal.name}'. Keep up the steady progress!",
+                    "buttonText": "View Goals",
+                    "buttonType": "solid",
+                    "icon": "target"
+                })
+        elif net > 500:
+            recs.append({
+                "type": "opportunity",
+                "title": "Savings Opportunity",
+                "message": f"Based on your steady balance, you can safely deploy ₹{int(net * 0.5)} to investments right now.",
+                "buttonText": f"Invest ₹{int(net * 0.5)}",
+                "buttonType": "solid",
+                "icon": "trending-up"
+            })
+            
+        if len(recs) == 0:
+            recs.append({
+                "type": "goal",
+                "title": "On Track!",
+                "message": "You are perfectly on track. Maintain your current pace to ensure you meet your end-of-month savings goal.",
+                "buttonText": "View Goals",
+                "buttonType": "solid_dual",
+                "secondButtonText": "Remind me",
+                "icon": "target"
+            })
 
         # --- UPCOMING CASHFLOW ---
         from datetime import timedelta
@@ -379,10 +529,8 @@ class TransactionService:
         # --- SPENDING BREAKDOWN ---
         sb = []
         sorted_cats = []
-        # Expanded premium palette: Red, Dark Blue, Light Blue, Orange, Grey, Soft Red, Soft Blue, Soft Grey
         colors = ["#FC8181", "#3B82F6", "#93C5FD", "#F59E0B", "#94A3B8", "#FDA4AF", "#BFDBFE", "#CBD5E1"]
         if categories_data and expenses > 0:
-            # Filter strictly for expenses (amount < 0) and use abs() for sorting
             expense_cats = [c for c in categories_data if c.get("totalAmount", 0) < 0]
             sorted_cats = sorted(expense_cats, key=lambda x: abs(x.get("totalAmount", 0)), reverse=True)
             for i, c in enumerate(sorted_cats):
@@ -402,6 +550,27 @@ class TransactionService:
 
         # --- DEEPER AI INSIGHTS ---
         deeper = []
+        if total_budget_limit > 0:
+            pct_budget_used = int((expenses / total_budget_limit) * 100)
+            if pct_budget_used > 100:
+                deeper.append({
+                    "type": "danger",
+                    "title": "Budget Breached",
+                    "text": f"You have already spent {pct_budget_used}% of your total budget limit (₹{total_budget_limit}). Limit your discretionary spending."
+                })
+            elif pct_budget_used > 80:
+                deeper.append({
+                    "type": "warning",
+                    "title": "Nearing Budget Limit",
+                    "text": f"You have spent {pct_budget_used}% of your total monthly budget (₹{total_budget_limit}). Try to slow down your current spending pace."
+                })
+            else:
+                deeper.append({
+                    "type": "success",
+                    "title": "Within Budget Pace",
+                    "text": f"You have spent {pct_budget_used}% of your monthly budget (₹{total_budget_limit}). You are pacing beautifully."
+                })
+        
         if income > 0:
             if savings_rate >= 0.2:
                 deeper.append({"type": "success", "title": "Income stability & Growth", "text": f"Your savings rate is a stellar {int(savings_rate*100)}%. Keep securing your income for long-term growth."})
@@ -426,6 +595,24 @@ class TransactionService:
 
         # --- ACTION PLAN ---
         action_plan = []
+        
+        # Budget-based action step
+        if total_budget_limit > 0 and proj_expense > total_budget_limit:
+            remaining_days = max(1, days_in_month - current_day)
+            daily_saving_needed = int((proj_expense - total_budget_limit) / remaining_days)
+            action_plan.append({
+                "text": f"Reduce daily spending by ₹{daily_saving_needed} to stay under your total monthly budget.",
+                "dotColor": "#EF4444"
+            })
+        elif total_budget_limit > 0:
+            remaining_days = max(1, days_in_month - current_day)
+            remaining_allowance = max(0, total_budget_limit - expenses)
+            daily_allowance = int(remaining_allowance / remaining_days)
+            action_plan.append({
+                "text": f"Limit spending to ₹{daily_allowance} daily for the remaining {remaining_days} days to hit your budget goal.",
+                "dotColor": "#10B981"
+            })
+            
         if net > 0:
             action_plan.append({"text": f"Move ₹{int(net * 0.3)} exactly, from checking to an emergency/savings fund today.", "dotColor": "#3B82F6"})
         else:
@@ -436,6 +623,92 @@ class TransactionService:
             action_plan.append({"text": f"Set a strict weekly budget limit exclusively for {top_cat}.", "dotColor": "#F59E0B"})
             
         action_plan.append({"text": "Enable real-time manual tracking for all cash transactions to maintain 100% accurate AI predictions.", "dotColor": "#7DD3FC"})
+
+        # Attempt to get AI-driven insights via Gemini
+        from backend.app.core.config import settings
+        if settings.GEMINI_API_KEY:
+            try:
+                import logging
+                logger = logging.getLogger("uvicorn.error")
+                from backend.app.models.models import AIInsightsCacheModel, UserModel
+
+                today_str = datetime.utcnow().strftime("%Y-%m-%d")
+                
+                # Check for cached insights today
+                cache_entry = await AIInsightsCacheModel.find_one(
+                    AIInsightsCacheModel.user_id.id == ObjectId(user_id),
+                    AIInsightsCacheModel.last_requested_date == today_str
+                )
+
+                ai_insights = None
+                
+                if cache_entry:
+                    # Return cached insights directly from DB
+                    logger.info(f"[AI Insights] Serving cached response from today for user {user_id}.")
+                    ai_insights = cache_entry.cached_insights
+                else:
+                    # We can call Gemini API!
+                    context_data = {
+                        "totalIncome": income,
+                        "totalExpenses": expenses,
+                        "netBalance": net,
+                        "savingsRate": savings_rate,
+                        "budgets": [{"category": b.category, "amount": b.amount} for b in user_budgets],
+                        "goals": [{"name": g.name, "target": g.target_amount, "current": g.current_amount} for g in user_goals],
+                        "recurring": [{"description": r.description, "amount": r.amount, "next_date": r.next_date.strftime('%Y-%m-%d')} for r in user_recurring],
+                        "categoryDistribution": [{"category": c.get("category"), "amount": abs(c.get("totalAmount", 0))} for c in categories_data]
+                    }
+                    from backend.app.modules.ai.service import AIService
+                    ai_service = AIService()
+                    
+                    # Generate insights
+                    ai_insights = await ai_service.generate_ai_insights(context_data)
+                    
+                    if ai_insights:
+                        logger.info("[AI Insights] Successfully generated insights using Gemini!")
+                        # Save/update cache
+                        if cache_entry:
+                            cache_entry.cached_insights = ai_insights
+                            cache_entry.request_count_today += 1
+                            await cache_entry.save()
+                        else:
+                            # Create new cache entry for today, delete any older entries for this user to keep DB clean
+                            await AIInsightsCacheModel.find(
+                                AIInsightsCacheModel.user_id.id == ObjectId(user_id)
+                            ).delete()
+                            
+                            new_cache = AIInsightsCacheModel(
+                                user_id=UserModel.link_from_id(ObjectId(user_id)),
+                                cached_insights=ai_insights,
+                                last_requested_date=today_str,
+                                request_count_today=1
+                            )
+                            await new_cache.insert()
+                    elif cache_entry:
+                        # If Gemini failed but we have a cache from earlier today, fall back to that cache instead of rule-based logic!
+                        logger.warning("[AI Insights] Gemini failed, falling back to cached insights from earlier today.")
+                        ai_insights = cache_entry.cached_insights
+
+                if ai_insights:
+                    return {
+                        "health": {
+                            "score": score,
+                            "status": status,
+                            "messagePrefix": msg_prefix,
+                            "highlight": highlight_pct,
+                            "messageSuffix": msg_suffix,
+                            "runway": runway,
+                            "debtToIncome": debt_to_income
+                        },
+                        "smartRecommendations": ai_insights["smartRecommendations"],
+                        "upcomingCashflow": upcoming_cashflow,
+                        "spendingBreakdown": sb,
+                        "deeperInsights": ai_insights["deeperInsights"],
+                        "actionPlan": ai_insights["actionPlan"]
+                    }
+            except Exception as e:
+                import logging
+                logging.getLogger("uvicorn.error").warning(f"[AI Insights] Gemini failed. Falling back to rule-based insights: {e}")
 
         return {
             "health": {

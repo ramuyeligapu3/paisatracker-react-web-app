@@ -7,7 +7,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
 import { Ionicons, Feather, MaterialCommunityIcons } from '@expo/vector-icons';
-import { GestureHandlerRootView, Swipeable, TouchableOpacity as SwipeTouchableOpacity } from 'react-native-gesture-handler';
+import { GestureHandlerRootView, Swipeable, TouchableOpacity as GHTO } from 'react-native-gesture-handler';
 import api from '../api/api';
 
 // Dynamic notification icon & color mapping based on keywords and type
@@ -257,49 +257,49 @@ const NotificationCenterScreen = ({ navigation }) => {
         if (titleLower.includes('budget') || titleLower.includes('limit')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <SwipeTouchableOpacity 
+                    <GHTO 
                         style={styles.primaryActionButton}
-                        onPress={() => handleActionPress(item.id, 'Budgets')}
+                        onPress={() => handleActionPress(item.id, 'BudgetPlanning')}
                     >
                         <Text style={styles.primaryActionText}>Adjust Budget</Text>
-                    </SwipeTouchableOpacity>
-                    <SwipeTouchableOpacity 
+                    </GHTO>
+                    <GHTO 
                         style={styles.secondaryActionButton}
                         onPress={() => handleMarkAsRead(item.id)}
                     >
                         <Text style={styles.secondaryActionText}>Dismiss</Text>
-                    </SwipeTouchableOpacity>
+                    </GHTO>
                 </View>
             );
         }
         if (titleLower.includes('insight') || titleLower.includes('ai')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <SwipeTouchableOpacity 
+                    <GHTO 
                         style={styles.primaryActionButton}
                         onPress={() => handleActionPress(item.id, 'Insights')}
                     >
                         <Text style={styles.primaryActionText}>View Insight</Text>
-                    </SwipeTouchableOpacity>
+                    </GHTO>
                 </View>
             );
         }
         if (titleLower.includes('goal') || titleLower.includes('milestone')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <SwipeTouchableOpacity 
+                    <GHTO 
                         style={styles.primaryActionButton}
                         onPress={() => handleActionPress(item.id, 'Goals')}
                     >
                         <Text style={styles.primaryActionText}>View Goal</Text>
-                    </SwipeTouchableOpacity>
+                    </GHTO>
                 </View>
             );
         }
         if (titleLower.includes('login') || titleLower.includes('device') || titleLower.includes('security') || titleLower.includes('sign-in')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <SwipeTouchableOpacity 
+                    <GHTO 
                         style={styles.primaryActionButton}
                         onPress={() => {
                             Alert.alert("Success", "Sign-in approved.");
@@ -307,8 +307,8 @@ const NotificationCenterScreen = ({ navigation }) => {
                         }}
                     >
                         <Text style={styles.primaryActionText}>Yes, it's me</Text>
-                    </SwipeTouchableOpacity>
-                    <SwipeTouchableOpacity 
+                    </GHTO>
+                    <GHTO 
                         style={styles.secondaryActionButton}
                         onPress={() => {
                             Alert.alert("Blocked", "Access rejected. Admin notified.");
@@ -316,7 +316,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                         }}
                     >
                         <Text style={styles.secondaryActionText}>Reject</Text>
-                    </SwipeTouchableOpacity>
+                    </GHTO>
                 </View>
             );
         }
@@ -343,14 +343,14 @@ const NotificationCenterScreen = ({ navigation }) => {
     const renderRightActions = (progress, dragX, itemId) => {
         return (
             <View style={styles.rightActionContainer}>
-                <SwipeTouchableOpacity 
+                <GHTO 
                     style={styles.deleteSwipeButton}
                     onPress={() => handleDelete(itemId)}
                     activeOpacity={0.8}
                 >
                     <Feather name="trash-2" size={20} color="#FFFFFF" />
                     <Text style={styles.deleteSwipeText}>Delete</Text>
-                </SwipeTouchableOpacity>
+                </GHTO>
             </View>
         );
     };
@@ -365,7 +365,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                     friction={1.5}
                     rightThreshold={40}
                 >
-                    <SwipeTouchableOpacity 
+                    <TouchableOpacity 
                         activeOpacity={0.9}
                         style={[
                             styles.card, 
@@ -397,7 +397,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                                 {formatTimeAgo(item.created_at)}
                             </Text>
                         </View>
-                    </SwipeTouchableOpacity>
+                    </TouchableOpacity>
                 </Swipeable>
             </View>
         );
@@ -450,6 +450,16 @@ const NotificationCenterScreen = ({ navigation }) => {
                         })}
                     </ScrollView>
                 </View>
+
+                {/* Swipe Helper Tip */}
+                {!loading && filteredNotifications.length > 0 && (
+                    <View style={styles.tipContainer}>
+                        <Feather name="info" size={14} color="#64748B" />
+                        <Text style={styles.tipText}>
+                            Swipe left on any notification card to delete it
+                        </Text>
+                    </View>
+                )}
 
                 {loading ? (
                     <View style={styles.center}>
@@ -812,5 +822,24 @@ const styles = StyleSheet.create({
         textAlign: 'center',
         lineHeight: 20,
         paddingHorizontal: 10,
+    },
+    tipContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: '#F8FAFC',
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        marginHorizontal: 16,
+        marginBottom: 8,
+        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#E2E8F0',
+        gap: 6,
+    },
+    tipText: {
+        fontSize: 12,
+        color: '#64748B',
+        fontWeight: '500',
     },
 });

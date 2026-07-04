@@ -1,6 +1,6 @@
 // src/screens/AddTransactionScreen.js
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity, TextInput, Dimensions, Modal, KeyboardAvoidingView, Platform, DeviceEventEmitter } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, SafeAreaView, Alert, TouchableOpacity, TextInput, Dimensions, Modal, KeyboardAvoidingView, Platform, DeviceEventEmitter, ActivityIndicator } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
 import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
@@ -39,42 +39,52 @@ const SelectableRow = ({ icon, iconBg, label, value, onPress, color }) => (
     </TouchableOpacity>
 );
 
-const CategoryModal = ({ visible, onClose, onSelect, currentCategory }) => (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-        <View style={styles.modalOverlayBottom}>
-            <View style={styles.categoryContainer}>
-                <View style={styles.modalHeader}>
-                    <Text style={styles.modalTitle}>Select Category</Text>
-                    <TouchableOpacity onPress={onClose} style={styles.modalCloseBtn}>
-                        <Feather name="x" size={24} color="#1E232C" />
-                    </TouchableOpacity>
-                </View>
-                <ScrollView showsVerticalScrollIndicator={false}>
-                    <View style={styles.categoryGrid}>
-                        {CATEGORIES.map((cat) => (
-                            <TouchableOpacity
-                                key={cat.name}
-                                style={[
-                                    styles.categoryItem,
-                                    currentCategory === cat.name && styles.selectedCategoryItem
-                                ]}
-                                onPress={() => {
-                                    onSelect(cat.name);
-                                    onClose();
-                                }}
-                            >
-                                <View style={[styles.categoryIconContainer, { backgroundColor: cat.bg }]}>
-                                    <Feather name={cat.icon} size={24} color={cat.color} />
-                                </View>
-                                <Text style={styles.categoryItemText} numberOfLines={1}>{cat.name}</Text>
-                            </TouchableOpacity>
-                        ))}
+const CategoryModal = ({ visible, onClose, onSelect, currentCategory, transactionType }) => {
+    const visibleCategories = transactionType === 'income'
+        ? CATEGORIES.filter(c => c.name === 'Income')
+        : CATEGORIES.filter(c => c.name !== 'Income');
+
+    return (
+        <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+            <View style={styles.modalOverlayBottom}>
+                <View style={styles.categoryContainer}>
+                    <View style={styles.modalHeader}>
+                        <Text style={styles.modalTitle}>Select Category</Text>
+                        <TouchableOpacity onPress={onClose} style={styles.modalCloseBtn}>
+                            <Feather name="x" size={24} color="#1E232C" />
+                        </TouchableOpacity>
                     </View>
-                </ScrollView>
+                    <ScrollView showsVerticalScrollIndicator={false}>
+                        <View style={styles.categoryGrid}>
+                            {visibleCategories.map((cat) => (
+                                <TouchableOpacity
+                                    key={cat.name}
+                                    style={[
+                                        styles.categoryItem,
+                                        currentCategory === cat.name && styles.selectedCategoryItem
+                                    ]}
+                                    onPress={() => {
+                                        onSelect(cat.name);
+                                        onClose();
+                                    }}
+                                >
+                                    <View style={[styles.categoryIconContainer, { backgroundColor: cat.bg }]}>
+                                        <Feather name={cat.icon} size={24} color={cat.color} />
+                                    </View>
+                                    <Text style={styles.categoryItemText} numberOfLines={1}>{cat.name}</Text>
+                                </TouchableOpacity>
+                            ))}
+                            {/* Spacers to keep last row left-aligned in space-between grid */}
+                            {Array.from({ length: (3 - (visibleCategories.length % 3)) % 3 }).map((_, i) => (
+                                <View key={`spacer-${i}`} style={styles.categoryItem} />
+                            ))}
+                        </View>
+                    </ScrollView>
+                </View>
             </View>
-        </View>
-    </Modal>
-);
+        </Modal>
+    );
+};
 
 const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
     const [viewDate, setViewDate] = useState(new Date(currentDate));
@@ -105,14 +115,21 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
         return days;
     };
 
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+    const isCurrentMonth = viewDate.getMonth() === today.getMonth() && viewDate.getFullYear() === today.getFullYear();
+
     const changeMonth = (offset) => {
+        // Block navigating forward past the current month
+        if (offset > 0 && isCurrentMonth) return;
         const newDate = new Date(viewDate);
         newDate.setMonth(newDate.getMonth() + offset);
         setViewDate(newDate);
     };
 
-    const isToday = (dateStr) => dateStr === new Date().toISOString().split('T')[0];
+    const isToday = (dateStr) => dateStr === todayStr;
     const isSelected = (dateStr) => dateStr === selectedDate;
+    const isFuture = (dateStr) => dateStr > todayStr;
 
     return (
         <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
@@ -126,7 +143,11 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
                         <Text style={styles.calendarMonthYear}>
                             {months[viewDate.getMonth()]} {viewDate.getFullYear()}
                         </Text>
-                        <TouchableOpacity onPress={() => changeMonth(1)} style={styles.calendarNavBtn}>
+                        <TouchableOpacity
+                            onPress={() => changeMonth(1)}
+                            style={[styles.calendarNavBtn, isCurrentMonth && { opacity: 0.25 }]}
+                            disabled={isCurrentMonth}
+                        >
                             <Feather name="chevron-right" size={24} color="#1E232C" />
                         </TouchableOpacity>
                     </View>
@@ -140,27 +161,32 @@ const DatePickerModal = ({ visible, onClose, onSelect, currentDate }) => {
 
                     {/* Days Grid */}
                     <View style={styles.daysGrid}>
-                        {generateDays().map((item) => (
-                            <TouchableOpacity
-                                key={item.key}
-                                disabled={!item.day}
-                                style={[
-                                    styles.dayCell,
-                                    isSelected(item.dateStr) && styles.selectedDayCell,
-                                    item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayCell
-                                ]}
-                                onPress={() => setSelectedDate(item.dateStr)}
-                            >
-                                <Text style={[
-                                    styles.dayText,
-                                    isSelected(item.dateStr) && styles.selectedDayText,
-                                    item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayText,
-                                    !item.day && { color: 'transparent' }
-                                ]}>
-                                    {item.day}
-                                </Text>
-                            </TouchableOpacity>
-                        ))}
+                        {generateDays().map((item) => {
+                            const future = item.day && isFuture(item.dateStr);
+                            return (
+                                <TouchableOpacity
+                                    key={item.key}
+                                    disabled={!item.day || future}
+                                    style={[
+                                        styles.dayCell,
+                                        isSelected(item.dateStr) && styles.selectedDayCell,
+                                        item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayCell,
+                                        future && styles.futureDayCell
+                                    ]}
+                                    onPress={() => setSelectedDate(item.dateStr)}
+                                >
+                                    <Text style={[
+                                        styles.dayText,
+                                        isSelected(item.dateStr) && styles.selectedDayText,
+                                        item.day && isToday(item.dateStr) && !isSelected(item.dateStr) && styles.todayDayText,
+                                        !item.day && { color: 'transparent' },
+                                        future && styles.futureDayText
+                                    ]}>
+                                        {item.day}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
                     </View>
 
                     {/* Modal Footer */}
@@ -214,7 +240,7 @@ const AddTransactionScreen = ({ route, navigation }) => {
     const [form, setForm] = useState({
         description: transaction?.description || transaction?.title || '',
         amount: transaction ? String(Math.abs(transaction.amount)) : '',
-        category: transaction?.category || CATEGORIES[0].name,
+        category: transaction?.category || (initialType === 'income' ? 'Income' : CATEGORIES[0].name),
         account: transaction?.account || ACCOUNTS[0],
         date: getInitialDate()
     });
@@ -223,6 +249,47 @@ const AddTransactionScreen = ({ route, navigation }) => {
     const [categoryModalVisible, setCategoryModalVisible] = useState(false);
     const [successModalVisible, setSuccessModalVisible] = useState(false);
     const [errors, setErrors] = useState({});
+    const [aiPrompt, setAiPrompt] = useState('');
+    const [aiLoading, setAiLoading] = useState(false);
+
+    const handleAiParse = async () => {
+        if (!aiPrompt.trim()) return;
+        setAiLoading(true);
+        try {
+            const res = await api.post('/api/ai/parse', { prompt: aiPrompt });
+            if (res.data.success) {
+                const parsed = res.data.data;
+
+                // If AI returned a chat/error response instead of a transaction, show the message
+                if (parsed.is_greeting) {
+                    Alert.alert(
+                        '🤖 Paisa AI',
+                        parsed.greeting_response || 'Could not parse a transaction. Please include an amount, e.g. "Spent ₹350 on lunch today".',
+                        [{ text: 'OK' }]
+                    );
+                    return;
+                }
+
+                // Valid transaction — auto-fill the form
+                const newType = parsed.type || 'expense';
+                setType(newType);
+                setForm({
+                    amount: parsed.amount ? String(parsed.amount) : '',
+                    category: parsed.category || (newType === 'income' ? 'Income' : CATEGORIES[0].name),
+                    account: parsed.account || ACCOUNTS[0],
+                    date: parsed.date || new Date().toISOString().split('T')[0],
+                    description: parsed.description || ''
+                });
+                setAiPrompt('');
+                Alert.alert('✨ AI Autofill', 'Form auto-filled successfully! Please review and save.');
+            }
+        } catch (error) {
+            console.log('[AI Parse Error]:', error.response?.data || error.message);
+            Alert.alert('AI Error', 'Could not reach the AI service. Please try again.');
+        } finally {
+            setAiLoading(false);
+        }
+    };
 
     const validate = () => {
         let newErrors = {};
@@ -320,6 +387,36 @@ const AddTransactionScreen = ({ route, navigation }) => {
                     keyboardShouldPersistTaps="handled"
                     keyboardDismissMode="on-drag"
                 >
+                    {/* AI Quick Autofill */}
+                    {!transaction && (
+                        <View style={styles.aiHelperContainer}>
+                            <View style={styles.aiHelperHeader}>
+                                <Feather name="cpu" size={16} color="#2ABB8C" style={{ marginRight: 6 }} />
+                                <Text style={styles.aiHelperTitle}>AI Quick Autofill</Text>
+                            </View>
+                            <View style={styles.aiHelperInputRow}>
+                                <TextInput
+                                    style={styles.aiHelperInput}
+                                    placeholder="e.g. Spent 150 on coffee today from Credit Card"
+                                    placeholderTextColor="#8391A1"
+                                    value={aiPrompt}
+                                    onChangeText={setAiPrompt}
+                                />
+                                <TouchableOpacity 
+                                    style={[styles.aiHelperBtn, aiLoading && styles.aiHelperBtnDisabled]}
+                                    onPress={handleAiParse}
+                                    disabled={aiLoading}
+                                >
+                                    {aiLoading ? (
+                                        <ActivityIndicator size="small" color="#FFFFFF" />
+                                    ) : (
+                                        <Feather name="zap" size={16} color="#FFFFFF" />
+                                    )}
+                                </TouchableOpacity>
+                            </View>
+                        </View>
+                    )}
+
                     {/* Amount Section */}
                     <View style={styles.amountSection}>
                         <Text style={styles.amountLabel}>Enter Amount</Text>
@@ -350,7 +447,15 @@ const AddTransactionScreen = ({ route, navigation }) => {
                             <TouchableOpacity
                                 key={t}
                                 style={[styles.typeBtn, type === t && styles.typeBtnActive]}
-                                onPress={() => setType(t)}
+                                onPress={() => {
+                                    setType(t);
+                                    // Auto-reset category to match the new type
+                                    if (t === 'income') {
+                                        setForm(prev => ({ ...prev, category: 'Income' }));
+                                    } else if (form.category === 'Income') {
+                                        setForm(prev => ({ ...prev, category: 'Food & Dining' }));
+                                    }
+                                }}
                             >
                                 <Text style={[styles.typeText, type === t && styles.typeTextActive]}>
                                     {t.charAt(0).toUpperCase() + t.slice(1)}
@@ -439,6 +544,7 @@ const AddTransactionScreen = ({ route, navigation }) => {
                     onClose={() => setCategoryModalVisible(false)}
                     onSelect={(cat) => setForm({ ...form, category: cat })}
                     currentCategory={form.category}
+                    transactionType={type}
                 />
 
                 <SuccessModal
@@ -705,6 +811,12 @@ const styles = StyleSheet.create({
         color: '#10B981',
         fontWeight: 'bold',
     },
+    futureDayCell: {
+        opacity: 0.3,
+    },
+    futureDayText: {
+        color: '#A0AEC0',
+    },
     calendarFooter: {
         flexDirection: 'row',
         justifyContent: 'flex-end',
@@ -857,6 +969,52 @@ const styles = StyleSheet.create({
         fontWeight: '600',
         color: '#1E232C',
         textAlign: 'center',
+    },
+    aiHelperContainer: {
+        backgroundColor: '#E6F8F0',
+        borderRadius: 16,
+        padding: 16,
+        marginTop: 20,
+        marginBottom: 10,
+        borderWidth: 1,
+        borderColor: '#C2EFEB',
+    },
+    aiHelperHeader: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    aiHelperTitle: {
+        fontSize: 14,
+        fontWeight: 'bold',
+        color: '#2ABB8C',
+    },
+    aiHelperInputRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    aiHelperInput: {
+        flex: 1,
+        height: 40,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        fontSize: 13,
+        color: '#1E232C',
+        marginRight: 8,
+        borderWidth: 1,
+        borderColor: '#E8ECF4',
+    },
+    aiHelperBtn: {
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#2ABB8C',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    aiHelperBtnDisabled: {
+        backgroundColor: '#B2DFDB',
     },
 });
 

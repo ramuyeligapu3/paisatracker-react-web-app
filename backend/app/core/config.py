@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     FRONTEND_URL: str = Field("https://paisaatracker.onrender.com",description="URL of the frontend application")
     RESEND_API_KEY: str = Field(..., description="Resend API key")
     GOOGLE_CLIENT_ID: str = Field("test", description="Google OAuth Client ID")
+    GEMINI_API_KEY: str = Field("", description="Gemini API Key for AI Assistant")
+    GEMINI_MODEL: str = Field("gemini-2.5-flash", description="Gemini model name to use for AI Assistant")
 
 
 settings = Settings()
