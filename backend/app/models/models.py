@@ -122,6 +122,20 @@ class AppSettingsModel(Document):
         name = "app_settings"
 
 
+class AIInsightsCacheModel(Document):
+    user_id: Link[UserModel]
+    cached_insights: dict
+    last_requested_date: str  # YYYY-MM-DD
+    request_count_today: int = 0
+
+    class Settings:
+        name = "ai_insights_cache"
+        indexes = [
+            IndexModel([("user_id", ASCENDING)]),
+            IndexModel([("user_id", ASCENDING), ("last_requested_date", ASCENDING)], unique=True)
+        ]
+
+
 # ✅ Register Beanie models
 document_models = [
     UserModel,
@@ -131,4 +145,5 @@ document_models = [
     RecurringTransactionModel,
     NotificationModel,
     AppSettingsModel,
+    AIInsightsCacheModel,
 ]

@@ -33,6 +33,7 @@ import CategoryDetailScreen from './src/screens/CategoryDetailScreen';
 import WalletsScreen from './src/screens/WalletsScreen';
 import SmsInboxScreen from './src/screens/SmsInboxScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
+import AiAssistantScreen from './src/screens/AiAssistantScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 let messaging = null;
@@ -90,7 +91,7 @@ const Navigation = () => {
           <Stack.Screen name="TransactionList" component={TransactionListScreen} options={{ headerShown: false }} />
           <Stack.Screen name="TransactionDetail" component={TransactionDetailScreen} options={{ headerShown: false, presentation: 'modal' }} />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
-           <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
+          <Stack.Screen name="Charts" component={ChartsScreen} options={{ title: 'Analytics' }} />
           <Stack.Screen name="AnalystSuite" component={AnalystSuiteScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Budgets" component={BudgetsScreen} options={{ title: 'Monthly Budgets' }} />
           <Stack.Screen name="BudgetPlanning" component={BudgetPlanningScreen} options={{ headerShown: false }} />
@@ -106,6 +107,7 @@ const Navigation = () => {
           <Stack.Screen name="Wallets" component={WalletsScreen} options={{ headerShown: false }} />
           <Stack.Screen name="SmsInbox" component={SmsInboxScreen} options={{ headerShown: false }} />
           <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>

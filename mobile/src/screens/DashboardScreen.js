@@ -475,6 +475,15 @@ const DashboardScreen = ({ navigation }) => {
                     </View>
                 </View>
             </Modal>
+
+            {/* AI Floating Button */}
+            <TouchableOpacity
+                style={styles.aiFloatingBtn}
+                onPress={() => navigation.navigate('AiAssistant')}
+                activeOpacity={0.85}
+            >
+                <Ionicons name="chatbubble-ellipses" size={26} color="#FFFFFF" />
+            </TouchableOpacity>
         </SafeAreaView>
     );
 };
@@ -1004,6 +1013,25 @@ const styles = StyleSheet.create({
         height: 8,
         borderRadius: 4,
         borderWidth: 1.5,
+        borderColor: '#FFFFFF',
+    },
+    aiFloatingBtn: {
+        position: 'absolute',
+        bottom: 85,
+        right: 20,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: '#7C3AED',
+        justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#7C3AED',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.4,
+        shadowRadius: 8,
+        elevation: 10,
+        zIndex: 999,
+        borderWidth: 2,
         borderColor: '#FFFFFF',
     },
 });

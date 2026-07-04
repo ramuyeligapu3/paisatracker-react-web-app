@@ -17,6 +17,7 @@ from backend.app.modules.goals.router import goal_router
 from backend.app.modules.recurring.router import recurring_router
 from backend.app.modules.admin.router import admin_router
 from backend.app.modules.notifications.router import notification_router
+from backend.app.modules.ai.router import ai_router
 from backend.app.core.exceptions import *
 import traceback
 # from backend.app.controller.auth_router import auth_router
@@ -80,6 +81,7 @@ app.include_router(goal_router, prefix="/api", tags=["goals"], dependencies=[Dep
 app.include_router(recurring_router, prefix="/api", tags=["recurring"], dependencies=[Depends(get_current_user)])
 app.include_router(admin_router, prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
 app.include_router(notification_router, prefix="/api/notifications", tags=["notifications"], dependencies=[Depends(get_current_user)])
+app.include_router(ai_router, prefix="/api", tags=["ai"], dependencies=[Depends(get_current_user)])
 
 
 @app.exception_handler(AppException)
