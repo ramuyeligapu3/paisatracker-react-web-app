@@ -63,8 +63,8 @@ class AdminService:
 
     async def send_push(self, user_id: str, title: str, body: str) -> None:
         if user_id == "all":
-            # Fetch all users to create DB notifications (so they see it in the app's history)
-             all_users = await UserModel.find_all().to_list()
+            # Fetch all valid users (skip corrupted docs missing required fields)
+             all_users = await UserModel.find({"email": {"$exists": True, "$ne": None}}).to_list()
              db_tasks = []
              push_tasks = []
              for user in all_users:

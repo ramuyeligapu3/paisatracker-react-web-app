@@ -27,7 +27,7 @@ const processQueue = (error, token = null) => {
 };
 
 api.interceptors.request.use((config) => {
-  notifyApiLoading(1);
+  if (!config.skipGlobalLoader) notifyApiLoading(1);
   const token = getAccessToken();
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
@@ -37,11 +37,11 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
-    notifyApiLoading(-1);
+    if (!response.config.skipGlobalLoader) notifyApiLoading(-1);
     return response;
   },
   async (error) => {
-    notifyApiLoading(-1);
+    if (!error.config?.skipGlobalLoader) notifyApiLoading(-1);
     const originalRequest = error.config;
 
     if (error.response?.status === 401 && !originalRequest._retry) {
