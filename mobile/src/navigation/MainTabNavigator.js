@@ -28,14 +28,18 @@ const FloatingAddButton = ({ children, onPress }) => (
 const MainTabNavigator = ({ navigation }) => {
     return (
         <Tab.Navigator
-            screenOptions={{
+            screenOptions={() => ({
                 headerShown: false,
                 tabBarShowLabel: true,
-                tabBarStyle: styles.tabBar,
+                tabBarStyle: {
+                    ...styles.tabBar,
+                    backgroundColor: global.isDarkMode ? '#1E2820' : '#FFFFFF',
+                    borderTopColor: global.isDarkMode ? '#2E3830' : '#F0F0F0',
+                },
                 tabBarActiveTintColor: COLORS.primaryBlue,
                 tabBarInactiveTintColor: COLORS.textMuted,
                 tabBarLabelStyle: styles.tabBarLabel,
-            }}
+            })}
         >
             <Tab.Screen
                 name="HomeTab"
@@ -79,6 +83,18 @@ const MainTabNavigator = ({ navigation }) => {
                     tabBarIcon: ({ color, size }) => (
                         <Ionicons name="wallet-outline" size={24} color={color} />
                     ),
+                    tabBarButton: (props) => (
+                        <TouchableOpacity
+                            {...props}
+                            onPress={() =>
+                                Alert.alert(
+                                    '🚧 Under Development',
+                                    'The Wallets feature is currently being built. Stay tuned for the next update!',
+                                    [{ text: 'Got it', style: 'default' }]
+                                )
+                            }
+                        />
+                    ),
                 }}
             />
             <Tab.Screen
@@ -102,7 +118,7 @@ const styles = StyleSheet.create({
         left: 0,
         right: 0,
         elevation: 8,
-        backgroundColor: '#FFFFFF', // Light theme footer
+        backgroundColor: '#FFFFFF',
         borderTopWidth: 1,
         borderTopColor: '#F0F0F0',
         height: 70,

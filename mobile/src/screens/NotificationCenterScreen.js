@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     View, Text, StyleSheet, SectionList, ScrollView,
     TouchableOpacity, ActivityIndicator, Alert, RefreshControl, Platform,
@@ -76,7 +76,7 @@ const formatTimeAgo = (dateString) => {
 };
 
 // Dynamic text parsing logic to highlight currencies, percentages, and entities
-const renderBodyText = (bodyText) => {
+const renderBodyText = (bodyText, styles) => {
     if (!bodyText) return null;
 
     // Regex to match currency values (e.g. +$1,000.00, -$299.00) and percentages (e.g. 90%, 22%)
@@ -168,6 +168,7 @@ const getSectionData = (notifs) => {
 const FILTER_TYPES = ['All', 'Transactions', 'Budgets', 'Goals'];
 
 const NotificationCenterScreen = ({ navigation }) => {
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     const [notifications, setNotifications] = useState([]);
     const [selectedFilter, setSelectedFilter] = useState('All');
     const [loading, setLoading] = useState(true);
@@ -323,6 +324,8 @@ const NotificationCenterScreen = ({ navigation }) => {
         return null;
     };
 
+    const renderBodyTextMemo = (bodyText) => renderBodyText(bodyText, styles);
+
     const unreadCount = notifications.filter(n => !n.is_read).length;
 
     // Filter logic
@@ -389,7 +392,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                                 {!item.is_read && <View style={[styles.unreadDot, { backgroundColor: meta.color }]} />}
                             </View>
                             
-                            {renderBodyText(item.body)}
+                            {renderBodyTextMemo(item.body)}
 
                             {renderCardButtons(item)}
 
@@ -524,7 +527,7 @@ const NotificationCenterScreen = ({ navigation }) => {
 
 export default NotificationCenterScreen;
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,

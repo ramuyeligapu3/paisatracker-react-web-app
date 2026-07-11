@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -12,7 +12,7 @@ import {
     Alert,
     Dimensions
 } from 'react-native';
-import { COLORS, SPACING, BORDER_RADIUS } from '../theme/theme';
+import { SPACING, BORDER_RADIUS } from '../theme/theme';
 import { MaterialIcons, FontAwesome5, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import api from '../api/api';
 import { useAuth } from '../context/AuthContext';
@@ -52,22 +52,25 @@ const getCategoryIcon = (catName) => {
     return CATEGORY_ICONS.default;
 };
 
-// Light Theme Design Tokens matching src/theme/theme.js
-const LIGHT_COLORS = {
-    primary: '#2ABB8C', // Brand Teal
-    primaryLight: '#E6F8F0', // Soft Green Tint
-    background: '#F7F6F2', // Warm Eggshell
-    card: '#FFFFFF', // Clean White Cards
-    text: '#1E232C', // Dark slate text
-    textMuted: '#8391A1', // Muted subtitles
-    border: '#E8ECF4', // Light border
-    success: '#83B692', // Theme Soft Green
-    danger: '#E27D60', // Theme Terracotta/Coral
-    warning: '#F3C969', // Theme Warm Yellow
+// Dynamic theme tokens — dark mode aware
+const COLORS = {
+    primary: '#2ABB8C',
+    get primaryLight() { return global.isDarkMode ? 'rgba(42,187,140,0.12)' : '#E6F8F0'; },
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
+    get rowOddBg() { return global.isDarkMode ? 'rgba(42,187,140,0.04)' : 'rgba(42,187,140,0.02)'; },
+    get rowBorder() { return global.isDarkMode ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)'; },
+    success: '#83B692',
+    danger: '#E27D60',
+    warning: '#F3C969',
 };
 
 const ReportsScreen = () => {
     const { user } = useAuth();
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
 
     // Core Filter States
     const [searchQuery, setSearchQuery] = useState('');
@@ -281,29 +284,31 @@ const ReportsScreen = () => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-            {/* Light, Clean Premium Hero Header */}
-            <View style={styles.heroSection}>
+        <View style={styles.heroSection}>
                 <View style={styles.headerTopRow}>
                     <View>
+                        <Text style={styles.heroBadge}>📊 DATA REPORTS</Text>
                         <Text style={styles.heroTitle}>Financial Reports</Text>
-                        <Text style={styles.heroSubtitle}>Analyze and export data with precision.</Text>
+                        <Text style={styles.heroSubtitle}>Analyze, filter &amp; export with precision.</Text>
                     </View>
-                    <MaterialIcons name="analytics" size={32} color={LIGHT_COLORS.primary} />
+                    <View style={styles.heroIconWrap}>
+                        <MaterialIcons name="analytics" size={28} color="#2ABB8C" />
+                    </View>
                 </View>
 
                 {/* Search Input */}
                 <View style={styles.searchContainer}>
-                    <MaterialIcons name="search" size={20} color={LIGHT_COLORS.textMuted} />
+                    <MaterialIcons name="search" size={20} color={COLORS.textMuted} />
                     <TextInput
                         style={styles.searchInput}
                         placeholder="Search transactions..."
-                        placeholderTextColor={LIGHT_COLORS.textMuted}
+                        placeholderTextColor={COLORS.textMuted}
                         value={searchQuery}
                         onChangeText={(val) => { setSearchQuery(val); setPage(1); }}
                     />
                     {searchQuery.length > 0 && (
                         <TouchableOpacity onPress={() => { setSearchQuery(''); setPage(1); }}>
-                            <MaterialIcons name="close" size={20} color={LIGHT_COLORS.textMuted} />
+                            <MaterialIcons name="close" size={20} color={COLORS.textMuted} />
                         </TouchableOpacity>
                     )}
                 </View>
@@ -316,11 +321,11 @@ const ReportsScreen = () => {
                         disabled={exporting !== null}
                     >
                         {exporting === 'csv' ? (
-                            <ActivityIndicator size="small" color={LIGHT_COLORS.primary} />
+                            <ActivityIndicator size="small" color={COLORS.primary} />
                         ) : (
-                            <Ionicons name="document-text-outline" size={16} color={LIGHT_COLORS.primary} style={{ marginRight: 6 }} />
+                            <Ionicons name="document-text-outline" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
                         )}
-                        <Text style={styles.csvBtnText}>CSV</Text>
+                        <Text style={styles.csvBtnText}>Export CSV</Text>
                     </TouchableOpacity>
 
                     <TouchableOpacity
@@ -363,16 +368,16 @@ const ReportsScreen = () => {
                     <Text style={[styles.filterTitle, { marginTop: SPACING.md }]}>Date Range</Text>
                     <View style={styles.dateRangeContainer}>
                         <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowStartPicker(true)}>
-                            <MaterialIcons name="date-range" size={16} color={LIGHT_COLORS.primary} style={{ marginRight: 6 }} />
+                            <MaterialIcons name="date-range" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
                             <Text style={styles.datePickerBtnText}>
                                 {startDate ? startDate.toLocaleDateString('en-IN') : 'Start Date'}
                             </Text>
                         </TouchableOpacity>
 
-                        <Text style={styles.dateSeparator}>to</Text>
+                        <Text style={styles.dateSeparator}>→</Text>
 
                         <TouchableOpacity style={styles.datePickerBtn} onPress={() => setShowEndPicker(true)}>
-                            <MaterialIcons name="date-range" size={16} color={LIGHT_COLORS.primary} style={{ marginRight: 6 }} />
+                            <MaterialIcons name="date-range" size={16} color={COLORS.primary} style={{ marginRight: 6 }} />
                             <Text style={styles.datePickerBtnText}>
                                 {endDate ? endDate.toLocaleDateString('en-IN') : 'End Date'}
                             </Text>
@@ -380,7 +385,7 @@ const ReportsScreen = () => {
 
                         {(startDate || endDate) && (
                             <TouchableOpacity style={styles.clearDatesBtn} onPress={handleClearDates}>
-                                <MaterialIcons name="highlight-off" size={20} color={LIGHT_COLORS.danger} />
+                                <MaterialIcons name="highlight-off" size={20} color={COLORS.danger} />
                             </TouchableOpacity>
                         )}
                     </View>
@@ -423,14 +428,14 @@ const ReportsScreen = () => {
                         <TouchableOpacity style={[styles.thWrap, { flex: 0.8 }]} onPress={() => handleSort('date')}>
                             <Text style={styles.thText}>Date</Text>
                             {sortBy === 'date' && (
-                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={LIGHT_COLORS.primary} />
+                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={COLORS.primary} />
                             )}
                         </TouchableOpacity>
 
                         <TouchableOpacity style={[styles.thWrap, { flex: 1.4 }]} onPress={() => handleSort('description')}>
                             <Text style={styles.thText}>Description</Text>
                             {sortBy === 'description' && (
-                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={LIGHT_COLORS.primary} />
+                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={COLORS.primary} />
                             )}
                         </TouchableOpacity>
 
@@ -441,7 +446,7 @@ const ReportsScreen = () => {
                         <TouchableOpacity style={[styles.thWrap, { flex: 0.8, justifyContent: 'flex-end' }]} onPress={() => handleSort('amount')}>
                             <Text style={[styles.thText, { textAlign: 'right' }]}>Amount</Text>
                             {sortBy === 'amount' && (
-                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={LIGHT_COLORS.primary} />
+                                <MaterialIcons name={sortOrder === 'asc' ? 'arrow-drop-up' : 'arrow-drop-down'} size={16} color={COLORS.primary} />
                             )}
                         </TouchableOpacity>
                     </View>
@@ -472,7 +477,7 @@ const ReportsScreen = () => {
                         </View>
                     ) : sortedTransactions.length === 0 ? (
                         <View style={styles.emptyWrap}>
-                            <FontAwesome5 name="search" size={24} color={LIGHT_COLORS.textMuted} style={{ marginBottom: 10 }} />
+                            <FontAwesome5 name="search" size={24} color={COLORS.textMuted} style={{ marginBottom: 10 }} />
                             <Text style={styles.emptyText}>No transactions found matching your criteria.</Text>
                         </View>
                     ) : (
@@ -494,7 +499,7 @@ const ReportsScreen = () => {
                                             </Text>
                                         </View>
                                     </View>
-                                    <Text style={[styles.tdAmount, { flex: 0.8, color: isIncome ? LIGHT_COLORS.primary : LIGHT_COLORS.danger }]}>
+                                    <Text style={[styles.tdAmount, { flex: 0.8, color: isIncome ? '#10B981' : '#F43F5E' }]}>
                                         {isIncome ? '+' : '-'}₹{Math.abs(tx.amount).toLocaleString('en-IN')}
                                     </Text>
                                 </View>
@@ -515,7 +520,7 @@ const ReportsScreen = () => {
                                 onPress={() => handlePageChange(page - 1)}
                                 disabled={page === 1}
                             >
-                                <MaterialIcons name="chevron-left" size={20} color={page === 1 ? LIGHT_COLORS.textMuted : LIGHT_COLORS.primary} />
+                                <MaterialIcons name="chevron-left" size={20} color={page === 1 ? COLORS.textMuted : COLORS.primary} />
                             </TouchableOpacity>
 
                             {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
@@ -548,7 +553,7 @@ const ReportsScreen = () => {
                                 onPress={() => handlePageChange(page + 1)}
                                 disabled={page === totalPages}
                             >
-                                <MaterialIcons name="chevron-right" size={20} color={page === totalPages ? LIGHT_COLORS.textMuted : LIGHT_COLORS.primary} />
+                                <MaterialIcons name="chevron-right" size={20} color={page === totalPages ? COLORS.textMuted : COLORS.primary} />
                             </TouchableOpacity>
                         </View>
                     </View>
@@ -558,19 +563,18 @@ const ReportsScreen = () => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
-        backgroundColor: LIGHT_COLORS.background,
+        backgroundColor: COLORS.background,
     },
-    // Premium Light Hero Section
     heroSection: {
         paddingTop: SPACING.md,
-        paddingBottom: SPACING.md,
+        paddingBottom: SPACING.lg,
         paddingHorizontal: SPACING.lg,
-        backgroundColor: LIGHT_COLORS.card,
+        backgroundColor: COLORS.card,
         borderBottomWidth: 1,
-        borderBottomColor: LIGHT_COLORS.border,
+        borderBottomColor: COLORS.border,
     },
     headerTopRow: {
         flexDirection: 'row',
@@ -578,33 +582,52 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         marginBottom: SPACING.md,
     },
+    heroBadge: {
+        fontSize: 9,
+        fontWeight: '900',
+        color: COLORS.primary,
+        letterSpacing: 1.2,
+        marginBottom: 4,
+    },
+    heroIconWrap: {
+        width: 52,
+        height: 52,
+        borderRadius: 16,
+        backgroundColor: COLORS.primaryLight,
+        justifyContent: 'center',
+        alignItems: 'center',
+        borderWidth: 1,
+        borderColor: 'rgba(42,187,140,0.2)',
+    },
     heroTitle: {
         fontSize: 22,
-        fontWeight: 'bold',
-        color: LIGHT_COLORS.text,
+        fontWeight: '900',
+        color: COLORS.text,
         letterSpacing: -0.5,
     },
     heroSubtitle: {
         fontSize: 11,
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         marginTop: 2,
+        fontWeight: '500',
     },
     searchContainer: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: LIGHT_COLORS.background,
-        borderRadius: 12,
+        backgroundColor: COLORS.background,
+        borderRadius: 14,
         paddingHorizontal: SPACING.md,
-        paddingVertical: 8,
+        paddingVertical: 10,
         marginBottom: SPACING.md,
-        borderWidth: 1,
-        borderColor: LIGHT_COLORS.border,
+        borderWidth: 1.5,
+        borderColor: COLORS.border,
     },
     searchInput: {
         flex: 1,
         marginLeft: 8,
         fontSize: 14,
-        color: LIGHT_COLORS.text,
+        color: COLORS.text,
+        fontWeight: '500',
     },
     exportActionsRow: {
         flexDirection: 'row',
@@ -620,17 +643,23 @@ const styles = StyleSheet.create({
         borderWidth: 1,
     },
     csvBtn: {
-        backgroundColor: LIGHT_COLORS.primaryLight,
-        borderColor: 'rgba(42, 187, 140, 0.25)',
+        backgroundColor: COLORS.primaryLight,
+        borderColor: 'rgba(42, 187, 140, 0.4)',
+        borderWidth: 1.5,
     },
     excelBtn: {
-        backgroundColor: LIGHT_COLORS.primary,
-        borderColor: LIGHT_COLORS.primary,
+        backgroundColor: COLORS.primary,
+        borderColor: COLORS.primary,
+        shadowColor: '#2ABB8C',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.3,
+        shadowRadius: 8,
+        elevation: 4,
     },
     csvBtnText: {
-        color: LIGHT_COLORS.primary,
+        color: COLORS.primary,
         fontSize: 13,
-        fontWeight: 'bold',
+        fontWeight: '800',
     },
     excelBtnText: {
         color: '#FFFFFF',
@@ -640,12 +669,12 @@ const styles = StyleSheet.create({
 
     // Filter Card
     filterCard: {
-        backgroundColor: LIGHT_COLORS.card,
+        backgroundColor: COLORS.card,
         margin: SPACING.md,
         borderRadius: 16,
         padding: SPACING.md,
         borderWidth: 1,
-        borderColor: LIGHT_COLORS.border,
+        borderColor: COLORS.border,
         elevation: 1,
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 2 },
@@ -656,7 +685,7 @@ const styles = StyleSheet.create({
         fontSize: 11,
         fontWeight: 'bold',
         textTransform: 'uppercase',
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         letterSpacing: 0.5,
         marginBottom: 8,
     },
@@ -667,19 +696,24 @@ const styles = StyleSheet.create({
         paddingHorizontal: 14,
         paddingVertical: 8,
         borderRadius: 20,
-        backgroundColor: LIGHT_COLORS.primaryLight,
-        borderWidth: 1,
-        borderColor: 'rgba(42, 187, 140, 0.15)',
+        backgroundColor: COLORS.primaryLight,
+        borderWidth: 1.5,
+        borderColor: 'rgba(42, 187, 140, 0.2)',
         marginRight: 8,
     },
     activeCatChip: {
-        backgroundColor: LIGHT_COLORS.primary,
-        borderColor: LIGHT_COLORS.primary,
+        backgroundColor: COLORS.primary,
+        borderColor: COLORS.primary,
+        shadowColor: '#2ABB8C',
+        shadowOffset: { width: 0, height: 3 },
+        shadowOpacity: 0.25,
+        shadowRadius: 6,
+        elevation: 3,
     },
     catChipText: {
         fontSize: 12,
-        fontWeight: '600',
-        color: LIGHT_COLORS.primary,
+        fontWeight: '700',
+        color: COLORS.primary,
     },
     activeCatChipText: {
         color: '#FFFFFF',
@@ -693,7 +727,7 @@ const styles = StyleSheet.create({
         flex: 1,
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: LIGHT_COLORS.primaryLight,
+        backgroundColor: COLORS.primaryLight,
         borderWidth: 1,
         borderColor: 'rgba(42, 187, 140, 0.15)',
         borderRadius: 10,
@@ -703,12 +737,12 @@ const styles = StyleSheet.create({
     },
     datePickerBtnText: {
         fontSize: 12,
-        color: LIGHT_COLORS.primary,
+        color: COLORS.primary,
         fontWeight: '600',
     },
     dateSeparator: {
         marginHorizontal: 10,
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         fontSize: 12,
         fontWeight: 'bold',
     },
@@ -719,12 +753,12 @@ const styles = StyleSheet.create({
 
     // Table Card
     tableCard: {
-        backgroundColor: LIGHT_COLORS.card,
+        backgroundColor: COLORS.card,
         marginHorizontal: SPACING.md,
         borderRadius: 16,
         overflow: 'hidden',
         borderWidth: 1,
-        borderColor: LIGHT_COLORS.border,
+        borderColor: COLORS.border,
         elevation: 1,
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 2 },
@@ -733,10 +767,10 @@ const styles = StyleSheet.create({
     },
     tableHeaderRow: {
         flexDirection: 'row',
-        backgroundColor: LIGHT_COLORS.primaryLight,
-        borderBottomWidth: 1,
-        borderBottomColor: 'rgba(42, 187, 140, 0.15)',
-        paddingVertical: 12,
+        backgroundColor: COLORS.primaryLight,
+        borderBottomWidth: 2,
+        borderBottomColor: 'rgba(42, 187, 140, 0.2)',
+        paddingVertical: 14,
         paddingHorizontal: SPACING.md,
     },
     thWrap: {
@@ -744,11 +778,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     thText: {
-        color: LIGHT_COLORS.primary,
-        fontSize: 11,
-        fontWeight: 'bold',
+        color: COLORS.primary,
+        fontSize: 10,
+        fontWeight: '900',
         textTransform: 'uppercase',
-        letterSpacing: 0.5,
+        letterSpacing: 0.8,
     },
     tableLoadingWrap: {
         padding: 40,
@@ -758,7 +792,7 @@ const styles = StyleSheet.create({
     loadingText: {
         marginTop: 10,
         fontSize: 12,
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         fontWeight: '600',
     },
     emptyWrap: {
@@ -768,7 +802,7 @@ const styles = StyleSheet.create({
     },
     emptyText: {
         fontSize: 12,
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         fontStyle: 'italic',
         textAlign: 'center',
     },
@@ -778,17 +812,17 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
         paddingHorizontal: SPACING.md,
         borderBottomWidth: 1,
-        borderBottomColor: 'rgba(0,0,0,0.03)',
+        borderBottomColor: COLORS.rowBorder,
     },
     rowEven: {
-        backgroundColor: LIGHT_COLORS.card,
+        backgroundColor: COLORS.card,
     },
     rowOdd: {
-        backgroundColor: 'rgba(42, 187, 140, 0.02)',
+        backgroundColor: COLORS.rowOddBg,
     },
     tdText: {
         fontSize: 12,
-        color: LIGHT_COLORS.text,
+        color: COLORS.text,
         paddingRight: 4,
     },
     tdAmount: {
@@ -798,26 +832,26 @@ const styles = StyleSheet.create({
     },
     badge: {
         alignSelf: 'flex-start',
-        backgroundColor: LIGHT_COLORS.primaryLight,
+        backgroundColor: COLORS.primaryLight,
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 6,
     },
     badgeText: {
         fontSize: 10,
-        color: LIGHT_COLORS.primary,
+        color: COLORS.primary,
         fontWeight: '700',
     },
 
     // Pagination
     paginationCard: {
-        backgroundColor: LIGHT_COLORS.card,
+        backgroundColor: COLORS.card,
         margin: SPACING.md,
         borderRadius: 16,
         padding: SPACING.md,
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: LIGHT_COLORS.border,
+        borderColor: COLORS.border,
         elevation: 1,
         shadowColor: '#000000',
         shadowOffset: { width: 0, height: 2 },
@@ -827,7 +861,7 @@ const styles = StyleSheet.create({
     },
     pagInfoText: {
         fontSize: 12,
-        color: LIGHT_COLORS.textMuted,
+        color: COLORS.textMuted,
         marginBottom: 12,
     },
     pagButtonsRow: {
@@ -839,7 +873,7 @@ const styles = StyleSheet.create({
         width: 32,
         height: 32,
         borderRadius: 16,
-        backgroundColor: LIGHT_COLORS.primaryLight,
+        backgroundColor: COLORS.primaryLight,
         justifyContent: 'center',
         alignItems: 'center',
     },
@@ -854,11 +888,11 @@ const styles = StyleSheet.create({
         alignItems: 'center',
     },
     pagActiveNumBtn: {
-        backgroundColor: LIGHT_COLORS.primary,
+        backgroundColor: COLORS.primary,
     },
     pagNumText: {
         fontSize: 12,
-        color: LIGHT_COLORS.text,
+        color: COLORS.text,
         fontWeight: '600',
     },
     pagActiveNumText: {
