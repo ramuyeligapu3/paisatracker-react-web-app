@@ -5,7 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 
 
 
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -75,7 +75,8 @@ const Navigation = () => {
         headerStyle: { backgroundColor: COLORS.background, elevation: 0 },
         headerTitleStyle: { fontWeight: 'bold', color: COLORS.primary },
         headerTintColor: COLORS.primary,
-        animationEnabled: false, // Disable animations for instant toggling
+        animationEnabled: false,
+        cardStyle: { backgroundColor: COLORS.background },
       }}
     >
       {!user || requirePassword ? (
@@ -157,7 +158,19 @@ export default function App() {
           <NotificationProvider>
             <AppLockProvider>
               <AppLockGate>
-                <NavigationContainer key={darkMode ? 'dark' : 'light'}>
+                <NavigationContainer 
+                  key={darkMode ? 'dark' : 'light'}
+                  theme={darkMode ? {
+                    ...DarkTheme,
+                    colors: {
+                      ...DarkTheme.colors,
+                      background: '#1A1F1C',
+                      card: '#242B27',
+                      text: '#E1E8E4',
+                      border: '#323E37',
+                    }
+                  } : DefaultTheme}
+                >
                   <Navigation />
                 </NavigationContainer>
               </AppLockGate>

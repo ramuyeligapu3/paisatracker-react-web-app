@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { View, Text, StyleSheet, SafeAreaView, ScrollView, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import Svg, { Circle, Text as SvgText, G } from 'react-native-svg';
@@ -13,35 +13,32 @@ const COLORS = {
     get text() { return global.isDarkMode ? '#E1E8E4' : '#1E293B'; },
     get textMuted() { return global.isDarkMode ? '#8BA094' : '#64748B'; },
     get border() { return global.isDarkMode ? '#323E37' : '#E2E8F0'; },
-    primary: '#3B82F6',   // Sky Blue
-    primaryLight: '#EFF6FF',
-    primarySoft: '#DBEAFE',
+    primary: '#3B82F6',
+    get primaryLight() { return global.isDarkMode ? 'rgba(59,130,246,0.15)' : '#EFF6FF'; },
+    get primarySoft() { return global.isDarkMode ? 'rgba(59,130,246,0.12)' : '#DBEAFE'; },
     success: '#10B981',
-    successLight: '#ECFDF5',
+    get successLight() { return global.isDarkMode ? 'rgba(16,185,129,0.15)' : '#ECFDF5'; },
     warning: '#F59E0B',
-    warningLight: '#FFFBEB',
+    get warningLight() { return global.isDarkMode ? 'rgba(245,158,11,0.15)' : '#FFFBEB'; },
     danger: '#EF4444',
-    dangerLight: '#FEF2F2',
+    get dangerLight() { return global.isDarkMode ? 'rgba(239,68,68,0.15)' : '#FEF2F2'; },
     get heroCard() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
     get heroBorder() { return global.isDarkMode ? '#323E37' : '#E0EEFC'; }
 };
 const SPACING = { sm: 8, md: 16, lg: 20, xl: 24, xxl: 32 };
 
 const InsightsSkeleton = () => {
+    const s = useMemo(() => getStyles(), [global.isDarkMode]);
     return (
         <ScrollView style={{ flex: 1, padding: SPACING.md }} showsVerticalScrollIndicator={false}>
             {/* Health Score Card Skeleton */}
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 24, padding: 24, borderWidth: 1, borderColor: '#EFF6FF', marginBottom: 20, alignItems: 'center' }}>
+            <View style={[s.heroCard, { alignItems: 'center' }]}>
                 <Skeleton width={160} height={16} style={{ marginBottom: 20 }} />
-                
-                {/* SVG Circle Placeholder */}
                 <View style={{ justifyContent: 'center', alignItems: 'center', marginBottom: 20 }}>
                     <Skeleton width={140} height={140} borderRadius={70} />
                 </View>
-                
                 <Skeleton width="90%" height={14} style={{ marginBottom: 8 }} />
                 <Skeleton width="60%" height={14} style={{ marginBottom: 16 }} />
-                
                 <View style={{ flexDirection: 'row', gap: 10 }}>
                     <Skeleton width={100} height={28} borderRadius={14} />
                     <Skeleton width={120} height={28} borderRadius={14} />
@@ -55,7 +52,7 @@ const InsightsSkeleton = () => {
 
             {/* Smart Recommendations Cards */}
             {[1, 2, 3].map(i => (
-                <View key={i} style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 16, borderWidth: 1, borderColor: '#EFF6FF', marginBottom: 14, flexDirection: 'row', alignItems: 'flex-start' }}>
+                <View key={i} style={[s.card, { flexDirection: 'row', alignItems: 'flex-start' }]}>
                     <Skeleton width={36} height={36} borderRadius={18} style={{ marginRight: 12 }} />
                     <View style={{ flex: 1 }}>
                         <Skeleton width="40%" height={14} style={{ marginBottom: 8 }} />
@@ -70,6 +67,7 @@ const InsightsSkeleton = () => {
 
 const InsightsScreen = ({ navigation }) => {
     const { user } = useAuth();
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
     const [data, setData] = useState(null);
@@ -368,7 +366,7 @@ const InsightsScreen = ({ navigation }) => {
 };
 
 // Styles
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: { flex: 1, backgroundColor: COLORS.background },
     centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background },
 
@@ -409,7 +407,7 @@ const styles = StyleSheet.create({
 
     // Section Headers
     sectionHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: SPACING.md },
-    sectionTitle: { fontSize: 15, fontWeight: '700', color: '#0F172A', marginBottom: SPACING.sm },
+    sectionTitle: { fontSize: 15, fontWeight: '700', color: COLORS.text, marginBottom: SPACING.sm },
     poweredByText: { fontSize: 12, color: COLORS.textMuted, fontWeight: '500' },
 
     // Cards

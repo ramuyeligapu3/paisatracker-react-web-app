@@ -338,36 +338,7 @@ const WalletsScreen = ({ navigation }) => {
                         contentContainerStyle={styles.list}
                     />
                 )}
-                {/* Coming Soon Banner */}
-                <View style={{
-                    marginHorizontal: 20,
-                    marginTop: 8,
-                    marginBottom: 20,
-                    backgroundColor: global.isDarkMode ? 'rgba(124,58,237,0.15)' : '#F5F3FF',
-                    borderRadius: 20,
-                    padding: 20,
-                    borderWidth: 1,
-                    borderColor: global.isDarkMode ? 'rgba(124,58,237,0.3)' : '#DDD6FE',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 14,
-                }}>
-                    <View style={{
-                        width: 44, height: 44, borderRadius: 14,
-                        backgroundColor: global.isDarkMode ? 'rgba(124,58,237,0.25)' : '#EDE9FE',
-                        justifyContent: 'center', alignItems: 'center'
-                    }}>
-                        <Ionicons name="rocket-outline" size={22} color="#7C3AED" />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 13, fontWeight: '800', color: '#7C3AED', marginBottom: 2 }}>
-                            More Wallet Features Coming Soon
-                        </Text>
-                        <Text style={{ fontSize: 11, color: COLORS.textMuted, fontWeight: '500' }}>
-                            Advanced wallet analytics &amp; smart insights are on the way.
-                        </Text>
-                    </View>
-                </View>
+
             </ScrollView>
         </SafeAreaView>
     );

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, DeviceEventEmitter, Dimensions, TextInput, PermissionsAndroid, Platform, ActivityIndicator, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
@@ -51,10 +51,16 @@ const { width } = Dimensions.get('window');
 
 const COLORS = {
     primary: '#2ABB8C',
+    primaryLight: '#E6F8F0',
     get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get surface() { return global.isDarkMode ? '#2C3530' : '#F8FAFC'; },
+    get surfaceMid() { return global.isDarkMode ? '#323E37' : '#F1F5F9'; },
     get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
-    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#64748B'; },
+    get textSubtle() { return global.isDarkMode ? '#6B7F74' : '#475569'; },
     get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
+    get borderLight() { return global.isDarkMode ? '#2A3530' : '#E2E8F0'; },
 };
 
 // 📋 Predefined category and wallet options for dropdown menus
@@ -199,6 +205,7 @@ export const setGlobalSmsAlerts = (newAlerts) => {
 
 const SmsInboxScreen = ({ navigation }) => {
     const { user } = useAuth();
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     // ✅ Start with empty queue — only LIVE incoming messages will appear
     const [realAlertsList, setRealAlertsList] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -210,13 +217,6 @@ const SmsInboxScreen = ({ navigation }) => {
     const [showAccountSelector, setShowAccountSelector] = useState(false);
     const [syncModalVisible, setSyncModalVisible] = useState(false);
     const [clearModalVisible, setClearModalVisible] = useState(false);
-    const [liveDetectModalVisible, setLiveDetectModalVisible] = useState(false);
-    const [liveDetectDetails, setLiveDetectDetails] = useState({ title: '', body: '' });
-
-    const triggerLiveDetect = (title, body) => {
-        setLiveDetectDetails({ title, body });
-        setLiveDetectModalVisible(true);
-    };
 
     // Prompt the user to sync new messages
     const promptSync = () => {
@@ -344,10 +344,6 @@ const SmsInboxScreen = ({ navigation }) => {
                         setGlobalSmsAlerts(updated);
                         return updated;
                     });
-                    triggerLiveDetect(
-                        "🔔 Real-Time Alert Caught!",
-                        `Auto-parsed raw SMS from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your inbox below!`
-                    );
                 }
             });
             return () => {
@@ -382,10 +378,6 @@ const SmsInboxScreen = ({ navigation }) => {
                                 setGlobalSmsAlerts(updated);
                                 return updated;
                             });
-                            triggerLiveDetect(
-                                "🔔 Live SMS Detected in Clipboard!",
-                                `Auto-parsed transaction from ${parsed.bank} for ₹${parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically added to your inbox ledger list below!`
-                            );
                         }
                     }
                 }
@@ -406,11 +398,6 @@ const SmsInboxScreen = ({ navigation }) => {
                 setGlobalSmsAlerts(updated);
                 return updated;
             });
-
-            triggerLiveDetect(
-                "🔔 Live SMS Notification Detected!",
-                `Auto-parsed a new transactional alert from ${newLiveAlert.bank} for ₹${newLiveAlert.parsed.amount.toLocaleString('en-IN')}.\n\nIt has been automatically appended to your parsed message ledger below!`
-            );
         });
         return () => {
             subscription.remove();
@@ -498,10 +485,10 @@ const SmsInboxScreen = ({ navigation }) => {
     return (
         <View style={styles.container}>
             {/* Header */}
-            <SafeAreaView edges={['top']} style={{ backgroundColor: '#FFFFFF' }}>
+            <SafeAreaView edges={['top']} style={{ backgroundColor: COLORS.card }}>
                 <View style={styles.header}>
                     <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-                        <Ionicons name="arrow-back" size={22} color="#1E232C" />
+                        <Ionicons name="arrow-back" size={22} color={COLORS.text} />
                     </TouchableOpacity>
                     <Text style={styles.headerTitle}>SMS Smart Inbox</Text>
                     <View style={styles.badgeContainer}>
@@ -819,35 +806,12 @@ const SmsInboxScreen = ({ navigation }) => {
                 </View>
             </Modal>
 
-            {/* Live SMS Detected Modal */}
-            <Modal
-                visible={liveDetectModalVisible}
-                transparent={true}
-                animationType="fade"
-                onRequestClose={() => setLiveDetectModalVisible(false)}
-            >
-                <View style={styles.modalOverlay}>
-                    <View style={styles.modalContent}>
-                        <View style={[styles.modalIconBg, { backgroundColor: '#E6F8F0' }]}>
-                            <Feather name="bell" size={26} color="#2ABB8C" />
-                        </View>
-                        <Text style={styles.modalTitle}>{liveDetectDetails.title}</Text>
-                        <Text style={styles.modalText}>{liveDetectDetails.body}</Text>
-                        <TouchableOpacity
-                            style={[styles.modalConfirmBtn, { width: '100%', marginTop: 8 }]}
-                            onPress={() => setLiveDetectModalVisible(false)}
-                            activeOpacity={0.7}
-                        >
-                            <Text style={styles.modalConfirmText}>Awesome!</Text>
-                        </TouchableOpacity>
-                    </View>
-                </View>
-            </Modal>
+
         </View>
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
@@ -860,7 +824,7 @@ const styles = StyleSheet.create({
         padding: 24,
     },
     modalContent: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 28,
         padding: 24,
         width: '100%',
@@ -884,13 +848,13 @@ const styles = StyleSheet.create({
     modalTitle: {
         fontSize: 18,
         fontWeight: '800',
-        color: '#1E232C',
+        color: COLORS.text,
         marginBottom: 10,
         textAlign: 'center',
     },
     modalText: {
         fontSize: 13,
-        color: '#64748B',
+        color: COLORS.textMuted,
         lineHeight: 20,
         textAlign: 'center',
         marginBottom: 24,
@@ -905,14 +869,14 @@ const styles = StyleSheet.create({
         flex: 1,
         height: 46,
         borderRadius: 14,
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.surfaceMid,
         justifyContent: 'center',
         alignItems: 'center',
     },
     modalCancelText: {
         fontSize: 14,
         fontWeight: '700',
-        color: '#64748B',
+        color: COLORS.textMuted,
     },
     modalConfirmBtn: {
         flex: 1,
@@ -933,15 +897,15 @@ const styles = StyleSheet.create({
         paddingHorizontal: 20,
         paddingTop: 16,
         paddingBottom: 16,
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderBottomWidth: 1,
-        borderBottomColor: '#F1F5F9',
+        borderBottomColor: COLORS.border,
     },
     backBtn: {
         width: 40,
         height: 40,
         borderRadius: 12,
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.surface,
         justifyContent: 'center',
         alignItems: 'center',
         marginRight: 12,
@@ -949,7 +913,7 @@ const styles = StyleSheet.create({
     headerTitle: {
         fontSize: 17,
         fontWeight: '800',
-        color: '#1E232C',
+        color: COLORS.text,
     },
     badgeContainer: {
         backgroundColor: '#E6F8F0',
@@ -971,18 +935,18 @@ const styles = StyleSheet.create({
     sectionTitle: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#0F172A',
+        color: COLORS.text,
         marginBottom: 12,
         marginTop: 6,
         paddingLeft: 4,
     },
     emptyCard: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         padding: 24,
         alignItems: 'center',
         borderWidth: 1,
-        borderColor: '#E8ECF4',
+        borderColor: COLORS.border,
     },
     successIconBg: {
         width: 48,
@@ -996,23 +960,23 @@ const styles = StyleSheet.create({
     emptyCardTitle: {
         fontSize: 14,
         fontWeight: '800',
-        color: '#1E293B',
+        color: COLORS.text,
         marginBottom: 4,
     },
     emptyCardSubtitle: {
         fontSize: 11.5,
-        color: '#8391A1',
+        color: COLORS.textMuted,
         fontWeight: '500',
         textAlign: 'center',
         lineHeight: 16,
     },
     card: {
-        backgroundColor: '#FFFFFF',
+        backgroundColor: COLORS.card,
         borderRadius: 24,
         padding: 16,
         marginBottom: 14,
         borderWidth: 1,
-        borderColor: '#E8ECF4',
+        borderColor: COLORS.border,
         shadowColor: '#0F172A',
         shadowOffset: { width: 0, height: 4 },
         shadowOpacity: 0.02,
@@ -1026,7 +990,7 @@ const styles = StyleSheet.create({
         marginBottom: 10,
     },
     bankTag: {
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.surfaceMid,
         paddingHorizontal: 8,
         paddingVertical: 3,
         borderRadius: 8,
@@ -1034,7 +998,7 @@ const styles = StyleSheet.create({
     bankTagText: {
         fontSize: 9,
         fontWeight: '850',
-        color: '#475569',
+        color: COLORS.textSubtle,
     },
     timeHighlightText: {
         fontSize: 11,
@@ -1047,7 +1011,7 @@ const styles = StyleSheet.create({
     },
     smsBody: {
         fontSize: 12,
-        color: '#475569',
+        color: COLORS.textSubtle,
         lineHeight: 18,
         marginBottom: 12,
     },
@@ -1059,9 +1023,9 @@ const styles = StyleSheet.create({
     chip: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F8FAFC',
+        backgroundColor: COLORS.surface,
         borderWidth: 1,
-        borderColor: '#E2E8F0',
+        borderColor: COLORS.borderLight,
         paddingHorizontal: 10,
         paddingVertical: 5,
         borderRadius: 10,
@@ -1069,7 +1033,7 @@ const styles = StyleSheet.create({
     },
     chipText: {
         fontSize: 10.5,
-        color: '#475569',
+        color: COLORS.textSubtle,
         fontWeight: '600',
     },
     actionsRow: {
@@ -1081,7 +1045,7 @@ const styles = StyleSheet.create({
     dismissBtn: {
         flexDirection: 'row',
         alignItems: 'center',
-        backgroundColor: '#F1F5F9',
+        backgroundColor: COLORS.surfaceMid,
         paddingVertical: 8,
         paddingHorizontal: 12,
         borderRadius: 10,
@@ -1089,7 +1053,7 @@ const styles = StyleSheet.create({
     },
     dismissBtnText: {
         fontSize: 11,
-        color: '#64748B',
+        color: COLORS.textMuted,
         fontWeight: '700',
     },
     importedBadge: {

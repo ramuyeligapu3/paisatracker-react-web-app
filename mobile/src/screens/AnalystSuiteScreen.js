@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
     View,
     Text,
@@ -21,12 +21,13 @@ import Skeleton from '../components/Skeleton';
 const { width } = Dimensions.get('window');
 
 const AnalystSuiteSkeleton = () => {
+    const s = useMemo(() => getStyles(), [global.isDarkMode]);
     return (
         <ScrollView style={{ flex: 1, padding: SPACING.md }} showsVerticalScrollIndicator={false}>
             {/* Bento Grid Skeleton */}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 12 }}>
                 {[1, 2, 3, 4, 5, 6].map(i => (
-                    <View key={i} style={{ width: (width - 42) / 2, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#E8ECF4', flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
+                    <View key={i} style={[s.bentoCard, { flexDirection: 'row', alignItems: 'center' }]}>
                         <Skeleton width={36} height={36} borderRadius={18} style={{ marginRight: 10 }} />
                         <View style={{ flex: 1 }}>
                             <Skeleton width="50%" height={12} style={{ marginBottom: 6 }} />
@@ -37,18 +38,18 @@ const AnalystSuiteSkeleton = () => {
             </View>
 
             {/* Line Chart Panel Skeleton */}
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#E8ECF4', marginBottom: 16 }}>
+            <View style={s.panelCard}>
                 <Skeleton width="60%" height={18} style={{ marginBottom: 6 }} />
                 <Skeleton width="90%" height={12} style={{ marginBottom: 20 }} />
                 <Skeleton width="100%" height={140} borderRadius={12} />
             </View>
 
             {/* List Outflows Panel Skeleton */}
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 20, padding: 20, borderWidth: 1, borderColor: '#E8ECF4', marginBottom: 16 }}>
+            <View style={[s.panelCard, { marginBottom: 16 }]}>
                 <Skeleton width="50%" height={18} style={{ marginBottom: 6 }} />
                 <Skeleton width="85%" height={12} style={{ marginBottom: 16 }} />
                 {[1, 2, 3].map(i => (
-                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: i < 3 ? 1 : 0, borderBottomColor: 'rgba(0,0,0,0.03)' }}>
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: i < 3 ? 1 : 0, borderBottomColor: COLORS.border }}>
                         <Skeleton width={32} height={32} borderRadius={16} style={{ marginRight: 12 }} />
                         <View style={{ flex: 1 }}>
                             <Skeleton width="50%" height={14} style={{ marginBottom: 6 }} />
@@ -66,16 +67,16 @@ const AnalystSuiteSkeleton = () => {
 const COLORS = {
     primary: '#2ABB8C', // Brand Teal
     primaryDark: '#11221B', // Dark Green
-    primaryLight: '#E6F8F0', // Soft Green Tint
-    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; }, // Warm Eggshell
-    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; }, // Clean White Cards
-    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; }, // Dark slate text
-    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; }, // Muted subtitles
-    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; }, // Light border
-    success: '#83B692', // Theme Soft Green
-    danger: '#E27D60', // Theme Terracotta/Coral
-    warning: '#F3C969', // Theme Warm Yellow
-    accent: '#E88D67', // Theme Terracotta Accent
+    get primaryLight() { return global.isDarkMode ? 'rgba(42, 187, 140, 0.12)' : '#E6F8F0'; },
+    get background() { return global.isDarkMode ? '#1A1F1C' : '#F7F6F2'; },
+    get card() { return global.isDarkMode ? '#242B27' : '#FFFFFF'; },
+    get text() { return global.isDarkMode ? '#E1E8E4' : '#1E232C'; },
+    get textMuted() { return global.isDarkMode ? '#8BA094' : '#8391A1'; },
+    get border() { return global.isDarkMode ? '#323E37' : '#E8ECF4'; },
+    success: '#83B692',
+    danger: '#E27D60',
+    warning: '#F3C969',
+    accent: '#E88D67',
 };
 
 const CATEGORY_ICONS = {
@@ -103,6 +104,7 @@ const getCategoryIcon = (catName) => {
 
 const AnalystSuiteScreen = ({ navigation }) => {
     const { user } = useAuth();
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     
     // UI Navigation Tab
     const [activeTab, setActiveTab] = useState('Overview'); // 'Overview', 'Trends', 'Behavioral'
@@ -221,6 +223,7 @@ const AnalystSuiteScreen = ({ navigation }) => {
 // TAB 1: OVERVIEW COMPONENT (LIGHT THEME)
 // ==========================================
 const OverviewTab = ({ data }) => {
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     const { summary, wealthTrajectory, forecast, topExpenses, momentumAlerts, categoryDistribution, monthlyPerformance } = data;
 
     // SVG parameters for wealth trajectory line chart
@@ -560,6 +563,7 @@ const OverviewTab = ({ data }) => {
 // TAB 2: CATEGORY TRENDS COMPONENT (HEATMAP)
 // ==========================================
 const TrendsTab = ({ data }) => {
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     const { categoryTrends } = data;
 
     if (!categoryTrends || !categoryTrends.months || categoryTrends.months.length === 0) {
@@ -622,11 +626,11 @@ const TrendsTab = ({ data }) => {
 
                                     const bgColor = val > 0
                                         ? `rgba(225, 29, 72, ${0.1 + intensity * 0.7})`
-                                        : 'rgba(248, 250, 252, 0.5)';
+                                        : global.isDarkMode ? 'rgba(50, 62, 55, 0.5)' : 'rgba(248, 250, 252, 0.5)';
 
                                     const textColor = val > 0
-                                        ? (intensity > 0.5 ? '#FFFFFF' : '#1E232C')
-                                        : '#8391A1';
+                                        ? (intensity > 0.5 ? '#FFFFFF' : (global.isDarkMode ? '#E1E8E4' : '#1E232C'))
+                                        : COLORS.textMuted;
 
                                     return (
                                         <View key={m} style={[styles.heatmapTd, { backgroundColor: bgColor }]}>
@@ -637,7 +641,7 @@ const TrendsTab = ({ data }) => {
                                     );
                                 })}
 
-                                <View style={[styles.heatmapTd, { width: 75, backgroundColor: '#F9F8F6' }]}>
+                                <View style={[styles.heatmapTd, { width: 75, backgroundColor: global.isDarkMode ? 'rgba(50,62,55,0.6)' : '#F9F8F6' }]}>
                                     <Text style={[styles.heatmapValText, { fontWeight: '700', color: COLORS.text }]}>
                                         ₹{Math.round(avg)}
                                     </Text>
@@ -667,6 +671,7 @@ const TrendsTab = ({ data }) => {
 // TAB 3: BEHAVIORAL PROFILE COMPONENT
 // ==========================================
 const BehavioralTab = ({ data }) => {
+    const styles = useMemo(() => getStyles(), [global.isDarkMode]);
     const { behavior } = data;
 
     if (!behavior || behavior.length === 0) {
@@ -715,7 +720,7 @@ const BehavioralTab = ({ data }) => {
     );
 };
 
-const styles = StyleSheet.create({
+const getStyles = () => StyleSheet.create({
     container: {
         flex: 1,
         backgroundColor: COLORS.background,
