@@ -1,15 +1,17 @@
 // frontend/src/layout/Layout.jsx
 import React, { useState, useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import BottomNav from '../components/BottomNav';
 import Footer from '../components/Footer';
+import { FiMessageCircle } from 'react-icons/fi';
 import './Layout.css';
 
 const Layout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
   const navigate = useNavigate();
+  const location = useLocation();
 
   useEffect(() => {
     const handleResize = () => setWindowWidth(window.innerWidth);
@@ -28,6 +30,8 @@ const Layout = () => {
     }
   };
 
+  const isOnChatPage = location.pathname === '/ai-chat';
+
   return (
     <div className="container" style={{ paddingBottom: '80px' }}>
       <Navbar
@@ -40,6 +44,18 @@ const Layout = () => {
 
       <Footer />
       <BottomNav />
+
+      {/* Floating AI Chat Button */}
+      {!isOnChatPage && (
+        <div
+          className="floating-chat-fab"
+          onClick={() => navigate('/ai-chat')}
+          title="Chat with Paisa AI"
+        >
+          <FiMessageCircle size={24} />
+          <span className="fab-pulse" />
+        </div>
+      )}
     </div>
   );
 };
