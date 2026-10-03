@@ -5,6 +5,7 @@ import AuthPage from './pages/auth/AuthPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import TransactionPage from './pages/transactions/TransactionPage';
 import Layout from './layout/Layout';
+import AdminLayout from './layout/AdminLayout';
 import DashboardPage from './pages/DashboardPage';
 import StatsPage from './pages/StatsPage';
 import AdminDashboard from './pages/admin/AdminDashboard';
@@ -21,6 +22,8 @@ import AdminRoute from './components/AdminRoute';
 import { useAuth } from './context/AuthContext';
 import SplashLoader from './components/SplashLoader';
 
+import PricingPlansPage from './pages/PricingPlansPage';
+
 const App = () => {
   const { user } = useAuth();
   const [showSplash, setShowSplash] = useState(true);
@@ -33,9 +36,21 @@ const App = () => {
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedRoute />}>
+          <Route element={<AdminRoute />}>
+            <Route element={<AdminLayout />}>
+              <Route path="admin" element={<AdminDashboard />} />
+              <Route path="admin/users" element={<AdminDashboard />} />
+              <Route path="admin/plans" element={<AdminDashboard />} />
+              <Route path="admin/integrations" element={<AdminDashboard />} />
+              <Route path="admin/apk" element={<AdminDashboard />} />
+              <Route path="admin/broadcast" element={<AdminDashboard />} />
+            </Route>
+          </Route>
+
           <Route path="/" element={<Layout />}>
             <Route index element={<DashboardPage />} />
             <Route path="stats" element={<StatsPage />} />
+            <Route path="plans" element={<PricingPlansPage />} />
             <Route path="transactions" element={<TransactionPage />} />
             <Route path="budget" element={<BudgetPage />} />
             <Route path="insights" element={<InsightsPage />} />
@@ -45,10 +60,6 @@ const App = () => {
             <Route path="ai-chat" element={<AiChatPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="logout" element={<LogoutPage />} />
-
-            <Route element={<AdminRoute />}>
-              <Route path="admin" element={<AdminDashboard />} />
-            </Route>
           </Route>
         </Route>
       </Routes>

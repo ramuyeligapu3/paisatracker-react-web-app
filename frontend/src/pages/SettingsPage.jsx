@@ -8,6 +8,7 @@ import {
   MdSettings,
   MdEmail,
   MdChevronRight,
+  MdAdminPanelSettings,
 } from "react-icons/md";
 import Toast from "../components/Toast";
 import { getProfile, updateProfile, changePassword } from "../apis/profileApi";
@@ -25,11 +26,12 @@ const TABS = [
   { id: "profile", label: "Profile", icon: MdPerson },
   { id: "password", label: "Change Password", icon: MdLock },
   { id: "preferences", label: "Preferences", icon: MdTune },
+  { id: "plans", label: "Membership Plans", icon: MdAdminPanelSettings },
   { id: "logout", label: "Logout", icon: MdLogout, danger: true },
 ];
 
 const SettingsPage = () => {
-  const { logout } = useAuth();
+  const { role, logout } = useAuth();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState("profile");
@@ -131,6 +133,17 @@ const SettingsPage = () => {
 
           {/* Tabs */}
           <nav className="sp-tabs">
+            {role === 'super_admin' && (
+              <button
+                className="sp-tab"
+                style={{ background: 'rgba(42, 187, 140, 0.1)', color: 'var(--primary-color)', fontWeight: 700 }}
+                onClick={() => navigate('/admin')}
+              >
+                <MdAdminPanelSettings size={20} />
+                <span>Super Admin Console</span>
+                <MdChevronRight size={18} className="sp-tab-arrow" />
+              </button>
+            )}
             {TABS.map(tab => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -249,6 +262,22 @@ const SettingsPage = () => {
               </div>
               <button className="sp-save-btn" onClick={handleSave} disabled={saving} style={{ marginTop: "1.5rem" }}>
                 {saving ? "Saving…" : "Save preferences"}
+              </button>
+            </div>
+          )}
+
+          {/* ── MEMBERSHIP PLANS TAB ───────────────────── */}
+          {activeTab === "plans" && !logoutConfirm && (
+            <div className="sp-panel sp-anim">
+              <div className="sp-panel-head">
+                <MdAdminPanelSettings size={24} />
+                <h3>Membership Plans & Subscriptions</h3>
+              </div>
+              <p style={{ color: "var(--text-muted)", margin: "0.5rem 0 1.5rem 0" }}>
+                Upgrade your tier to unlock advanced AI financial advice, automatic report generators, and custom alerts.
+              </p>
+              <button className="sp-save-btn" onClick={() => navigate("/plans")}>
+                View All Plans & Upgrade →
               </button>
             </div>
           )}

@@ -1,0 +1,189 @@
+/* frontend/src/pages/PricingPlansPage.css */
+
+.pricing-page-pane {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 2rem 1.5rem;
+}
+
+.pricing-header {
+    text-align: center;
+    margin-bottom: 3rem;
+}
+
+.badge-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(42, 187, 140, 0.1);
+    color: var(--primary-color);
+    padding: 0.4rem 1rem;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+}
+
+.pricing-header h1 {
+    font-size: 2.2rem;
+    font-weight: 800;
+    margin: 0 0 0.5rem 0;
+    color: var(--text-color);
+    letter-spacing: -0.5px;
+}
+
+.pricing-header p {
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+.plans-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 2rem;
+    align-items: stretch;
+}
+
+.user-plan-card {
+    background: var(--card-color);
+    border: 1.5px solid var(--border-color);
+    border-radius: 24px;
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: relative;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.user-plan-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.08);
+}
+
+.user-plan-card.popular {
+    border-color: var(--primary-color);
+    box-shadow: 0 10px 30px rgba(42, 187, 140, 0.15);
+}
+
+.popular-tag {
+    position: absolute;
+    top: -14px;
+    right: 24px;
+    background: var(--primary-color);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 800;
+    padding: 0.35rem 0.85rem;
+    border-radius: 12px;
+    letter-spacing: 0.5px;
+}
+
+.plan-title-box {
+    margin-bottom: 1.25rem;
+}
+
+.plan-title-box h3 {
+    margin: 0 0 0.35rem 0;
+    font-size: 1.3rem;
+    font-weight: 800;
+}
+
+.billing-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    background: var(--background-color);
+    padding: 0.2rem 0.6rem;
+    border-radius: 6px;
+}
+
+.plan-price-box {
+    display: flex;
+    align-items: baseline;
+    margin-bottom: 1.75rem;
+}
+
+.currency-symbol {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: var(--primary-color);
+}
+
+.price-amount {
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: var(--text-color);
+    line-height: 1;
+}
+
+.price-cycle {
+    font-size: 0.9rem;
+    color: var(--text-muted);
+    margin-left: 4px;
+}
+
+.features-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    margin-bottom: 2rem;
+    flex: 1;
+}
+
+.feature-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.95rem;
+    color: var(--text-color);
+}
+
+.feature-item.muted {
+    color: var(--text-muted);
+}
+
+.buy-plan-btn {
+    width: 100%;
+    padding: 0.9rem;
+    border-radius: 14px;
+    font-weight: 800;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s ease;
+}
+
+.buy-plan-btn.primary {
+    background: var(--primary-color);
+    color: white;
+    box-shadow: 0 4px 14px rgba(42, 187, 140, 0.3);
+}
+
+.buy-plan-btn.primary:hover {
+    background: var(--primary-hover);
+}
+
+.buy-plan-btn.secondary {
+    background: var(--background-color);
+    border: 1.5px solid var(--border-color);
+    color: var(--text-color);
+}
+
+.buy-plan-btn.secondary:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+}
+
+.empty-plans-box {
+    grid-column: 1 / -1;
+    text-align: center;
+    padding: 4rem 1.5rem;
+    background: var(--card-color);
+    border-radius: 20px;
+    border: 1px dashed var(--border-color);
+}

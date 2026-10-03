@@ -11,7 +11,40 @@ class SendPushRequest(BaseModel):
     title: str
     body: str
 
+class SetupSuperAdminRequest(BaseModel):
+    secretKey: str
+    email: str
+    password: str
+    displayName: str = "Super Admin"
+
 admin_router = APIRouter()
+
+@admin_router.post("/setup")
+async def create_super_admin(payload: SetupSuperAdminRequest):
+    """Initial one-time endpoint to bootstrap/create a Super Admin account."""
+    from backend.app.core.config import settings
+    from backend.app.core.security import AppException
+    from backend.app.common.utils import hash_password
+
+    if payload.secretKey != settings.SUPER_ADMIN_INIT_KEY:
+        raise AppException(message="Invalid secret key for Super Admin setup", status_code=403)
+
+    existing = await UserModel.find_one(UserModel.email == payload.email)
+    if existing:
+        existing.role = "super_admin"
+        existing.password_hash = hash_password(payload.password)
+        await existing.save()
+        return response(success=True, data={"userId": str(existing.id), "role": existing.role}, message="Existing user upgraded to Super Admin")
+
+    hashed = hash_password(payload.password)
+    new_admin = UserModel(
+        email=payload.email,
+        password_hash=hashed,
+        display_name=payload.displayName,
+        role="super_admin"
+    )
+    await new_admin.insert()
+    return response(success=True, data={"userId": str(new_admin.id), "role": new_admin.role}, message="Super Admin created successfully")
 
 def get_admin_service():
     return AdminService(AdminRepository())
@@ -42,9 +75,9 @@ async def promote_to_admin(
     admin: UserModel = Depends(get_current_admin),
     service: AdminService = Depends(get_admin_service)
 ):
-    """Promotes a user to admin."""
+    """Promotes a user to super_admin."""
     email = await service.promote_user(user_id)
-    return response(success=True, message=f"User {email} promoted to admin")
+    return response(success=True, message=f"User {email} promoted to super_admin")
 
 @admin_router.post("/demote/{user_id}")
 async def demote_to_user(
@@ -52,7 +85,7 @@ async def demote_to_user(
     admin: UserModel = Depends(get_current_admin),
     service: AdminService = Depends(get_admin_service)
     ):
-    """Demotes an admin to regular user."""
+    """Demotes a super_admin to regular user."""
     email = await service.demote_user(user_id)
     return response(success=True, message=f"User {email} demoted to regular user")
 
@@ -131,4 +164,142 @@ async def upload_apk(
     await settings_doc.save()
     
     return response(success=True, data={"apkUrl": apk_url}, message="APK uploaded and URL updated successfully")
+
+
+class UpdateIntegrationRequest(BaseModel):
+    provider: str
+    enabled: bool = False
+    environment: str = "sandbox"
+    credentials: dict = {}
+
+
+@admin_router.get("/integrations")
+async def get_integrations(admin: UserModel = Depends(get_current_admin)):
+    """Returns configuration status for third-party integrations persisted in database."""
+    from backend.app.models.models import IntegrationSettingsModel
+    configs = await IntegrationSettingsModel.find_all().to_list()
+    
+    result = [
+        {
+            "provider": c.provider, 
+            "enabled": c.enabled, 
+            "environment": c.environment, 
+            "credentials": c.credentials
+        } 
+        for c in configs
+    ]
+    return response(success=True, data=result, message="Integrations fetched successfully")
+
+
+@admin_router.post("/integrations")
+async def update_integration(
+    payload: UpdateIntegrationRequest,
+    admin: UserModel = Depends(get_current_admin)
+):
+    """Creates or updates a third-party integration API keys, mode, and state."""
+    from backend.app.models.models import IntegrationSettingsModel
+    provider_key = payload.provider.strip().lower()
+    doc = await IntegrationSettingsModel.find_one(IntegrationSettingsModel.provider == provider_key)
+    if not doc:
+        doc = IntegrationSettingsModel(
+            provider=provider_key,
+            enabled=payload.enabled,
+            environment=payload.environment,
+            credentials=payload.credentials
+        )
+    else:
+        doc.enabled = payload.enabled
+        doc.environment = payload.environment
+        doc.credentials = payload.credentials
+        
+    await doc.save()
+    return response(success=True, data={"provider": doc.provider, "enabled": doc.enabled, "environment": doc.environment}, message=f"{provider_key.upper()} integration settings saved successfully")
+
+
+@admin_router.delete("/integrations/{provider}")
+async def delete_integration(
+    provider: str,
+    admin: UserModel = Depends(get_current_admin)
+):
+    """Deletes/Removes a third-party integration provider configuration."""
+    from backend.app.models.models import IntegrationSettingsModel
+    provider_key = provider.strip().lower()
+    doc = await IntegrationSettingsModel.find_one(IntegrationSettingsModel.provider == provider_key)
+    if doc:
+        await doc.delete()
+    return response(success=True, message=f"Integration provider {provider_key.upper()} removed successfully")
+
+
+# ── Subscription Plans Management Endpoints ─────────────────────────────────
+
+class PlanRequest(BaseModel):
+    plan_id: str
+    name: str
+    price: float
+    billing_cycle: str = "monthly"
+    features: list[str] = []
+    is_active: bool = True
+
+
+@admin_router.get("/plans")
+async def get_plans(admin: UserModel = Depends(get_current_admin)):
+    """Returns all subscription plans from database."""
+    from backend.app.models.models import PlanModel
+    plans = await PlanModel.find_all().to_list()
+    result = [
+        {
+            "plan_id": p.plan_id,
+            "name": p.name,
+            "price": p.price,
+            "billing_cycle": p.billing_cycle,
+            "features": p.features,
+            "is_active": p.is_active,
+            "created_at": p.created_at
+        }
+        for p in plans
+    ]
+    return response(success=True, data=result, message="Subscription plans fetched successfully")
+
+
+@admin_router.post("/plans")
+async def create_or_update_plan(
+    payload: PlanRequest,
+    admin: UserModel = Depends(get_current_admin)
+):
+    """Creates or updates a subscription plan."""
+    from backend.app.models.models import PlanModel
+    clean_plan_id = payload.plan_id.strip().lower().replace(" ", "_")
+    doc = await PlanModel.find_one(PlanModel.plan_id == clean_plan_id)
+    if not doc:
+        doc = PlanModel(
+            plan_id=clean_plan_id,
+            name=payload.name.strip(),
+            price=payload.price,
+            billing_cycle=payload.billing_cycle,
+            features=payload.features,
+            is_active=payload.is_active
+        )
+    else:
+        doc.name = payload.name.strip()
+        doc.price = payload.price
+        doc.billing_cycle = payload.billing_cycle
+        doc.features = payload.features
+        doc.is_active = payload.is_active
+
+    await doc.save()
+    return response(success=True, data={"plan_id": doc.plan_id, "name": doc.name, "price": doc.price}, message=f"Plan '{doc.name}' saved successfully")
+
+
+@admin_router.delete("/plans/{plan_id}")
+async def delete_plan(
+    plan_id: str,
+    admin: UserModel = Depends(get_current_admin)
+):
+    """Deletes a subscription plan."""
+    from backend.app.models.models import PlanModel
+    clean_plan_id = plan_id.strip().lower()
+    doc = await PlanModel.find_one(PlanModel.plan_id == clean_plan_id)
+    if doc:
+        await doc.delete()
+    return response(success=True, message=f"Subscription plan '{clean_plan_id}' deleted successfully")
 

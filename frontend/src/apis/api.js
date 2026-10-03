@@ -2,8 +2,12 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { getAccessToken, setAccessToken, clearAuthData } from '../utils/authUtils';
 import { notifyApiLoading } from '../utils/apiLoading';
-// export const BASE_URL = 'http://localhost:8000';
-export const BASE_URL = 'https://paisaatracker.onrender.com';
+const isLocal = typeof window !== 'undefined' && 
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+export const BASE_URL = isLocal 
+  ? 'http://localhost:8000' 
+  : 'https://paisaatracker.onrender.com';
 
 const api = axios.create({
   baseURL: BASE_URL,

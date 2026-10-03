@@ -73,13 +73,16 @@ os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
+from backend.app.modules.payments.router import router as payment_router
+
 # === Routers ===
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
+app.include_router(payment_router, prefix="/api", tags=["payments"])
 app.include_router(transaction_router, prefix="/api", tags=["transactions"], dependencies=[Depends(get_current_user)])
 app.include_router(budget_router, prefix="/api", tags=["budgets"], dependencies=[Depends(get_current_user)])
 app.include_router(goal_router, prefix="/api", tags=["goals"], dependencies=[Depends(get_current_user)])
 app.include_router(recurring_router, prefix="/api", tags=["recurring"], dependencies=[Depends(get_current_user)])
-app.include_router(admin_router, prefix="/admin", tags=["admin"], dependencies=[Depends(get_current_admin)])
+app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(notification_router, prefix="/api/notifications", tags=["notifications"], dependencies=[Depends(get_current_user)])
 app.include_router(ai_router, prefix="/api", tags=["ai"], dependencies=[Depends(get_current_user)])
 
@@ -94,6 +97,6 @@ async def app_exception_handler(request: Request, exc: AppException):
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    # print("Full Traceback:\n", traceback.format_exc())
-    return ORJSONResponse(status_code=500, content={"success": False, "data": None, "message": "Internal Server Error"})
+    print("Full Traceback:\n", traceback.format_exc())
+    return ORJSONResponse(status_code=500, content={"success": False, "data": None, "message": str(exc) or "Internal Server Error"})
 

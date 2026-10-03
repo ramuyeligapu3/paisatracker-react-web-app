@@ -200,3 +200,45 @@ async def get_apk_url():
     settings_doc = await AppSettingsModel.find_one(AppSettingsModel.key == "global")
     apk_url = settings_doc.apk_url if (settings_doc and settings_doc.apk_url) else "https://expo.dev"
     return ORJSONResponse(status_code=200, content={"success": True, "apk_url": apk_url})
+
+
+@auth_router.get("/me")
+async def get_me(current_user_id: str = Depends(get_current_user)):
+    from backend.app.models.models import UserModel
+    from beanie import PydanticObjectId
+    try:
+        user = await UserModel.get(PydanticObjectId(current_user_id))
+    except Exception:
+        user = await UserModel.find_one(UserModel.id == current_user_id)
+        
+    if not user:
+        raise AppException(message="User not found", status_code=404)
+    
+    return ORJSONResponse(
+        status_code=200,
+        content=response(True, {
+            "userId": str(user.id),
+            "email": user.email,
+            "displayName": user.display_name,
+            "role": user.role or "user"
+        }, "User profile fetched successfully")
+    )
+
+
+@auth_router.get("/public-plans")
+async def get_public_plans():
+    """Returns active subscription plans for user view."""
+    from backend.app.models.models import PlanModel
+    plans = await PlanModel.find(PlanModel.is_active == True).to_list()
+    result = [
+        {
+            "plan_id": p.plan_id,
+            "name": p.name,
+            "price": p.price,
+            "billing_cycle": p.billing_cycle,
+            "features": p.features,
+            "is_active": p.is_active
+        }
+        for p in plans
+    ]
+    return response(success=True, data=result, message="Public plans fetched successfully")

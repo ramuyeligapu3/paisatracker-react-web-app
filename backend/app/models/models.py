@@ -18,8 +18,9 @@ class UserModel(Document):
     display_name: Optional[str] = None
     currency: Optional[str] = "INR"
     email_digest: Optional[bool] = True
-    role: str = "user"  # "user" or "admin"
+    role: str = "user"  # "user" or "admin" or "super_admin"
     fcm_tokens: Optional[list[str]] = []
+    created_at: datetime = Field(default_factory=datetime.utcnow)
 
     class Settings:
         name = "users"
@@ -136,6 +137,86 @@ class AIInsightsCacheModel(Document):
         ]
 
 
+class IntegrationSettingsModel(Document):
+    provider: str  # "payu", "razorpay", "stripe", "twilio", "openai"
+    enabled: bool = False
+    environment: str = "sandbox"  # "sandbox" or "live"
+    credentials: dict = {}
+
+    class Settings:
+        name = "integration_settings"
+        indexes = [
+            IndexModel([("provider", ASCENDING)], unique=True)
+        ]
+
+
+class PlanModel(Document):
+    plan_id: str  # "free", "starter", "pro", "enterprise"
+    name: str
+    price: float
+    billing_cycle: str = "monthly"  # "monthly", "yearly", "lifetime"
+    features: list[str] = []
+    is_active: bool = True
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "subscription_plans"
+        indexes = [
+            IndexModel([("plan_id", ASCENDING)], unique=True)
+        ]
+
+
+class PaymentRecordModel(Document):
+    payment_id: str  # Unique internal payment ID
+    order_id: str
+    customer_id: str
+    gateway: str  # e.g. "payu", "razorpay", "stripe"
+    integration_id: Optional[str] = None  # Reference to IntegrationSettingsModel _id
+    provider_payment_id: Optional[str] = None
+    amount: float
+    currency: str = "INR"
+    payment_method: str = "upi"
+    status: str = "created"  # PaymentStatus enum string
+    failure_code: Optional[str] = None
+    failure_message: Optional[str] = None
+    idempotency_key: Optional[str] = None
+    raw_gateway_data: Optional[dict] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+    expires_at: Optional[datetime] = None
+
+    class Settings:
+        name = "payments"
+        indexes = [
+            IndexModel([("payment_id", ASCENDING)], unique=True),
+            IndexModel([("idempotency_key", ASCENDING)], unique=True),
+            IndexModel([("order_id", ASCENDING)]),
+            IndexModel([("customer_id", ASCENDING)]),
+            IndexModel([("gateway", ASCENDING)]),
+            IndexModel([("status", ASCENDING)]),
+        ]
+
+
+class PaymentEventRecordModel(Document):
+    payment_id: str
+    gateway: str
+    provider_event_id: Optional[str] = None
+    event_type: str
+    event_status: str
+    payload: dict
+    signature_valid: bool = True
+    processed: bool = False
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "payment_events"
+        indexes = [
+            IndexModel([("payment_id", ASCENDING)]),
+            IndexModel([("gateway", ASCENDING)]),
+            IndexModel([("provider_event_id", ASCENDING)]),
+        ]
+
+
 # ✅ Register Beanie models
 document_models = [
     UserModel,
@@ -146,4 +227,8 @@ document_models = [
     NotificationModel,
     AppSettingsModel,
     AIInsightsCacheModel,
+    IntegrationSettingsModel,
+    PlanModel,
+    PaymentRecordModel,
+    PaymentEventRecordModel,
 ]

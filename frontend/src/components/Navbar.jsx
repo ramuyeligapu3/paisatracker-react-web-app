@@ -3,11 +3,14 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { getProfile } from '../apis/profileApi';
 import { FiBell } from 'react-icons/fi';
+import { MdAdminPanelSettings } from 'react-icons/md';
+import { useAuth } from '../context/AuthContext';
 import api from '../apis/api';
 import './Navbar.css';
 
 const Navbar = ({ handleMenuClick }) => {
   const { isDark, toggleTheme } = useTheme();
+  const { role } = useAuth();
   const [profileInitial, setProfileInitial] = useState('U');
   const [unreadCount, setUnreadCount] = useState(0);
   const location = useLocation();
@@ -56,6 +59,33 @@ const Navbar = ({ handleMenuClick }) => {
         </div>
 
         <div className="nav-profile-right">
+          {/* Super Admin Access Button */}
+          {(role === 'super_admin' || role === 'admin' || localStorage.getItem('userRole') === 'super_admin') && (
+            <button
+              className="navbar-admin-btn"
+              onClick={() => navigate('/admin')}
+              title="Super Admin Portal"
+              style={{
+                background: 'linear-gradient(135deg, #06402B, #2ABB8C)',
+                color: 'white',
+                border: 'none',
+                padding: '0.45rem 0.9rem',
+                borderRadius: '20px',
+                fontWeight: '700',
+                fontSize: '0.82rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '5px',
+                cursor: 'pointer',
+                marginRight: '8px',
+                boxShadow: '0 2px 8px rgba(42, 187, 140, 0.3)'
+              }}
+            >
+              <MdAdminPanelSettings size={18} />
+              <span>Admin Portal</span>
+            </button>
+          )}
+
           {/* Notification Bell */}
           <div
             className={`navbar-icon-btn ${location.pathname === '/notifications' ? 'active' : ''}`}

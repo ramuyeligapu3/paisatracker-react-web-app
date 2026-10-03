@@ -63,6 +63,6 @@ async def get_current_user(token: str = Depends(oauth2_scheme)):
 async def get_current_admin(user_id: str = Depends(get_current_user)):
     from backend.app.models.models import UserModel
     user = await UserModel.get(user_id)
-    if not user or user.role != "admin":
-        raise AppException(message="Admin privileges required", status_code=403)
+    if not user or user.role != "super_admin":
+        raise AppException(message="Super Admin privileges required", status_code=403)
     return user

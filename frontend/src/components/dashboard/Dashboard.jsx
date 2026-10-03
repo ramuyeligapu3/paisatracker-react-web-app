@@ -10,8 +10,6 @@ import TipsCard from "./TipsCard";
 import BudgetsCard from "./BudgetsCard";
 import GoalsCard from "./GoalsCard";
 import RecurringCard from "./RecurringCard";
-import AdminDashboard from "../../pages/admin/AdminDashboard";
-import { useAuth } from "../../context/AuthContext";
 import Toast from "../../components/Toast";
 import { BASE_URL } from "../../apis/api";
 import { getMonthlySummary, getCategoryDistribution, getDailySpendingAnalytics } from "../../apis/dashboardApi";
@@ -22,8 +20,7 @@ import "./Dashboard.css";
 const Dashboard = () => {
   const navigate = useNavigate();
 
-  const { role } = useAuth();
-  const [activeTab, setActiveTab] = useState("dashboard"); // "dashboard" or "admin"
+
 
   const [summary, setSummary] = useState(null);
   const [categoryData, setCategoryData] = useState([]);
@@ -176,30 +173,9 @@ const Dashboard = () => {
           <p className="greeting-text">{getGreeting()},</p>
           <h1 className="user-name-text">Explorer 👋</h1>
         </div>
-        <div className="dashboard-nav-container">
-          {role === 'admin' && (
-            <div className="nav-headings-group">
-              <h1
-                className={`nav-heading-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-                onClick={() => setActiveTab('dashboard')}
-              >
-                Dashboard
-              </h1>
-              <h1
-                className={`nav-heading-item ${activeTab === 'admin' ? 'active' : ''}`}
-                onClick={() => setActiveTab('admin')}
-              >
-                Admin
-              </h1>
-            </div>
-          )}
-        </div>
       </div>
 
-      {activeTab === 'admin' && role === 'admin' ? (
-        <AdminDashboard />
-      ) : (
-        <div className="dashboard-container">
+      <div className="dashboard-container">
           <Stats
             summary={summary}
             currency={currency}
@@ -221,7 +197,6 @@ const Dashboard = () => {
             <Charts data={categoryData} dailyData={dailySpending} summary={summary} loading={false} />
           </div>
         </div>
-      )}
 
       {/* ✅ Toast */}
       <Toast show={toast.show} message={toast.message} type={toast.type} />
