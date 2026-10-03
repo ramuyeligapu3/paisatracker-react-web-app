@@ -18,4 +18,6 @@ app.mount("/assets", StaticFiles(directory=os.path.join(frontend_path, "assets")
 @app.get("/{full_path:path}")
 async def serve_react_app(full_path: str):
     index_path = os.path.join(frontend_path, "index.html")
-    return FileResponse(index_path)
+    if os.path.exists(index_path):
+        return FileResponse(index_path)
+    return {"message": "PaisaTracker API is running"}

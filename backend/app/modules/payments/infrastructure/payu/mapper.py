@@ -50,7 +50,8 @@ class PayUMapper:
 
     @staticmethod
     def map_verification_response(
-        raw_response: Dict[str, Any]
+        raw_response: Dict[str, Any],
+        payment_id: str = ""
     ) -> PaymentVerificationResult:
         # Extract transaction status from verify API response
         txns = raw_response.get("transaction_details", {})
@@ -58,11 +59,12 @@ class PayUMapper:
         
         status_str = txn_data.get("status") or raw_response.get("status") or "failed"
         domain_status = PayUMapper.map_status(status_str)
+        amount_val = float(txn_data.get("transaction_amount") or txn_data.get("amt") or 0.0)
         
         return PaymentVerificationResult(
+            payment_id=payment_id or str(txn_data.get("txnid") or ""),
             provider_payment_id=str(txn_data.get("mihpayid") or txn_data.get("payuid") or ""),
             status=domain_status,
-            error_code=txn_data.get("error_code"),
-            error_message=txn_data.get("error_Message") or txn_data.get("field9"),
+            amount=amount_val,
             raw_response=raw_response
         )

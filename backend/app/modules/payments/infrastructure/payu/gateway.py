@@ -68,14 +68,8 @@ class PayUGateway(PaymentGateway):
             "phone": request.customer_phone or "9999999999",
             "surl": request.return_url,
             "furl": request.return_url,
-            "hash": hash_val,
-            "service_provider": "payu_paisa"
+            "hash": hash_val
         }
-
-        # Add UPI specific parameters per official PayU docs
-        if request.payment_method == PaymentMethod.UPI:
-            payu_payload["pg"] = "UPI"
-            payu_payload["bankcode"] = "UPI"
 
         # Send request / get checkout config
         init_data = await self.client.initiate_payment(payu_payload)
@@ -91,7 +85,7 @@ class PayUGateway(PaymentGateway):
             var1=request.payment_id
         )
         raw_res = await self.client.verify_payment(request.payment_id, verify_hash)
-        return PayUMapper.map_verification_response(raw_res)
+        return PayUMapper.map_verification_response(raw_res, payment_id=request.payment_id)
 
     async def process_webhook(
         self,
@@ -142,13 +136,14 @@ class PayUGateway(PaymentGateway):
         self,
         request: RefundRequest
     ) -> RefundResult:
+        target_payu_id = request.provider_payment_id or request.payment_id
         refund_hash = self.hash_service.generate_command_hash(
             command="cancel_refund_transaction",
-            var1=request.payment_id
+            var1=target_payu_id
         )
         amount_str = f"{float(request.amount):.2f}"
         res = await self.client.initiate_refund(
-            txnid=request.payment_id,
+            txnid=target_payu_id,
             amount=amount_str,
             hash_value=refund_hash
         )

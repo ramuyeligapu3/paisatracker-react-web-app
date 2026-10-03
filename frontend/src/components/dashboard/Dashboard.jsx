@@ -90,12 +90,17 @@ const Dashboard = () => {
     fetchDailySpending();
   }, [selectedMonth, selectedYear]);
 
-  // Fetch profile for currency
+  const [userPlanName, setUserPlanName] = useState("Free Plan");
+
+  // Fetch profile for currency & plan
   useEffect(() => {
     const fetchProfile = async () => {
       try {
         const res = await getProfile();
-        if (res.success && res.data?.currency) setCurrency(res.data.currency);
+        if (res.success && res.data) {
+          if (res.data.currency) setCurrency(res.data.currency);
+          if (res.data.plan_name) setUserPlanName(res.data.plan_name);
+        }
       } catch {
         // keep default INR
       }
@@ -168,10 +173,55 @@ const Dashboard = () => {
 
   return (
     <div className="dashboard-page-wrapper">
-      <div className="dashboard-header-premium">
+      <div className="dashboard-header-premium" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div className="greeting-section">
           <p className="greeting-text">{getGreeting()},</p>
           <h1 className="user-name-text">Explorer 👋</h1>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div 
+            onClick={() => navigate('/plans')}
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: userPlanName.toLowerCase().includes('free') ? 'rgba(255, 255, 255, 0.05)' : 'rgba(16, 185, 129, 0.12)',
+              border: `1px solid ${userPlanName.toLowerCase().includes('free') ? 'rgba(255, 255, 255, 0.15)' : '#10b981'}`,
+              color: userPlanName.toLowerCase().includes('free') ? 'var(--text-muted)' : '#10b981',
+              padding: '6px 14px',
+              borderRadius: '20px',
+              fontWeight: 700,
+              fontSize: '0.85rem',
+              cursor: 'pointer',
+              transition: 'all 0.2s ease'
+            }}
+          >
+            <span style={{ fontSize: '1rem' }}>⭐</span>
+            <span>{userPlanName}</span>
+          </div>
+
+          {userPlanName.toLowerCase().includes('free') && (
+            <button
+              onClick={() => navigate('/plans')}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                border: 'none',
+                color: '#ffffff',
+                padding: '6px 16px',
+                borderRadius: '20px',
+                fontWeight: 800,
+                fontSize: '0.85rem',
+                cursor: 'pointer',
+                boxShadow: '0 4px 14px rgba(16, 185, 129, 0.35)',
+                transition: 'all 0.2s ease'
+              }}
+            >
+              <span>Upgrade to Pro ✨</span>
+            </button>
+          )}
         </div>
       </div>
 

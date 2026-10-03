@@ -40,6 +40,8 @@ class PaymentVerificationResult(BaseModel):
     status: PaymentStatus
     amount: float
     raw_response: Dict[str, Any]
+    error_code: Optional[str] = None
+    error_message: Optional[str] = None
 
 class WebhookResult(BaseModel):
     payment_id: str
@@ -51,7 +53,7 @@ class WebhookResult(BaseModel):
 
 class RefundRequest(BaseModel):
     payment_id: str
-    provider_payment_id: str
+    provider_payment_id: Optional[str] = None
     amount: float
     reason: Optional[str] = None
 

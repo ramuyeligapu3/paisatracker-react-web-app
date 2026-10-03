@@ -31,7 +31,6 @@ const App = () => {
   return (
     <>
       {showSplash && <SplashLoader onFinish={() => setShowSplash(false)} />}
-
       <Routes>
         <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -42,6 +41,7 @@ const App = () => {
               <Route path="admin/users" element={<AdminDashboard />} />
               <Route path="admin/plans" element={<AdminDashboard />} />
               <Route path="admin/integrations" element={<AdminDashboard />} />
+              <Route path="admin/payments" element={<AdminDashboard />} />
               <Route path="admin/apk" element={<AdminDashboard />} />
               <Route path="admin/broadcast" element={<AdminDashboard />} />
             </Route>

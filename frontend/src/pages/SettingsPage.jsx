@@ -12,6 +12,7 @@ import {
 } from "react-icons/md";
 import Toast from "../components/Toast";
 import { getProfile, updateProfile, changePassword } from "../apis/profileApi";
+import api from "../apis/api";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import "./SettingsPage.css";
@@ -43,6 +44,9 @@ const SettingsPage = () => {
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState({ show: false, message: "", type: "success" });
 
+  const [history, setHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -53,6 +57,25 @@ const SettingsPage = () => {
     setToast({ show: true, message, type });
     setTimeout(() => setToast({ show: false, message: "", type }), 3000);
   };
+
+  useEffect(() => {
+    const fetchHistory = async () => {
+      setHistoryLoading(true);
+      try {
+        const res = await api.get("/api/payments/history", { skipGlobalLoader: true });
+        if (res.data.success && Array.isArray(res.data.data)) {
+          setHistory(res.data.data);
+        }
+      } catch (e) {
+        console.error("Failed to fetch payment history:", e);
+      } finally {
+        setHistoryLoading(false);
+      }
+    };
+    if (activeTab === "plans") {
+      fetchHistory();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     const fetchProfile = async () => {
@@ -273,12 +296,86 @@ const SettingsPage = () => {
                 <MdAdminPanelSettings size={24} />
                 <h3>Membership Plans & Subscriptions</h3>
               </div>
-              <p style={{ color: "var(--text-muted)", margin: "0.5rem 0 1.5rem 0" }}>
+              <p style={{ color: "var(--text-muted)", margin: "0.5rem 0 1.25rem 0" }}>
                 Upgrade your tier to unlock advanced AI financial advice, automatic report generators, and custom alerts.
               </p>
-              <button className="sp-save-btn" onClick={() => navigate("/plans")}>
+              <button className="sp-save-btn" onClick={() => navigate("/plans")} style={{ marginBottom: "2rem" }}>
                 View All Plans & Upgrade →
               </button>
+
+              <div style={{ paddingTop: "1.5rem", borderTop: "1px solid rgba(255, 255, 255, 0.08)" }}>
+                <h4 style={{ fontSize: "1.1rem", fontWeight: 700, marginBottom: "1rem", color: "var(--text-main)" }}>
+                  My Purchase & Billing History
+                </h4>
+
+                {historyLoading ? (
+                  <div style={{ color: "var(--text-muted)", padding: "1rem 0" }}>Loading purchase history...</div>
+                ) : history.length === 0 ? (
+                  <div style={{
+                    background: "rgba(255, 255, 255, 0.02)",
+                    border: "1px solid rgba(255, 255, 255, 0.06)",
+                    borderRadius: "12px",
+                    padding: "1.25rem",
+                    color: "var(--text-muted)",
+                    fontSize: "0.875rem"
+                  }}>
+                    No transaction records found yet.
+                  </div>
+                ) : (
+                  <div className="admin-table-container">
+                    <table className="admin-custom-table">
+                      <thead>
+                        <tr>
+                          <th>Date</th>
+                          <th>Ref ID</th>
+                          <th>Amount</th>
+                          <th>Method</th>
+                          <th>Status</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {history.map((tx) => (
+                          <tr key={tx.payment_id}>
+                            <td style={{ fontSize: "0.8rem", whiteSpace: "nowrap" }}>
+                              {new Date(tx.created_at).toLocaleString()}
+                            </td>
+                            <td style={{ fontFamily: "monospace", fontWeight: 700, color: "var(--primary-color)", fontSize: "0.8rem" }}>
+                              {tx.payment_id}
+                            </td>
+                            <td style={{ fontWeight: 800, fontSize: "0.85rem" }}>
+                              ₹{tx.amount?.toLocaleString()} {tx.currency?.toUpperCase()}
+                            </td>
+                            <td style={{ textTransform: "uppercase", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                              {tx.gateway} ({tx.payment_method})
+                            </td>
+                            <td>
+                              {(() => {
+                                const s = (tx.status || "").toLowerCase();
+                                const isGreen = s === "success";
+                                const isRed = s === "failed" || s === "cancelled" || s === "refunded" || s === "refund_pending";
+                                return (
+                                  <span style={{
+                                    padding: "3px 10px",
+                                    borderRadius: "20px",
+                                    fontSize: "0.7rem",
+                                    fontWeight: 800,
+                                    textTransform: "uppercase",
+                                    background: isGreen ? "rgba(16, 185, 129, 0.15)" : isRed ? "rgba(239, 68, 68, 0.15)" : "rgba(234, 179, 8, 0.15)",
+                                    color: isGreen ? "#10b981" : isRed ? "#ef4444" : "#eab308",
+                                    border: `1px solid ${isGreen ? "#10b981" : isRed ? "#ef4444" : "#eab308"}`
+                                  }}>
+                                    {tx.status}
+                                  </span>
+                                );
+                              })()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

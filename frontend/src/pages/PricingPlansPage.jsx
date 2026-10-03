@@ -1,17 +1,27 @@
 // frontend/src/pages/PricingPlansPage.jsx
 import React, { useEffect, useState } from 'react';
-import { MdCardMembership, MdCheckCircle, MdPayment, MdStar } from 'react-icons/md';
+import { useNavigate } from 'react-router-dom';
+import { MdCardMembership, MdCheckCircle, MdPayment, MdStar, MdError, MdContentCopy, MdRefresh } from 'react-icons/md';
 import api from '../apis/api';
 import Toast from '../components/Toast';
 import './PricingPlansPage.css';
 
 const PricingPlansPage = () => {
+    const navigate = useNavigate();
     const [plans, setPlans] = useState([]);
     const [loading, setLoading] = useState(true);
     const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
     const [selectedPlan, setSelectedPlan] = useState(null);
     const [showCheckoutModal, setShowCheckoutModal] = useState(false);
     const [purchasing, setPurchasing] = useState(false);
+
+    const [showSuccessModal, setShowSuccessModal] = useState(false);
+    const [showFailureModal, setShowFailureModal] = useState(false);
+    const [paymentRefId, setPaymentRefId] = useState('');
+    const [userPlanId, setUserPlanId] = useState('free');
+    const [copied, setCopied] = useState(false);
+    const [history, setHistory] = useState([]);
+    const [historyLoading, setHistoryLoading] = useState(false);
 
     const showToast = (message, type = 'success') => {
         setToast({ show: true, message, type });
@@ -21,7 +31,7 @@ const PricingPlansPage = () => {
     useEffect(() => {
         const fetchPlans = async () => {
             try {
-                const res = await api.get('/auth/public-plans');
+                const res = await api.get('/auth/public-plans', { skipGlobalLoader: true });
                 if (res.data.success && Array.isArray(res.data.data)) {
                     setPlans(res.data.data);
                 }
@@ -31,7 +41,31 @@ const PricingPlansPage = () => {
                 setLoading(false);
             }
         };
+        const fetchUserMe = async () => {
+            try {
+                const res = await api.get('/auth/me', { skipGlobalLoader: true });
+                if (res.data.success && res.data.data?.plan_id) {
+                    setUserPlanId(res.data.data.plan_id);
+                }
+            } catch (e) { }
+        };
+        const fetchHistory = async () => {
+            setHistoryLoading(true);
+            try {
+                const res = await api.get('/api/payments/history', { skipGlobalLoader: true });
+                if (res.data.success && Array.isArray(res.data.data)) {
+                    setHistory(res.data.data);
+                }
+            } catch (e) {
+                console.error('Failed to load payment history:', e);
+            } finally {
+                setHistoryLoading(false);
+            }
+        };
+
         fetchPlans();
+        fetchUserMe();
+        fetchHistory();
 
         // Check if returning from payment redirect
         const urlParams = new URLSearchParams(window.location.search);
@@ -39,10 +73,11 @@ const PricingPlansPage = () => {
         const paymentId = urlParams.get('payment_id');
 
         if (status) {
+            setPaymentRefId(paymentId || 'pay_ref_' + Math.random().toString(36).substring(2, 9));
             if (status === 'success') {
-                showToast(`Payment Successful! Payment ID: ${paymentId || ''}`, 'success');
+                setShowSuccessModal(true);
             } else {
-                showToast('Payment was not completed or failed.', 'error');
+                setShowFailureModal(true);
             }
             // Clean URL query string
             window.history.replaceState({}, document.title, window.location.pathname);
@@ -50,8 +85,8 @@ const PricingPlansPage = () => {
     }, []);
 
     const handleSelectPlan = (plan) => {
-        if (plan.price === 0) {
-            showToast('You are currently on the Free Tier!');
+        if (plan.plan_id === userPlanId || (plan.price === 0 && userPlanId === 'free')) {
+            showToast('You are currently on this Plan!');
             return;
         }
         setSelectedPlan(plan);
@@ -67,7 +102,7 @@ const PricingPlansPage = () => {
                 plan_id: selectedPlan.plan_id,
                 gateway: selectedGateway,
                 return_url: `${window.location.origin}/plans?payment=status`
-            });
+            }, { skipGlobalLoader: true });
 
             const data = res.data;
             if (data.redirect_url) {
@@ -131,9 +166,14 @@ const PricingPlansPage = () => {
                 ) : (
                     plans.map((plan) => {
                         const isPopular = plan.plan_id === 'pro';
+                        const isCurrent = plan.plan_id === userPlanId || (plan.price === 0 && userPlanId === 'free');
                         return (
-                            <div className={`user-plan-card ${isPopular ? 'popular' : ''}`} key={plan.plan_id}>
-                                {isPopular && <span className="popular-tag">MOST POPULAR</span>}
+                            <div className={`user-plan-card ${isCurrent ? 'current-active-plan' : isPopular ? 'popular' : ''}`} key={plan.plan_id}>
+                                {isCurrent ? (
+                                    <span className="popular-tag" style={{ background: '#10b981' }}>YOUR ACTIVE PLAN</span>
+                                ) : isPopular ? (
+                                    <span className="popular-tag">MOST POPULAR</span>
+                                ) : null}
                                 <div className="plan-title-box">
                                     <h3>{plan.name}</h3>
                                     <span className="billing-badge">{plan.billing_cycle}</span>
@@ -161,15 +201,90 @@ const PricingPlansPage = () => {
                                     )}
                                 </div>
 
-                                <button 
-                                    className={`buy-plan-btn ${isPopular ? 'primary' : 'secondary'}`}
+                                <button
+                                    className={`buy-plan-btn ${isCurrent ? 'secondary' : isPopular ? 'primary' : 'secondary'}`}
                                     onClick={() => handleSelectPlan(plan)}
+                                    disabled={isCurrent}
+                                    style={isCurrent ? { opacity: 0.7, cursor: 'default', background: 'rgba(16, 185, 129, 0.2)', color: '#10b981', border: '1px solid #10b981' } : {}}
                                 >
-                                    {plan.price === 0 ? 'Current Plan' : `Upgrade to ${plan.name}`}
+                                    {isCurrent ? 'Current Plan' : `Upgrade to ${plan.name}`}
                                 </button>
                             </div>
                         );
                     })
+                )}
+            </div>
+
+            {/* My Billing & Purchase History Section */}
+            <div style={{ marginTop: '4rem', paddingTop: '2.5rem', borderTop: '1px solid rgba(255, 255, 255, 0.08)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.25rem' }}>
+                    <MdPayment size={24} color="var(--primary-color)" />
+                    <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: 'var(--text-main)' }}>
+                        My Billing & Purchase History
+                    </h2>
+                </div>
+
+                {historyLoading ? (
+                    <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+                        Loading transaction history...
+                    </div>
+                ) : history.length === 0 ? (
+                    <div style={{
+                        background: 'rgba(255, 255, 255, 0.02)',
+                        border: '1px solid rgba(255, 255, 255, 0.06)',
+                        borderRadius: '16px',
+                        padding: '2rem',
+                        textAlign: 'center',
+                        color: 'var(--text-muted)'
+                    }}>
+                        <p style={{ margin: 0, fontSize: '0.9rem' }}>No purchase transactions found yet.</p>
+                    </div>
+                ) : (
+                    <div className="admin-table-container">
+                        <table className="admin-custom-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Transaction Ref</th>
+                                    <th>Amount</th>
+                                    <th>Method</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {history.map((tx) => (
+                                    <tr key={tx.payment_id}>
+                                        <td style={{ fontSize: '0.85rem', whiteSpace: 'nowrap' }}>
+                                            {new Date(tx.created_at).toLocaleString()}
+                                        </td>
+                                        <td style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary-color)', fontSize: '0.85rem' }}>
+                                            {tx.payment_id}
+                                        </td>
+                                        <td style={{ fontWeight: 800 }}>
+                                            ₹{tx.amount?.toLocaleString()} {tx.currency?.toUpperCase()}
+                                        </td>
+                                        <td style={{ textTransform: 'uppercase', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                                            {tx.gateway} ({tx.payment_method})
+                                        </td>
+                                        <td>
+                                            <span style={{
+                                                padding: '4px 10px',
+                                                borderRadius: '20px',
+                                                fontSize: '0.75rem',
+                                                fontWeight: 800,
+                                                textTransform: 'uppercase',
+                                                background: (tx.status || '').toLowerCase() === 'success' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(234, 179, 8, 0.15)',
+                                                color: (tx.status || '').toLowerCase() === 'success' ? '#10b981' : '#eab308',
+                                                border: `1px solid ${(tx.status || '').toLowerCase() === 'success' ? '#10b981' : '#eab308'}`
+                                            }}>
+                                                {tx.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
                 )}
             </div>
 
@@ -297,16 +412,222 @@ const PricingPlansPage = () => {
                                 </div>
                             </div>
 
-                            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-                                Payment will be processed securely via your configured payment gateway.
-                            </p>
-
                             <div className="admin-modal-actions">
                                 <button className="admin-sec-btn" onClick={() => setShowCheckoutModal(false)}>Cancel</button>
                                 <button className="admin-primary-btn" onClick={handleConfirmPurchase} disabled={purchasing}>
                                     {purchasing ? 'Processing...' : `Pay ₹${selectedPlan.price.toLocaleString()}`}
                                 </button>
                             </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Premium Glassmorphic Payment Success Modal */}
+            {showSuccessModal && (
+                <div className="admin-modal-overlay fade-in" style={{ backdropFilter: 'blur(16px)', background: 'rgba(7, 10, 19, 0.82)' }}>
+                    <div className="admin-modal-content success-modal-card" style={{
+                        maxWidth: '440px',
+                        textAlign: 'center',
+                        padding: '2.5rem 2rem',
+                        borderRadius: '28px',
+                        background: 'linear-gradient(165deg, rgba(16, 24, 39, 0.95), rgba(10, 15, 26, 0.98))',
+                        border: '1px solid rgba(42, 187, 140, 0.25)',
+                        boxShadow: '0 25px 60px -15px rgba(42, 187, 140, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.1)'
+                    }}>
+                        {/* Animated Icon Badge */}
+                        <div style={{
+                            width: '76px',
+                            height: '76px',
+                            margin: '0 auto 1.5rem',
+                            borderRadius: '50%',
+                            background: 'linear-gradient(135deg, #10b981 0%, #047857 100%)',
+                            color: '#ffffff',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            boxShadow: '0 12px 30px rgba(16, 185, 129, 0.45)',
+                            position: 'relative'
+                        }}>
+                            <MdCheckCircle size={44} />
+                        </div>
+
+                        <div style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            padding: '0.35rem 1rem',
+                            borderRadius: '50px',
+                            background: 'rgba(16, 185, 129, 0.12)',
+                            color: '#34d399',
+                            border: '1px solid rgba(52, 211, 153, 0.3)',
+                            fontSize: '0.75rem',
+                            fontWeight: 800,
+                            letterSpacing: '0.6px',
+                            marginBottom: '1rem'
+                        }}>
+                            PAYMENT SUCCESSFUL
+                        </div>
+
+                        <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '0.6rem', color: '#ffffff', letterSpacing: '-0.5px' }}>
+                            Subscription Activated! 🎉
+                        </h2>
+
+                        <p style={{ fontSize: '0.9rem', color: 'rgba(255, 255, 255, 0.65)', marginBottom: '1.75rem', lineHeight: '1.55' }}>
+                            Welcome aboard! Your membership has been updated and all premium features are now unlocked.
+                        </p>
+
+                        {/* Transaction Ref Box */}
+                        {paymentRefId && (
+                            <div style={{
+                                background: 'rgba(255, 255, 255, 0.03)',
+                                border: '1px solid rgba(255, 255, 255, 0.08)',
+                                borderRadius: '16px',
+                                padding: '0.85rem 1.1rem',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                marginBottom: '1.75rem'
+                            }}>
+                                <div style={{ textAlign: 'left' }}>
+                                    <div style={{ fontSize: '0.68rem', color: 'rgba(255, 255, 255, 0.45)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: '0.5px' }}>Transaction Ref</div>
+                                    <div style={{ fontSize: '0.875rem', fontFamily: 'Fira Code, Consolas, monospace', color: '#34d399', fontWeight: 700, marginTop: '2px' }}>{paymentRefId}</div>
+                                </div>
+                                <button
+                                    onClick={() => {
+                                        navigator.clipboard.writeText(paymentRefId);
+                                        setCopied(true);
+                                        setTimeout(() => setCopied(false), 2000);
+                                    }}
+                                    style={{
+                                        background: 'rgba(255, 255, 255, 0.06)',
+                                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                                        borderRadius: '8px',
+                                        color: copied ? '#34d399' : '#e2e8f0',
+                                        cursor: 'pointer',
+                                        fontSize: '0.78rem',
+                                        padding: '0.4rem 0.75rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        fontWeight: 600,
+                                        transition: 'all 0.2s ease'
+                                    }}
+                                >
+                                    <MdContentCopy size={15} />
+                                    <span>{copied ? 'Copied!' : 'Copy'}</span>
+                                </button>
+                            </div>
+                        )}
+
+                        <button
+                            className="buy-plan-btn primary"
+                            style={{
+                                width: '100%',
+                                padding: '0.95rem',
+                                fontSize: '1rem',
+                                fontWeight: 800,
+                                borderRadius: '16px',
+                                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                                border: 'none',
+                                color: '#ffffff',
+                                boxShadow: '0 10px 25px rgba(16, 185, 129, 0.4)',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease'
+                            }}
+                            onClick={() => {
+                                setShowSuccessModal(false);
+                                navigate('/');
+                            }}
+                        >
+                            Go to Dashboard →
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {/* Production Grade Payment Failure Modal */}
+            {showFailureModal && (
+                <div className="admin-modal-overlay fade-in" style={{ backdropFilter: 'blur(10px)', background: 'rgba(0, 0, 0, 0.75)' }}>
+                    <div className="admin-modal-content failure-modal-card" style={{
+                        maxWidth: '460px',
+                        textAlign: 'center',
+                        padding: '2.5rem 2rem',
+                        borderRadius: '24px',
+                        background: 'linear-gradient(145deg, rgba(20, 24, 33, 0.95), rgba(15, 23, 42, 0.98))',
+                        border: '1px solid rgba(239, 68, 68, 0.3)',
+                        boxShadow: '0 20px 50px rgba(239, 68, 68, 0.15)'
+                    }}>
+                        {/* Warning Glow Icon */}
+                        <div style={{ position: 'relative', width: '80px', height: '80px', margin: '0 auto 1.5rem' }}>
+                            <div style={{
+                                width: '80px',
+                                height: '80px',
+                                borderRadius: '50%',
+                                background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                                color: '#ffffff',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                boxShadow: '0 10px 25px rgba(239, 68, 68, 0.4)',
+                                position: 'relative',
+                                zIndex: 2
+                            }}>
+                                <MdError size={48} />
+                            </div>
+                        </div>
+
+                        <div className="badge-pill" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#ef4444', display: 'inline-flex', marginBottom: '0.75rem' }}>
+                            PAYMENT NOT COMPLETED
+                        </div>
+
+                        <h2 style={{ fontSize: '1.6rem', fontWeight: 800, marginBottom: '0.5rem', color: '#ffffff', letterSpacing: '-0.5px' }}>
+                            Payment Unsuccessful
+                        </h2>
+
+                        <p style={{ fontSize: '0.95rem', color: 'rgba(255, 255, 255, 0.7)', marginBottom: '1.5rem', lineHeight: '1.5' }}>
+                            The transaction was cancelled or could not be verified. No charges were deducted from your account.
+                        </p>
+
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.85rem' }}>
+                            <button
+                                className="admin-sec-btn"
+                                style={{
+                                    padding: '0.85rem',
+                                    borderRadius: '12px',
+                                    fontWeight: 700,
+                                    fontSize: '0.9rem'
+                                }}
+                                onClick={() => setShowFailureModal(false)}
+                            >
+                                Dismiss
+                            </button>
+
+                            <button
+                                className="buy-plan-btn primary"
+                                style={{
+                                    padding: '0.85rem',
+                                    borderRadius: '12px',
+                                    fontWeight: 800,
+                                    fontSize: '0.9rem',
+                                    background: 'linear-gradient(135deg, #ef4444, #dc2626)',
+                                    boxShadow: '0 6px 16px rgba(239, 68, 68, 0.3)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    gap: '6px'
+                                }}
+                                onClick={() => {
+                                    setShowFailureModal(false);
+                                    if (plans.length > 0) {
+                                        setSelectedPlan(plans.find(p => p.plan_id === 'pro') || plans[0]);
+                                        setShowCheckoutModal(true);
+                                    }
+                                }}
+                            >
+                                <MdRefresh size={18} />
+                                Try Again
+                            </button>
                         </div>
                     </div>
                 </div>
