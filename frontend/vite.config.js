@@ -7,4 +7,15 @@ export default defineConfig({
   server: {
     host: '127.0.0.1', // localhost only – no local network access, no permission prompt
   },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+          icons: ['react-icons']
+        }
+      }
+    }
+  }
 })

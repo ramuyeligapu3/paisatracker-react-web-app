@@ -18,6 +18,8 @@ class UserModel(Document):
     display_name: Optional[str] = None
     currency: Optional[str] = "INR"
     email_digest: Optional[bool] = True
+    plan_id: Optional[str] = "free"
+    plan_name: Optional[str] = "Free Plan"
     role: str = "user"  # "user" or "admin" or "super_admin"
     fcm_tokens: Optional[list[str]] = []
     created_at: datetime = Field(default_factory=datetime.utcnow)

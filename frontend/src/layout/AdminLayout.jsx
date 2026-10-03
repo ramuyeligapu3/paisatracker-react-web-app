@@ -32,6 +32,7 @@ const AdminLayout = () => {
         { path: '/admin', label: 'Dashboard', icon: MdDashboard },
         { path: '/admin/users', label: 'User Directory', icon: MdPeople },
         { path: '/admin/plans', label: 'Plans & Tiers', icon: MdCardMembership },
+        { path: '/admin/payments', label: 'Payment Ledger', icon: MdPayment },
         { path: '/admin/integrations', label: 'Integration', icon: MdExtension },
         { path: '/admin/apk', label: 'App Releases', icon: MdSettings },
         { path: '/admin/broadcast', label: 'Push Broadcast', icon: MdCampaign },

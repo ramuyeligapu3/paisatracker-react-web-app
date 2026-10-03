@@ -97,7 +97,20 @@ class PaymentRepository:
         await event.insert()
         return event
 
-    async def get_events_for_payment(self, payment_id: str) -> List[PaymentEventRecordModel]:
-        return await PaymentEventRecordModel.find(
-            PaymentEventRecordModel.payment_id == payment_id
-        ).to_list()
+    async def get_by_customer_id(self, customer_id: str, limit: int = 50) -> List[PaymentRecordModel]:
+        cid_str = str(customer_id)
+        return await PaymentRecordModel.find(
+            {"$or": [{"customer_id": cid_str}, {"customer_id": customer_id}]}
+        ).sort(-PaymentRecordModel.created_at).limit(limit).to_list()
+
+    async def get_all_payments(self, page: int = 1, limit: int = 20, status: Optional[str] = None) -> List[PaymentRecordModel]:
+        query = PaymentRecordModel.find()
+        if status and status.strip():
+            query = PaymentRecordModel.find(PaymentRecordModel.status == status.strip().lower())
+        skip = (page - 1) * limit
+        return await query.sort(-PaymentRecordModel.created_at).skip(skip).limit(limit).to_list()
+
+    async def count_all_payments(self, status: Optional[str] = None) -> int:
+        if status and status.strip():
+            return await PaymentRecordModel.find(PaymentRecordModel.status == status.strip().lower()).count()
+        return await PaymentRecordModel.find_all().count()

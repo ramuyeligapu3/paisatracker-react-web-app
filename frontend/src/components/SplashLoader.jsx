@@ -26,16 +26,14 @@ const SplashLoader = ({ onFinish }) => {
     const [coinsBurst, setCoinsBurst] = useState(false);
 
     useEffect(() => {
-        // Progress bar animation
+        // Fast progress bar completion
         const interval = setInterval(() => {
             setProgress(prev => {
                 if (prev >= 100) {
                     clearInterval(interval);
                     return 100;
                 }
-                // Ease-in-out feel: slow start, fast middle, slow end
-                const increment = prev < 30 ? 1.5 : prev < 70 ? 3 : prev < 92 ? 1.2 : 0.5;
-                return Math.min(prev + increment, 100);
+                return prev + 15;
             });
         }, 30);
 
@@ -44,14 +42,13 @@ const SplashLoader = ({ onFinish }) => {
             setTipIndex(i => (i + 1) % TIPS.length);
         }, 1200);
 
-        // Coins burst effect
-        const burstTimer = setTimeout(() => setCoinsBurst(true), 800);
+        const burstTimer = setTimeout(() => setCoinsBurst(true), 150);
 
-        // Fade out and finish
+        // Instantly fade out as soon as ready (~400ms instead of 3.2s)
         const finishTimer = setTimeout(() => {
             setFadeOut(true);
-            setTimeout(() => onFinish?.(), 600);
-        }, 3200);
+            setTimeout(() => onFinish?.(), 250);
+        }, 400);
 
         return () => {
             clearInterval(interval);

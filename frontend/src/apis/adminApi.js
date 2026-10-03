@@ -74,3 +74,19 @@ export const deleteAdminPlan = async (planId) => {
   const res = await api.delete(`/admin/plans/${planId}`);
   return res.data;
 };
+
+export const getAdminPayments = async (page = 1, limit = 20, statusFilter = '') => {
+  const query = statusFilter ? `&status_filter=${statusFilter}` : '';
+  const res = await api.get(`/api/payments/admin/all?page=${page}&limit=${limit}${query}`);
+  return res.data;
+};
+
+export const verifyPaymentAdmin = async (paymentId) => {
+  const res = await api.get(`/api/payments/${paymentId}/verify`);
+  return res.data;
+};
+
+export const refundPaymentAdmin = async (paymentId, amount, reason = "Admin manual refund test") => {
+  const res = await api.post(`/api/payments/${paymentId}/refund`, { amount, reason });
+  return res.data;
+};

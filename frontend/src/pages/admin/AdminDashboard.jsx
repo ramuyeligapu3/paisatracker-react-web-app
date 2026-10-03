@@ -23,7 +23,10 @@ import {
     uploadApkFile,
     getAdminPlans,
     saveAdminPlan,
-    deleteAdminPlan
+    deleteAdminPlan,
+    getAdminPayments,
+    verifyPaymentAdmin,
+    refundPaymentAdmin
 } from '../../apis/adminApi';
 
 import AdminOverview from './AdminOverview';
@@ -32,6 +35,7 @@ import AdminIntegrations from './AdminIntegrations';
 import AdminAppSettings from './AdminAppSettings';
 import AdminBroadcast from './AdminBroadcast';
 import AdminPlans from './AdminPlans';
+import AdminPayments from './AdminPayments';
 
 const AdminDashboard = () => {
     const location = useLocation();
@@ -39,16 +43,21 @@ const AdminDashboard = () => {
     const [stats, setStats] = useState(null);
     const [users, setUsers] = useState([]);
     const [plans, setPlans] = useState([]);
+    const [payments, setPayments] = useState([]);
+    const [paymentsTotal, setPaymentsTotal] = useState(0);
+    const [paymentsPage, setPaymentsPage] = useState(1);
+    const [statusFilter, setStatusFilter] = useState('');
     const [savingPlan, setSavingPlan] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(false);
+    const [initialLoading, setInitialLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
 
-    // Determine Active Tab based on route path
     const getActiveTabFromPath = (path) => {
         if (path.includes('/admin/users')) return 'users';
         if (path.includes('/admin/plans')) return 'plans';
+        if (path.includes('/admin/payments')) return 'payments';
         if (path.includes('/admin/integrations')) return 'integrations';
         if (path.includes('/admin/apk')) return 'app_settings';
         if (path.includes('/admin/broadcast')) return 'broadcast';
@@ -149,6 +158,18 @@ const AdminDashboard = () => {
         }
     };
 
+    const fetchPayments = async (pPage = 1, pFilter = statusFilter) => {
+        try {
+            const data = await getAdminPayments(pPage, 20, pFilter);
+            if (data.success && data.data) {
+                setPayments(data.data.payments || []);
+                setPaymentsTotal(data.data.total || 0);
+            }
+        } catch (err) {
+            console.error('Failed to load payments:', err);
+        }
+    };
+
     const loadTabData = async () => {
         setLoading(true);
         try {
@@ -158,6 +179,8 @@ const AdminDashboard = () => {
                 await fetchUsers(currentPage);
             } else if (activeTab === 'plans') {
                 await fetchPlans();
+            } else if (activeTab === 'payments') {
+                await fetchPayments(paymentsPage, statusFilter);
             } else if (activeTab === 'integrations') {
                 await fetchIntegrations();
             } else if (activeTab === 'app_settings') {
@@ -167,12 +190,13 @@ const AdminDashboard = () => {
             console.error('Error fetching tab data:', err);
         } finally {
             setLoading(false);
+            setInitialLoading(false);
         }
     };
 
     useEffect(() => {
         loadTabData();
-    }, [activeTab]);
+    }, [activeTab, paymentsPage, statusFilter]);
 
     const handleSavePlan = async (planPayload) => {
         setSavingPlan(true);
@@ -465,12 +489,45 @@ const AdminDashboard = () => {
         }
     };
 
-    if (loading) return (
+    /*
+    // Global admin loading screen (disabled)
+    if (initialLoading) return (
         <div className="admin-loading-wrapper">
             <div className="admin-spinner"></div>
             <p>Loading Console Details...</p>
         </div>
     );
+    */
+
+    const handleVerifyPayment = async (paymentId) => {
+        try {
+            showToast(`Verifying payment ${paymentId} with gateway...`);
+            const data = await verifyPaymentAdmin(paymentId);
+            if (data.success) {
+                showToast(`Payment verified! New status: ${data.status}`);
+                fetchPayments(paymentsPage, statusFilter);
+            } else {
+                showToast(data.error_message || 'Verification complete with no status change', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Failed to verify payment', 'error');
+        }
+    };
+
+    const handleRefundPayment = async (paymentId, amount, reason) => {
+        try {
+            showToast(`Initiating refund for ${paymentId}...`);
+            const data = await refundPaymentAdmin(paymentId, amount, reason);
+            if (data.success) {
+                showToast(`Refund processed successfully! Status: ${data.status}`);
+                fetchPayments(paymentsPage, statusFilter);
+            } else {
+                showToast(data.message || 'Failed to refund payment', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.detail || 'Failed to initiate refund', 'error');
+        }
+    };
 
     return (
         <div className="admin-view-pane fade-in">
@@ -502,6 +559,21 @@ const AdminDashboard = () => {
                     onSavePlan={handleSavePlan}
                     onDeletePlan={handleDeletePlan}
                     showToast={showToast}
+                />
+            )}
+
+            {activeTab === 'payments' && (
+                <AdminPayments 
+                    payments={payments}
+                    loading={loading}
+                    total={paymentsTotal}
+                    page={paymentsPage}
+                    limit={20}
+                    onPageChange={(newPage) => setPaymentsPage(newPage)}
+                    statusFilter={statusFilter}
+                    setStatusFilter={setStatusFilter}
+                    onVerifyPayment={handleVerifyPayment}
+                    onRefundPayment={handleRefundPayment}
                 />
             )}
 

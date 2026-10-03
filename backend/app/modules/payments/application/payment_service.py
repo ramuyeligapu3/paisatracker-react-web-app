@@ -100,8 +100,8 @@ class PaymentService:
             await self.repository.update_status(
                 payment_id=request.payment_id,
                 status=result.status,
-                failure_code=result.error_code,
-                failure_message=result.error_message
+                failure_code=getattr(result, "error_code", None),
+                failure_message=getattr(result, "error_message", None)
             )
 
         return result

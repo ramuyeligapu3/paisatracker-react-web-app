@@ -28,6 +28,8 @@ async def get_me(current_user: str = Depends(get_current_user), service: AuthSer
                 "currency": user.currency or "INR",
                 "email_digest": user.email_digest if user.email_digest is not None else True,
                 "role": user.role,
+                "plan_id": getattr(user, "plan_id", "free") or "free",
+                "plan_name": getattr(user, "plan_name", "Free Plan") or "Free Plan",
             },
             "Profile fetched",
         ),
