@@ -8,8 +8,8 @@ const AdminRoute = () => {
 
     if (loading) return <Loader message="Verifying admin credentials..." fullScreen />;
 
-    // Must be logged in AND have the admin role
-    if (!user || role !== 'admin') {
+    // Must be logged in AND have the super_admin role
+    if (!user || role !== 'super_admin') {
         return <Navigate to="/" replace />;
     }
 

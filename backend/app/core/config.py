@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     GOOGLE_CLIENT_ID: str = Field("test", description="Google OAuth Client ID")
     GEMINI_API_KEY: str = Field("", description="Gemini API Key for AI Assistant")
     GEMINI_MODEL: str = Field("gemini-2.5-flash", description="Gemini model name to use for AI Assistant")
+    SUPER_ADMIN_INIT_KEY: str = Field("super_admin_secret_key_123", description="Secret key for initial Super Admin setup")
 
 
 settings = Settings()

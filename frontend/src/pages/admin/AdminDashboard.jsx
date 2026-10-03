@@ -1,19 +1,62 @@
+// frontend/src/pages/admin/AdminDashboard.jsx
 import React, { useEffect, useState } from 'react';
-import { MdAdminPanelSettings, MdNotificationsActive } from "react-icons/md";
-import api from '../../apis/api';
-import './AdminDashboard.css';
+import { 
+    MdNotificationsActive, 
+    MdPayment
+} from "react-icons/md";
+import { useLocation } from 'react-router-dom';
 import Toast from '../../components/Toast';
 import { useAuth } from '../../context/AuthContext';
+import './AdminDashboard.css';
+
+import {
+    getAdminStats,
+    getAdminUsers,
+    promoteUser,
+    demoteUser,
+    sendPushNotification,
+    getAdminIntegrations,
+    saveAdminIntegration,
+    deleteAdminIntegration,
+    getApkUrl,
+    updateApkUrl,
+    uploadApkFile,
+    getAdminPlans,
+    saveAdminPlan,
+    deleteAdminPlan
+} from '../../apis/adminApi';
+
+import AdminOverview from './AdminOverview';
+import AdminUsers from './AdminUsers';
+import AdminIntegrations from './AdminIntegrations';
+import AdminAppSettings from './AdminAppSettings';
+import AdminBroadcast from './AdminBroadcast';
+import AdminPlans from './AdminPlans';
 
 const AdminDashboard = () => {
+    const location = useLocation();
     const { user: currentUserId } = useAuth();
     const [stats, setStats] = useState(null);
     const [users, setUsers] = useState([]);
+    const [plans, setPlans] = useState([]);
+    const [savingPlan, setSavingPlan] = useState(false);
     const [loading, setLoading] = useState(true);
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
-    
+
+    // Determine Active Tab based on route path
+    const getActiveTabFromPath = (path) => {
+        if (path.includes('/admin/users')) return 'users';
+        if (path.includes('/admin/plans')) return 'plans';
+        if (path.includes('/admin/integrations')) return 'integrations';
+        if (path.includes('/admin/apk')) return 'app_settings';
+        if (path.includes('/admin/broadcast')) return 'broadcast';
+        return 'overview';
+    };
+
+    const activeTab = getActiveTabFromPath(location.pathname);
+
     // Notification Modal States
     const [showModal, setShowModal] = useState(false);
     const [selectedUser, setSelectedUser] = useState(null);
@@ -21,9 +64,20 @@ const AdminDashboard = () => {
     const [notificationBody, setNotificationBody] = useState('');
     const [sending, setSending] = useState(false);
 
+    // APK Settings State
     const [apkUrlInput, setApkUrlInput] = useState('');
     const [savingApkUrl, setSavingApkUrl] = useState(false);
     const [uploadingApk, setUploadingApk] = useState(false);
+
+    // Integration Settings State
+    const [integrations, setIntegrations] = useState({});
+    const [savingProvider, setSavingProvider] = useState('');
+
+    // Custom Integration Modal state
+    const [showIntegrationModal, setShowIntegrationModal] = useState(false);
+    const [newProviderName, setNewProviderName] = useState('');
+    const [newProviderEnv, setNewProviderEnv] = useState('sandbox');
+    const [newCreds, setNewCreds] = useState([{ key: '', value: '' }]);
 
     const showToast = (message, type = 'success') => {
         setToast({ show: true, message, type });
@@ -32,45 +86,125 @@ const AdminDashboard = () => {
 
     const fetchUsers = async (page = 1) => {
         try {
-            const res = await api.get(`/admin/users?page=${page}&limit=10`);
-            if (res.data.success) {
-                setUsers(res.data.data.users);
-                setTotalPages(res.data.data.totalPages);
-                setCurrentPage(res.data.data.page);
+            const data = await getAdminUsers(page, 10);
+            if (data.success) {
+                setUsers(data.data.users);
+                setTotalPages(data.data.totalPages);
+                setCurrentPage(data.data.page);
             }
         } catch (err) {
-            showToast('Failed to load users', 'error');
+            // handle grace
+        }
+    };
+
+    const fetchStats = async () => {
+        try {
+            const data = await getAdminStats();
+            if (data.success) setStats(data.data);
+        } catch (err) {
+            console.error('Failed to load stats:', err);
+        }
+    };
+
+    const fetchApkUrl = async () => {
+        try {
+            const data = await getApkUrl();
+            if (data.success && data.apk_url) {
+                setApkUrlInput(data.apk_url);
+            }
+        } catch (err) {
+            console.error('Failed to load APK URL:', err);
+        }
+    };
+
+    const fetchIntegrations = async () => {
+        try {
+            const data = await getAdminIntegrations();
+            if (data.success && Array.isArray(data.data)) {
+                const map = {};
+                data.data.forEach(item => {
+                    if (item.provider) {
+                        map[item.provider] = {
+                            enabled: item.enabled ?? false,
+                            environment: item.environment || 'sandbox',
+                            credentials: item.credentials || {}
+                        };
+                    }
+                });
+                setIntegrations(map);
+            }
+        } catch (err) {
+            console.error('Failed to load integrations:', err);
+        }
+    };
+
+    const fetchPlans = async () => {
+        try {
+            const data = await getAdminPlans();
+            if (data.success && Array.isArray(data.data)) {
+                setPlans(data.data);
+            }
+        } catch (err) {
+            console.error('Failed to load plans:', err);
+        }
+    };
+
+    const loadTabData = async () => {
+        setLoading(true);
+        try {
+            if (activeTab === 'overview') {
+                await Promise.all([fetchStats(), fetchIntegrations()]);
+            } else if (activeTab === 'users' || activeTab === 'broadcast') {
+                await fetchUsers(currentPage);
+            } else if (activeTab === 'plans') {
+                await fetchPlans();
+            } else if (activeTab === 'integrations') {
+                await fetchIntegrations();
+            } else if (activeTab === 'app_settings') {
+                await fetchApkUrl();
+            }
+        } catch (err) {
+            console.error('Error fetching tab data:', err);
+        } finally {
+            setLoading(false);
         }
     };
 
     useEffect(() => {
-        const fetchStats = async () => {
-            try {
-                const res = await api.get('/admin/stats');
-                if (res.data.success) setStats(res.data.data);
-            } catch (err) {
-                console.error('Failed to load stats:', err);
-            }
-        };
+        loadTabData();
+    }, [activeTab]);
 
-        const fetchApkUrl = async () => {
-            try {
-                const res = await api.get('/auth/apk-url');
-                if (res.data.success && res.data.apk_url) {
-                    setApkUrlInput(res.data.apk_url);
-                }
-            } catch (err) {
-                console.error('Failed to load APK URL:', err);
+    const handleSavePlan = async (planPayload) => {
+        setSavingPlan(true);
+        try {
+            const data = await saveAdminPlan(planPayload);
+            if (data.success) {
+                showToast(data.message || 'Plan saved successfully!');
+                await fetchPlans();
+            } else {
+                showToast(data.message || 'Failed to save plan', 'error');
             }
-        };
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error saving plan', 'error');
+        } finally {
+            setSavingPlan(false);
+        }
+    };
 
-        const init = async () => {
-            setLoading(true);
-            await Promise.all([fetchStats(), fetchUsers(1), fetchApkUrl()]);
-            setLoading(false);
-        };
-        init();
-    }, []);
+    const handleDeletePlan = async (planId) => {
+        if (!window.confirm(`Are you sure you want to delete the '${planId}' plan?`)) return;
+        try {
+            const data = await deleteAdminPlan(planId);
+            if (data.success) {
+                showToast(data.message || 'Plan deleted successfully!');
+                setPlans(plans.filter(p => p.plan_id !== planId));
+            } else {
+                showToast(data.message || 'Failed to delete plan', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error deleting plan', 'error');
+        }
+    };
 
     const handleSaveApkUrl = async () => {
         if (!apkUrlInput.trim()) {
@@ -79,17 +213,163 @@ const AdminDashboard = () => {
         }
         setSavingApkUrl(true);
         try {
-            const res = await api.post('/admin/apk-url', { apkUrl: apkUrlInput.trim() });
-            if (res.data.success) {
+            const data = await updateApkUrl(apkUrlInput.trim());
+            if (data.success) {
                 showToast('APK Build URL updated successfully!');
             } else {
-                showToast(res.data.message || 'Failed to update URL', 'error');
+                showToast(data.message || 'Failed to update URL', 'error');
             }
         } catch (err) {
             showToast(err.response?.data?.message || 'Error updating URL', 'error');
         } finally {
             setSavingApkUrl(false);
         }
+    };
+
+    const handleSaveIntegration = async (providerKey) => {
+        const item = integrations[providerKey];
+        if (!item) return;
+
+        setSavingProvider(providerKey);
+        try {
+            const data = await saveAdminIntegration({
+                provider: providerKey,
+                enabled: item.enabled,
+                environment: item.environment,
+                credentials: item.credentials
+            });
+            if (data.success) {
+                showToast(`${providerKey.toUpperCase()} Integration saved successfully!`);
+            } else {
+                showToast(data.message || 'Failed to save integration', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error saving integration', 'error');
+        } finally {
+            setSavingProvider('');
+        }
+    };
+
+    const handleDeleteIntegration = async (providerKey) => {
+        if (!window.confirm(`Are you sure you want to delete the ${providerKey.toUpperCase()} integration?`)) return;
+        try {
+            const data = await deleteAdminIntegration(providerKey);
+            if (data.success) {
+                showToast(`${providerKey.toUpperCase()} integration deleted successfully!`);
+                setIntegrations(prev => {
+                    const copy = { ...prev };
+                    delete copy[providerKey];
+                    return copy;
+                });
+            } else {
+                showToast(data.message || 'Delete failed', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error deleting integration', 'error');
+        }
+    };
+
+    const handleCreateCustomIntegration = async (e) => {
+        e.preventDefault();
+        const formattedKey = newProviderName.trim().toLowerCase().replace(/\s+/g, '_');
+        if (!formattedKey) {
+            showToast('Provider name is required', 'error');
+            return;
+        }
+
+        const credentialsObj = {};
+        newCreds.forEach(c => {
+            if (c.key.trim()) {
+                credentialsObj[c.key.trim()] = c.value;
+            }
+        });
+
+        try {
+            const data = await saveAdminIntegration({
+                provider: formattedKey,
+                enabled: true,
+                environment: newProviderEnv,
+                credentials: credentialsObj
+            });
+
+            if (data.success) {
+                showToast(`Custom integration '${formattedKey}' created!`);
+                setIntegrations(prev => ({
+                    ...prev,
+                    [formattedKey]: {
+                        enabled: true,
+                        environment: newProviderEnv,
+                        credentials: credentialsObj
+                    }
+                }));
+                setShowIntegrationModal(false);
+                setNewProviderName('');
+                setNewProviderEnv('sandbox');
+                setNewCreds([{ key: '', value: '' }]);
+            } else {
+                showToast(data.message || 'Failed to create integration', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error creating integration', 'error');
+        }
+    };
+
+    const updateIntegrationState = (providerKey, field, value) => {
+        setIntegrations(prev => ({
+            ...prev,
+            [providerKey]: {
+                ...prev[providerKey],
+                [field]: value
+            }
+        }));
+    };
+
+    const updateCredentialField = (providerKey, oldCredKey, newCredKey, value) => {
+        setIntegrations(prev => {
+            const currentCreds = { ...(prev[providerKey]?.credentials || {}) };
+            if (oldCredKey && oldCredKey !== newCredKey) {
+                delete currentCreds[oldCredKey];
+            }
+            if (newCredKey) {
+                currentCreds[newCredKey] = value;
+            }
+            return {
+                ...prev,
+                [providerKey]: {
+                    ...prev[providerKey],
+                    credentials: currentCreds
+                }
+            };
+        });
+    };
+
+    const addCredentialField = (providerKey) => {
+        setIntegrations(prev => {
+            const currentCreds = { ...(prev[providerKey]?.credentials || {}) };
+            const newKeyName = `key_${Object.keys(currentCreds).length + 1}`;
+            currentCreds[newKeyName] = '';
+            return {
+                ...prev,
+                [providerKey]: {
+                    ...prev[providerKey],
+                    credentials: currentCreds
+                }
+            };
+        });
+    };
+
+    const removeCredentialField = (providerKey, credKey) => {
+        setIntegrations(prev => {
+            const currentCreds = { ...(prev[providerKey]?.credentials || {}) };
+            delete currentCreds[credKey];
+            return {
+                ...prev,
+                [providerKey]: {
+                    ...prev[providerKey],
+                    credentials: currentCreds
+                }
+            };
+        });
     };
 
     const handleFileChange = async (e) => {
@@ -106,17 +386,13 @@ const AdminDashboard = () => {
 
         setUploadingApk(true);
         try {
-            const res = await api.post('/admin/upload-apk', formData, {
-                headers: {
-                    'Content-Type': 'multipart/form-data',
-                },
-            });
-            if (res.data.success) {
-                const newUrl = res.data.data.apkUrl;
+            const data = await uploadApkFile(formData);
+            if (data.success) {
+                const newUrl = data.data.apkUrl;
                 setApkUrlInput(newUrl);
                 showToast('APK file uploaded and hosted successfully!');
             } else {
-                showToast(res.data.message || 'Upload failed', 'error');
+                showToast(data.message || 'Upload failed', 'error');
             }
         } catch (err) {
             showToast(err.response?.data?.message || 'Error uploading file', 'error');
@@ -130,15 +406,14 @@ const AdminDashboard = () => {
         setLoading(true);
         await fetchUsers(newPage);
         setLoading(false);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     const handlePromote = async (userId) => {
         try {
-            const res = await api.post(`/admin/promote/${userId}`);
-            if (res.data.success) {
-                showToast(res.data.message);
-                setUsers(users.map(u => u.id === userId ? { ...u, role: 'admin' } : u));
+            const data = await promoteUser(userId);
+            if (data.success) {
+                showToast(data.message);
+                setUsers(users.map(u => u.id === userId ? { ...u, role: 'super_admin' } : u));
             }
         } catch (err) {
             showToast('Promotion failed', 'error');
@@ -147,9 +422,9 @@ const AdminDashboard = () => {
 
     const handleDemote = async (userId) => {
         try {
-            const res = await api.post(`/admin/demote/${userId}`);
-            if (res.data.success) {
-                showToast(res.data.message);
+            const data = await demoteUser(userId);
+            if (data.success) {
+                showToast(data.message);
                 setUsers(users.map(u => u.id === userId ? { ...u, role: 'user' } : u));
             }
         } catch (err) {
@@ -172,16 +447,16 @@ const AdminDashboard = () => {
         }
         setSending(true);
         try {
-            const res = await api.post('/admin/send-push', {
+            const data = await sendPushNotification({
                 userId: selectedUser.id,
                 title: notificationTitle.trim(),
                 body: notificationBody.trim()
             });
-            if (res.data.success) {
+            if (data.success) {
                 showToast('Push notification sent successfully!');
                 setShowModal(false);
             } else {
-                showToast(res.data.message || 'Failed to send notification', 'error');
+                showToast(data.message || 'Failed to send notification', 'error');
             }
         } catch (err) {
             showToast(err.response?.data?.message || 'Error sending notification', 'error');
@@ -190,223 +465,222 @@ const AdminDashboard = () => {
         }
     };
 
-    if (loading) return <div className="admin-loading">Loading Management Console...</div>;
+    if (loading) return (
+        <div className="admin-loading-wrapper">
+            <div className="admin-spinner"></div>
+            <p>Loading Console Details...</p>
+        </div>
+    );
 
     return (
-        <div className="admin-container">
-            <header className="admin-header">
-                <h1><MdAdminPanelSettings size={40} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} /> Admin Command Center</h1>
-                <p>System-wide overview and management</p>
-                <button className="broadcast-btn" onClick={() => handleOpenModal({ id: 'all', email: 'All Users (Broadcast)' })}>
-                    <MdNotificationsActive size={18} style={{ marginRight: '6px', verticalAlign: 'middle' }} /> Broadcast Alert
-                </button>
-            </header>
+        <div className="admin-view-pane fade-in">
+            {activeTab === 'overview' && (
+                <AdminOverview 
+                    stats={stats} 
+                    users={users} 
+                    integrations={integrations} 
+                />
+            )}
 
-            <section className="admin-stats-grid">
-                <div className="admin-stat-card">
-                    <h3>Total Users</h3>
-                    <p className="stat-value">{stats?.totalUsers || 0}</p>
-                </div>
-                <div className="admin-stat-card">
-                    <h3>Total Transactions</h3>
-                    <p className="stat-value">{stats?.totalTransactions || 0}</p>
-                </div>
-                <div className="admin-stat-card">
-                    <h3>Total Volume</h3>
-                    <p className="stat-value">₹{stats?.totalVolume?.toLocaleString() || 0}</p>
-                </div>
-            </section>
+            {activeTab === 'users' && (
+                <AdminUsers 
+                    users={users}
+                    currentUserId={currentUserId}
+                    currentPage={currentPage}
+                    totalPages={totalPages}
+                    onPageChange={handlePageChange}
+                    onPromote={handlePromote}
+                    onDemote={handleDemote}
+                    onOpenModal={handleOpenModal}
+                />
+            )}
 
-            <section className="admin-settings-section">
-                <h2>App Settings</h2>
-                <div className="admin-setting-card">
-                    <h3>Expo Dev APK Build URL / Direct File Upload</h3>
-                    <p className="setting-desc">You can directly upload your built `.apk` file below to host it on the server, or paste an external EAS build URL.</p>
-                    <div className="apk-url-input-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '15px', alignItems: 'stretch' }}>
-                        <div style={{ display: 'flex', gap: '10px', width: '100%' }}>
-                            <input
-                                type="text"
-                                placeholder="https://expo.dev/artifacts/eas/..."
-                                value={apkUrlInput}
-                                onChange={(e) => setApkUrlInput(e.target.value)}
-                                className="apk-url-input"
-                                style={{ flex: 1, margin: 0 }}
-                            />
-                            <button className="save-apk-url-btn" onClick={handleSaveApkUrl} disabled={savingApkUrl}>
-                                {savingApkUrl ? 'Saving...' : 'Save URL'}
-                            </button>
-                        </div>
-                        
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                            <label className="save-apk-url-btn" style={{
-                                backgroundColor: 'var(--primary-color)',
-                                color: 'white',
-                                padding: '10px 20px',
-                                borderRadius: '8px',
-                                cursor: 'pointer',
-                                fontSize: '0.95rem',
-                                fontWeight: '600',
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                width: 'auto',
-                                opacity: uploadingApk ? 0.7 : 1
-                            }}>
-                                <input
-                                    type="file"
-                                    accept=".apk"
-                                    onChange={handleFileChange}
-                                    style={{ display: 'none' }}
-                                    disabled={uploadingApk}
-                                />
-                                {uploadingApk ? 'Uploading...' : 'Upload Direct APK File'}
-                            </label>
-                            {uploadingApk && <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>Uploading APK file to server static folder...</span>}
-                        </div>
-                    </div>
-                </div>
-            </section>
+            {activeTab === 'plans' && (
+                <AdminPlans 
+                    plans={plans}
+                    savingPlan={savingPlan}
+                    onSavePlan={handleSavePlan}
+                    onDeletePlan={handleDeletePlan}
+                    showToast={showToast}
+                />
+            )}
 
-            <section className="admin-users-section">
-                <h2>User Management</h2>
-                <div className="admin-table-wrapper">
-                    <table className="admin-table">
-                        <thead>
-                            <tr>
-                                <th>Email</th>
-                                <th>Display Name</th>
-                                <th>Role</th>
-                                <th>Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {users.map(u => (
-                                <tr key={u.id}>
-                                    <td>{u.email}</td>
-                                    <td>{u.displayName || '-'}</td>
-                                    <td>
-                                        <span className={`role-badge ${u.role}`}>
-                                            {u.role}
-                                        </span>
-                                    </td>
-                                    <td>
-                                        <div className="action-button-group">
-                                            {u.role !== 'admin' ? (
-                                                <button
-                                                    className="promote-btn"
-                                                    onClick={() => handlePromote(u.id)}
-                                                >
-                                                    Make Admin
-                                                </button>
-                                            ) : (
-                                                u.id !== currentUserId && (
-                                                    <button
-                                                        className="demote-btn"
-                                                        onClick={() => handleDemote(u.id)}
-                                                    >
-                                                        Mark as User
-                                                    </button>
-                                                )
-                                            )}
-                                            <button
-                                                className="send-push-btn"
-                                                onClick={() => handleOpenModal({ id: u.id, email: u.email })}
-                                            >
-                                                Send Push
-                                            </button>
-                                        </div>
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+            {activeTab === 'integrations' && (
+                <AdminIntegrations 
+                    integrations={integrations}
+                    savingProvider={savingProvider}
+                    onUpdateState={updateIntegrationState}
+                    onUpdateCred={updateCredentialField}
+                    onAddCred={addCredentialField}
+                    onRemoveCred={removeCredentialField}
+                    onSaveIntegration={handleSaveIntegration}
+                    onDeleteIntegration={handleDeleteIntegration}
+                    onOpenModal={() => setShowIntegrationModal(true)}
+                />
+            )}
 
-                {totalPages > 1 && (
-                    <div className="admin-pagination">
-                        <button
-                            disabled={currentPage === 1}
-                            onClick={() => handlePageChange(currentPage - 1)}
-                            className="page-btn"
-                        >
-                            Previous
-                        </button>
-                        <span className="page-info">
-                            Page {currentPage} of {totalPages}
-                        </span>
-                        <button
-                            disabled={currentPage === totalPages}
-                            onClick={() => handlePageChange(currentPage + 1)}
-                            className="page-btn"
-                        >
-                            Next
-                        </button>
-                    </div>
-                )}
-            </section>
+            {activeTab === 'app_settings' && (
+                <AdminAppSettings 
+                    apkUrlInput={apkUrlInput}
+                    setApkUrlInput={setApkUrlInput}
+                    savingApkUrl={savingApkUrl}
+                    uploadingApk={uploadingApk}
+                    onSaveApkUrl={handleSaveApkUrl}
+                    onFileChange={handleFileChange}
+                />
+            )}
 
+            {activeTab === 'broadcast' && (
+                <AdminBroadcast 
+                    users={users}
+                    selectedUser={selectedUser}
+                    setSelectedUser={setSelectedUser}
+                    notificationTitle={notificationTitle}
+                    setNotificationTitle={setNotificationTitle}
+                    notificationBody={notificationBody}
+                    setNotificationBody={setNotificationBody}
+                    sending={sending}
+                    onSendPush={handleSendPush}
+                />
+            )}
+
+            {/* Toast Notification */}
             <Toast show={toast.show} message={toast.message} type={toast.type} />
 
+            {/* Direct Push Modal */}
             {showModal && (
                 <div className="admin-modal-overlay" onClick={() => setShowModal(false)}>
                     <div className="admin-modal-content" onClick={(e) => e.stopPropagation()}>
                         <div className="admin-modal-header">
                             <h2>
-                                <MdNotificationsActive size={24} color="var(--primary-color)" style={{ verticalAlign: 'middle', marginRight: '8px' }} />
-                                Send Push Notification
+                                <MdNotificationsActive size={24} color="var(--primary-color)" />
+                                Send Targeted Push Notification
                             </h2>
                             <button className="close-modal-btn" onClick={() => setShowModal(false)}>&times;</button>
                         </div>
                         <form onSubmit={handleSendPush} className="admin-modal-form">
                             <div className="form-group">
-                                <label>Recipient</label>
-                                <select 
-                                    value={selectedUser?.id || ''} 
-                                    onChange={(e) => {
-                                        const val = e.target.value;
-                                        if (val === 'all') {
-                                            setSelectedUser({ id: 'all', email: 'All Users (Broadcast)' });
-                                        } else {
-                                            const foundUser = users.find(u => u.id === val);
-                                            if (foundUser) {
-                                                setSelectedUser({ id: foundUser.id, email: foundUser.email });
-                                            }
-                                        }
-                                    }}
-                                    className="recipient-select"
-                                >
-                                    <option value="all">All Users (Broadcast)</option>
-                                    {users.map(u => (
-                                        <option key={u.id} value={u.id}>
-                                            {u.email} {u.displayName ? `(${u.displayName})` : ''}
-                                        </option>
-                                    ))}
-                                </select>
+                                <label>Target Recipient</label>
+                                <input
+                                    type="text"
+                                    value={selectedUser?.email || 'All Users'}
+                                    readOnly
+                                    className="admin-form-input disabled"
+                                />
                             </div>
                             <div className="form-group">
                                 <label>Notification Title</label>
-                                <input 
-                                    type="text" 
-                                    placeholder="Enter alert title..." 
-                                    value={notificationTitle} 
-                                    onChange={(e) => setNotificationTitle(e.target.value)} 
-                                    required 
+                                <input
+                                    type="text"
+                                    placeholder="Alert Title..."
+                                    value={notificationTitle}
+                                    onChange={(e) => setNotificationTitle(e.target.value)}
+                                    className="admin-form-input"
+                                    required
                                 />
                             </div>
                             <div className="form-group">
-                                <label>Notification Body</label>
-                                <textarea 
-                                    placeholder="Enter message body..." 
-                                    value={notificationBody} 
-                                    onChange={(e) => setNotificationBody(e.target.value)} 
+                                <label>Message Body</label>
+                                <textarea
+                                    placeholder="Alert body text..."
+                                    value={notificationBody}
+                                    onChange={(e) => setNotificationBody(e.target.value)}
                                     rows="4"
-                                    required 
+                                    className="admin-form-input"
+                                    required
                                 />
                             </div>
                             <div className="admin-modal-actions">
-                                <button type="button" className="cancel-btn" onClick={() => setShowModal(false)}>Cancel</button>
-                                <button type="submit" className="submit-btn" disabled={sending}>
+                                <button type="button" className="admin-sec-btn" onClick={() => setShowModal(false)}>Cancel</button>
+                                <button type="submit" className="admin-primary-btn" disabled={sending}>
                                     {sending ? 'Sending...' : 'Send Notification'}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Add Custom Integration Modal */}
+            {showIntegrationModal && (
+                <div className="admin-modal-overlay" onClick={() => setShowIntegrationModal(false)}>
+                    <div className="admin-modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '540px' }}>
+                        <div className="admin-modal-header">
+                            <h2>
+                                <MdPayment size={24} color="var(--primary-color)" />
+                                Add New Custom Integration / Gateway
+                            </h2>
+                            <button className="close-modal-btn" onClick={() => setShowIntegrationModal(false)}>&times;</button>
+                        </div>
+                        <form onSubmit={handleCreateCustomIntegration} className="admin-modal-form">
+                            <div className="form-group">
+                                <label>Provider / Gateway Name</label>
+                                <input
+                                    type="text"
+                                    placeholder="e.g. PhonePe, SendGrid, PayPal, Twilio"
+                                    value={newProviderName}
+                                    onChange={(e) => setNewProviderName(e.target.value)}
+                                    className="admin-form-input"
+                                    required
+                                />
+                            </div>
+                            <div className="form-group">
+                                <label>Environment</label>
+                                <select
+                                    value={newProviderEnv}
+                                    onChange={(e) => setNewProviderEnv(e.target.value)}
+                                    className="admin-form-input"
+                                >
+                                    <option value="sandbox">🧪 Sandbox / Test Mode</option>
+                                    <option value="live">🚀 Live / Production Mode</option>
+                                </select>
+                            </div>
+
+                            <div className="form-group">
+                                <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <span>Credential Field Keys & Values</span>
+                                    <button 
+                                        type="button" 
+                                        onClick={() => setNewCreds([...newCreds, { key: '', value: '' }])}
+                                        style={{ background: 'none', border: 'none', color: 'var(--primary-color)', fontWeight: 'bold', cursor: 'pointer' }}
+                                    >
+                                        + Add Field
+                                    </button>
+                                </label>
+                                {newCreds.map((cred, idx) => (
+                                    <div key={idx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                                        <input
+                                            type="text"
+                                            placeholder="Key Name (e.g. apiKey)"
+                                            value={cred.key}
+                                            onChange={(e) => {
+                                                const updated = [...newCreds];
+                                                updated[idx].key = e.target.value;
+                                                setNewCreds(updated);
+                                            }}
+                                            className="admin-form-input"
+                                            style={{ flex: 1 }}
+                                        />
+                                        <input
+                                            type="text"
+                                            placeholder="Value (Secret / Key)"
+                                            value={cred.value}
+                                            onChange={(e) => {
+                                                const updated = [...newCreds];
+                                                updated[idx].value = e.target.value;
+                                                setNewCreds(updated);
+                                            }}
+                                            className="admin-form-input"
+                                            style={{ flex: 1 }}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+
+                            <div className="admin-modal-actions">
+                                <button type="button" className="admin-sec-btn" onClick={() => setShowIntegrationModal(false)}>Cancel</button>
+                                <button type="submit" className="admin-primary-btn">
+                                    Create Integration
                                 </button>
                             </div>
                         </form>
