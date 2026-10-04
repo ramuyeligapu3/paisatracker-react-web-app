@@ -78,7 +78,7 @@
   width: 100%;
 }
 
-.google-login-btn-wrapper > div {
+.google-login-btn-wrapper>div {
   width: 100% !important;
 }
 
@@ -252,11 +252,11 @@
   transition: all 0.2s ease;
 }
 
-.checkbox-container:hover input ~ .checkmark {
+.checkbox-container:hover input~.checkmark {
   border-color: var(--primary-color);
 }
 
-.checkbox-container input:checked ~ .checkmark {
+.checkbox-container input:checked~.checkmark {
   background-color: var(--primary-color);
   border-color: var(--primary-color);
 }
@@ -274,7 +274,7 @@
   transform: rotate(45deg);
 }
 
-.checkbox-container input:checked ~ .checkmark:after {
+.checkbox-container input:checked~.checkmark:after {
   display: block;
 }
 
@@ -338,7 +338,9 @@
 }
 
 @keyframes spinAuth {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* View Switcher Footer */
