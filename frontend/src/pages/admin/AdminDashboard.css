@@ -1130,3 +1130,87 @@
         padding: 1.5rem;
     }
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SUPER ADMIN MOBILE RESPONSIVE MEDIA QUERIES (TABLETS & PHONES)
+   ══════════════════════════════════════════════════════════════════════════ */
+@media (max-width: 768px) {
+    .admin-stats-grid,
+    .grid-metrics-row,
+    .admin-grid-2col,
+    .admin-grid-3col,
+    .plans-cards-grid,
+    .integrations-cards-grid {
+        grid-template-columns: 1fr !important;
+        gap: 1rem !important;
+    }
+
+    .admin-main-content {
+        padding: 1rem !important;
+    }
+
+    .admin-topbar {
+        flex-direction: column !important;
+        align-items: stretch !important;
+        gap: 0.85rem !important;
+        padding: 1rem !important;
+    }
+
+    .admin-topbar-actions {
+        flex-wrap: wrap !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+    }
+
+    .layout-switcher-group {
+        width: 100% !important;
+        justify-content: center !important;
+    }
+
+    .layout-btn {
+        flex: 1 !important;
+        justify-content: center !important;
+    }
+
+    .table-responsive,
+    .admin-table-container,
+    .admin-table-wrapper {
+        width: 100% !important;
+        overflow-x: auto !important;
+        -webkit-overflow-scrolling: touch !important;
+    }
+
+    .admin-table {
+        min-width: 650px !important;
+    }
+
+    .admin-modal-content {
+        width: 94% !important;
+        padding: 1.25rem !important;
+        margin: 1rem !important;
+    }
+
+    .admin-modal-actions {
+        flex-direction: column-reverse !important;
+        gap: 0.5rem !important;
+    }
+
+    .admin-modal-actions button {
+        width: 100% !important;
+    }
+}
+
+@media (max-width: 480px) {
+    .admin-topbar h1, .admin-topbar h2 {
+        font-size: 1.25rem !important;
+    }
+
+    .stat-card-value {
+        font-size: 1.5rem !important;
+    }
+
+    .admin-tab-btn {
+        padding: 0.5rem 0.75rem !important;
+        font-size: 0.8rem !important;
+    }
+}

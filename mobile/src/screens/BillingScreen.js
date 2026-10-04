@@ -126,7 +126,6 @@ const BillingScreen = ({ navigation }) => {
     });
     detectInstalledUpiApps();
     fetchData();
-    fetchPurchaseHistory();
   }, []);
 
   const detectInstalledUpiApps = async () => {
@@ -283,23 +282,25 @@ const BillingScreen = ({ navigation }) => {
       const checkoutUrl = res.data.redirect_url;
       const rawDeeplink = res.data.deeplink || res.data.raw_reference?.intentURIData;
 
-      if (rawDeeplink) {
+      if (selectedUpiApp !== 'payu_web' && rawDeeplink) {
         let finalDeeplink = rawDeeplink;
 
         // Construct platform-specific intent deeplink per official PayU S2S documentation:
         // Android: intent://pay?<intentURIData>#Intent;scheme=upi;package=<package_name>;end
         // iOS: <scheme>://upi/pay?<intentURIData>
         if (!rawDeeplink.startsWith('intent://') && !rawDeeplink.startsWith('upi://') && !rawDeeplink.includes('://')) {
-          const selectedAppObj = MASTER_UPI_APPS.find(a => a.id === selectedUpiApp) || MASTER_UPI_APPS[0];
-          if (Platform.OS === 'android') {
-            finalDeeplink = `intent://pay?${rawDeeplink}#Intent;scheme=upi;package=${selectedAppObj.pkg};end`;
-          } else {
-            finalDeeplink = `${selectedAppObj.scheme}://upi/pay?${rawDeeplink}`;
+          const selectedAppObj = MASTER_UPI_APPS.find(a => a.id === selectedUpiApp);
+          if (selectedAppObj) {
+            if (Platform.OS === 'android') {
+              finalDeeplink = `intent://pay?${rawDeeplink}#Intent;scheme=upi;package=${selectedAppObj.pkg};end`;
+            } else {
+              finalDeeplink = `${selectedAppObj.scheme}://upi/pay?${rawDeeplink}`;
+            }
           }
         }
 
         try {
-          const canOpen = await Linking.canOpenURL(finalDeeplink);
+          const canOpen = await Linking.canOpenURL(finalDeeplink).catch(() => false);
           if (canOpen) {
             await Linking.openURL(finalDeeplink);
             setTimeout(() => handlePaymentInitiated(paymentId), 2000);
@@ -308,14 +309,13 @@ const BillingScreen = ({ navigation }) => {
         } catch (linkErr) {
           console.log('[Deeplink Open Warning]:', linkErr.message);
         }
+      }
 
-        // Fallback to PayU Web Checkout page if native app cannot be launched directly
-        if (checkoutUrl) {
-          await WebBrowser.openBrowserAsync(checkoutUrl, { modalEnabled: true });
-          handlePaymentInitiated(paymentId);
-        }
-      } else if (checkoutUrl) {
-        await WebBrowser.openBrowserAsync(checkoutUrl, { modalEnabled: true });
+      // Fallback to PayU Web Checkout page inside In-App Browser modal
+      if (checkoutUrl) {
+        await WebBrowser.openBrowserAsync(checkoutUrl, { modalEnabled: true }).catch(err => {
+          console.log('[WebBrowser Open Error]:', err);
+        });
         handlePaymentInitiated(paymentId);
       } else {
         Alert.alert('Success', 'Order initiated successfully.');

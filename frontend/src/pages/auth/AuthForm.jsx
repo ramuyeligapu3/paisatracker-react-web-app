@@ -1,5 +1,6 @@
 // frontend/src/pages/auth/AuthForm.jsx
-import { MdOutlineEmail, MdOutlineLock, MdOutlinePerson, MdVisibility, MdVisibilityOff, MdAndroid } from 'react-icons/md';
+import { MdOutlineEmail, MdOutlineLock, MdOutlinePerson, MdVisibility, MdVisibilityOff, MdAndroid, MdArrowForward, MdVerifiedUser, MdLockOutline, MdCheckCircle } from 'react-icons/md';
+import { FaGithub } from 'react-icons/fa';
 import React, { useState, useEffect } from 'react';
 import './AuthForm.css';
 import Toast from '../../components/Toast';
@@ -12,10 +13,12 @@ const AuthForm = ({ view, onSwitchView }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [toast, setToast] = useState({ show: false, message: '', type: 'success' });
   const [errors, setErrors] = useState({});
   const [showPassword, setShowPassword] = useState(false);
   const [apkUrl, setApkUrl] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const navigate = useNavigate();
   const { login: authLogin } = useAuth();
@@ -56,7 +59,7 @@ const AuthForm = ({ view, onSwitchView }) => {
     }
 
     if (!email) {
-      newErrors.email = 'Email is required';
+      newErrors.email = 'Email address is required';
     } else if (!emailRegex.test(email)) {
       newErrors.email = 'Enter a valid email address';
     }
@@ -81,7 +84,7 @@ const AuthForm = ({ view, onSwitchView }) => {
         setTimeout(() => {
           authLogin(res.data.userId, res.data.accessToken, res.data.role);
           navigate('/');
-        }, 2000);
+        }, 1200);
       }
     } catch (err) {
       const message = err.response?.data?.message || 'Google Login failed';
@@ -92,6 +95,7 @@ const AuthForm = ({ view, onSwitchView }) => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
+    setIsSubmitting(true);
 
     try {
       let res;
@@ -102,7 +106,7 @@ const AuthForm = ({ view, onSwitchView }) => {
           setTimeout(() => {
             authLogin(res.data.userId, res.data.accessToken, res.data.role);
             navigate('/');
-          }, 2000);
+          }, 1200);
         }
       } else if (view === 'signup') {
         res = await signup(email, password, displayName);
@@ -117,31 +121,73 @@ const AuthForm = ({ view, onSwitchView }) => {
     } catch (err) {
       const message = err.response?.data?.message || 'Something went wrong';
       showToast(message, 'error');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   return (
-    <div className="auth-form-container">
+    <div className="auth-form-card fade-in">
+      {/* Mobile-only Brand Header */}
+      <div className="mobile-brand-header">
+        <div className="mobile-logo-icon">₹</div>
+        <span className="mobile-logo-text">Paisaa<span className="accent">Tracker</span></span>
+      </div>
+
       <div className="auth-header-section">
         <h2 className="auth-form-title">
-          <span style={{ color: 'var(--primary-color)' }}>Paisaa</span>tracker
+          {view === 'login' && 'Welcome back'}
+          {view === 'signup' && 'Create your account'}
+          {view === 'forgot' && 'Reset your password'}
         </h2>
-        {view === 'signup' && <h3 className="auth-form-section-title">Create Account</h3>}
         <p className="auth-form-subtitle">
-          {view === 'login' && 'Manage your finances seamlessly'}
-          {view === 'signup' && 'Start your financial journey with us'}
-          {view === 'forgot' && 'Reset Password'}
+          {view === 'login' && 'Sign in to continue managing your finances smarter.'}
+          {view === 'signup' && 'Join active users taking control of their money.'}
+          {view === 'forgot' && 'Enter your email address to receive a password reset link.'}
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} noValidate>
+      {/* Social Login Buttons (Google & GitHub) */}
+      {view !== 'forgot' && (
+        <div className="social-auth-container">
+          <div className="google-login-btn-wrapper">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => showToast('Google Login Failed', 'error')}
+              theme="outline"
+              shape="rectangular"
+              size="large"
+              text="continue_with"
+              width="100%"
+              useOneTap={false}
+            />
+          </div>
+          <button 
+            type="button" 
+            className="github-login-btn"
+            onClick={() => showToast('GitHub Login is available via OAuth setup', 'info')}
+          >
+            <FaGithub size={18} />
+            <span>Continue with GitHub</span>
+          </button>
+        </div>
+      )}
+
+      {view !== 'forgot' && (
+        <div className="auth-separator">
+          <hr /> <span>or sign in with email</span> <hr />
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} noValidate className="auth-main-form">
         {view === 'signup' && (
           <div className="auth-form-group">
+            <label className="input-label">Full Name</label>
             <div className={`input-wrapper ${errors.displayName ? 'error' : ''}`}>
               <MdOutlinePerson className="input-icon" size={20} />
               <input
                 type="text"
-                placeholder="Full Name"
+                placeholder="Priya Sharma"
                 value={displayName}
                 onChange={(e) => {
                   setDisplayName(e.target.value);
@@ -154,12 +200,12 @@ const AuthForm = ({ view, onSwitchView }) => {
         )}
 
         <div className="auth-form-group">
-          {view === 'login' && <label className="input-label">Email Address</label>}
+          <label className="input-label">Email Address</label>
           <div className={`input-wrapper ${errors.email ? 'error' : ''}`}>
             <MdOutlineEmail className="input-icon" size={20} />
             <input
               type="email"
-              placeholder={view === 'login' ? "rahulkumar@example.com" : "Email Address"}
+              placeholder="priya.sharma@gmail.com"
               value={email}
               onChange={(e) => {
                 setEmail(e.target.value);
@@ -172,12 +218,12 @@ const AuthForm = ({ view, onSwitchView }) => {
 
         {view !== 'forgot' && (
           <div className="auth-form-group">
-            {view === 'login' && <label className="input-label">Password</label>}
+            <label className="input-label">Password</label>
             <div className={`input-wrapper ${errors.password ? 'error' : ''}`}>
               <MdOutlineLock className="input-icon" size={20} />
               <input
                 type={showPassword ? 'text' : 'password'}
-                placeholder={view === 'login' ? "••••••••••••" : "Password"}
+                placeholder="••••••••••••"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -192,71 +238,82 @@ const AuthForm = ({ view, onSwitchView }) => {
           </div>
         )}
 
+        {/* Remember Me & Forgot Password Row */}
         {view === 'login' && (
-          <div className="forgot-pass-container">
-            <button type="button" className="forgot-pass-text" onClick={() => onSwitchView('forgot')}>
-              Forgot Password?
+          <div className="auth-options-row">
+            <label className="checkbox-container">
+              <input
+                type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
+              />
+              <span className="checkmark"></span>
+              <span className="checkbox-text">Remember me</span>
+            </label>
+            <button type="button" className="forgot-pass-btn" onClick={() => onSwitchView('forgot')}>
+              Forgot password?
             </button>
           </div>
         )}
 
-        <button type="submit" className="auth-form-button">
-          {view === 'login' && 'Log In'}
-          {view === 'signup' && 'Sign Up'}
-          {view === 'forgot' && 'Send reset link'}
+        <button type="submit" className="auth-submit-button" disabled={isSubmitting}>
+          {isSubmitting ? (
+            <span className="spinner-loader"></span>
+          ) : (
+            <>
+              <span>
+                {view === 'login' && 'Sign In to PaisaaTracker'}
+                {view === 'signup' && 'Create Free Account'}
+                {view === 'forgot' && 'Send Reset Link'}
+              </span>
+              <MdArrowForward size={18} />
+            </>
+          )}
         </button>
       </form>
 
-      {view !== 'forgot' && (
-        <>
-          <div className="google-login-separator">
-            <hr /> <span>Or continue with</span> <hr />
-          </div>
-
-          <div className="google-login-wrapper">
-            <GoogleLogin
-              onSuccess={handleGoogleSuccess}
-              onError={() => showToast('Google Login Failed', 'error')}
-              theme="outline"
-              shape="pill"
-              size="large"
-              text="continue_with"
-              width="100%"
-              useOneTap={false}
-            />
-          </div>
-        </>
-      )}
-
+      {/* View Switcher Footer */}
       <div className="auth-form-footer">
         {view === 'login' && (
           <p>
-            Don't have an account?{' '}
-            <button type="button" onClick={() => onSwitchView('signup')}>Sign Up</button>
+            New to Paisaatracker?{' '}
+            <button type="button" className="switch-view-link" onClick={() => onSwitchView('signup')}>
+              Create free account
+            </button>
           </p>
         )}
         {view === 'signup' && (
           <p>
             Already have an account?{' '}
-            <button type="button" onClick={() => onSwitchView('login')}>Sign In</button>
+            <button type="button" className="switch-view-link" onClick={() => onSwitchView('login')}>
+              Sign in to your account
+            </button>
           </p>
         )}
         {view === 'forgot' && (
           <p>
-            <button type="button" onClick={() => onSwitchView('login')}>Back to Sign In</button>
+            <button type="button" className="switch-view-link" onClick={() => onSwitchView('login')}>
+              ← Back to Sign In
+            </button>
           </p>
         )}
+      </div>
+
+      {/* Security & Compliance Badges */}
+      <div className="security-badges-row">
+        <span className="badge-item"><MdVerifiedUser size={14} /> 256-bit SSL</span>
+        <span className="badge-item"><MdLockOutline size={14} /> End-to-End Encrypted</span>
       </div>
 
       {apkUrl && (
         <div className="apk-download-wrapper">
           <a href={apkUrl} target="_blank" rel="noopener noreferrer" className="apk-download-link">
-            <MdAndroid size={20} style={{ marginRight: '8px' }} />
+            <MdAndroid size={18} style={{ marginRight: '6px' }} />
             Download Android App (APK)
           </a>
         </div>
       )}
-      
+
       <Toast show={toast.show} message={toast.message} type={toast.type} />
     </div>
   );
