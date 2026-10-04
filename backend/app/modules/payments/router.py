@@ -257,63 +257,32 @@ from fastapi.responses import RedirectResponse
 
 from backend.app.core.config import settings
 
-@router.post("/payu/callback")
+@router.api_route("/payu/callback", methods=["GET", "POST"])
 async def payu_callback(
     request: Request,
     service: PaymentService = Depends(get_payment_service)
 ):
     """
-    PayU Form POST Callback Endpoint (surl / furl).
-    Receives PayU form submission after checkout completion and redirects to Frontend GET page.
+    PayU Form Callback Endpoint (surl / furl).
+    Supports both POST (PayU form submission) and GET (browser redirects/reloads).
+    Receives callback data and redirects to Frontend GET page.
     """
     frontend_base = settings.FRONTEND_URL.rstrip('/')
     try:
-        form_data = await request.form()
-        payload = dict(form_data)
-        print("\n=======================================================")
-        print("PAYU CALLBACK RECEIVED PAYLOAD:", payload)
-        print("=======================================================\n")
-        payment_id = payload.get("txnid", "")
-        status_val = payload.get("status", "").lower()
+        if request.method == "POST":
+            try:
+                form_data = await request.form()
+                payload = dict(form_data)
+            except Exception:
+                payload = {}
+        else:
+            payload = dict(request.query_params)
 
-        # Direct DB update in callback (Disabled in favor of Async Webhook /api/payments/webhooks/payu)
-        # if payment_id:
-        #     try:
-        #         webhook_result = await service.process_webhook(
-        #             gateway_name="payu",
-        #             payload=payload,
-        #             headers=dict(request.headers)
-        #         )
-        #
-        #         provider_payment_id = payload.get("mihpayid") or payload.get("payu_id")
-        #         payment_repo = service.repository
-        #         await payment_repo.update_provider_reference(
-        #             payment_id=payment_id,
-        #             provider_payment_id=provider_payment_id,
-        #             status=webhook_result.status,
-        #             raw_reference=payload
-        #         )
-        #
-        #         if webhook_result.status.value == "success":
-        #             payment_rec = await payment_repo.get_by_id(payment_id)
-        #             if payment_rec:
-        #                 from backend.app.models.models import UserModel, PlanModel
-        #                 user = await UserModel.get(payment_rec.customer_id)
-        #                 if user:
-        #                     order_parts = payment_rec.order_id.split('_')
-        #                     plan_code = "pro"
-        #                     if len(order_parts) >= 2:
-        #                         plan_code = order_parts[1] if order_parts[0] != "Order" else order_parts[2] if len(order_parts) > 2 else order_parts[1]
-        #                     
-        #                     plan_doc = await PlanModel.find_one(PlanModel.plan_id == plan_code)
-        #                     user.plan_id = plan_code
-        #                     user.plan_name = plan_doc.name if plan_doc else plan_code.capitalize()
-        #                     await user.save()
-        #
-        #         verify_req = VerifyPaymentRequest(payment_id=payment_id)
-        #         await service.verify_payment(verify_req)
-        #     except Exception as ex:
-        #         print(f"Callback verification error: {ex}")
+        print("\n=======================================================")
+        print(f"PAYU CALLBACK RECEIVED ({request.method}) PAYLOAD:", payload)
+        print("=======================================================\n")
+        payment_id = payload.get("txnid", "") or payload.get("payment_id", "")
+        status_val = payload.get("status", "").lower()
 
         target_url = f"{frontend_base}/plans?payment_id={payment_id}&status={status_val}"
         print(f"REDIRECTING TO FRONTEND: {target_url}\n")
@@ -372,7 +341,7 @@ from backend.app.core.security import get_current_user
 
 from fastapi.responses import HTMLResponse
 
-@router.get("/payu/checkout-page/{payment_id}", response_class=HTMLResponse)
+@router.api_route("/payu/checkout-page/{payment_id}", methods=["GET", "POST"], response_class=HTMLResponse)
 async def payu_checkout_page(
     payment_id: str,
     service: PaymentService = Depends(get_payment_service)
