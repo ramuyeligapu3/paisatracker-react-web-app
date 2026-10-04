@@ -38,6 +38,7 @@ import WalletsScreen from './src/screens/WalletsScreen';
 import SmsInboxScreen from './src/screens/SmsInboxScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 import AiAssistantScreen from './src/screens/AiAssistantScreen';
+import BillingScreen from './src/screens/BillingScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 let messaging = null;
@@ -113,17 +114,26 @@ const Navigation = () => {
           <Stack.Screen name="SmsInbox" component={SmsInboxScreen} options={{ headerShown: false }} />
           <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} options={{ headerShown: false }} />
           <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="Billing" component={BillingScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>
   );
 };
 
-// Gate component: shows lock screen overlay if app is locked
+// Gate component: shows lock screen overlay on top without unmounting navigation stack
 const AppLockGate = ({ children }) => {
   const { isLocked } = useAppLock();
-  if (isLocked) return <AppLockScreen />;
-  return children;
+  return (
+    <View style={{ flex: 1 }}>
+      {children}
+      {isLocked && (
+        <View style={StyleSheet.absoluteFill}>
+          <AppLockScreen />
+        </View>
+      )}
+    </View>
+  );
 };
 
 export default function App() {
@@ -149,16 +159,16 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <StatusBar 
-          barStyle={darkMode ? "light-content" : "dark-content"} 
-          backgroundColor={darkMode ? "#1A1F1C" : "#F5F6F8"} 
-          translucent={false} 
+        <StatusBar
+          barStyle={darkMode ? "light-content" : "dark-content"}
+          backgroundColor={darkMode ? "#1A1F1C" : "#F5F6F8"}
+          translucent={false}
         />
         <AuthProvider>
           <NotificationProvider>
             <AppLockProvider>
               <AppLockGate>
-                <NavigationContainer 
+                <NavigationContainer
                   key={darkMode ? 'dark' : 'light'}
                   theme={darkMode ? {
                     ...DarkTheme,

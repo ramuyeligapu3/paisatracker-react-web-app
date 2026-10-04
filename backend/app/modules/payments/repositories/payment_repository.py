@@ -84,12 +84,14 @@ class PaymentRepository:
         gateway: str,
         event_type: str,
         payload: Dict[str, Any],
-        signature_valid: bool = True
+        signature_valid: bool = True,
+        event_status: str = "received"
     ) -> PaymentEventRecordModel:
         event = PaymentEventRecordModel(
             payment_id=payment_id,
             gateway=gateway,
             event_type=event_type,
+            event_status=event_status,
             signature_valid=signature_valid,
             payload=payload,
             processed=True

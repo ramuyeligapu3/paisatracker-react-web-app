@@ -5,7 +5,7 @@ import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 const getBaseUrl = () => {
-    const USE_PRODUCTION = true; // Toggle between Render and Local dev
+    const USE_PRODUCTION = true; // Set to true for production server (https://paisaatracker.onrender.com)
 
     if (USE_PRODUCTION) {
         const url = 'https://paisaatracker.onrender.com';

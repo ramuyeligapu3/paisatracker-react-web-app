@@ -1,12 +1,21 @@
-// src/screens/SecurityPrivacyScreen.js
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Switch, Alert } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
 import * as SecureStore from 'expo-secure-store';
+import { useAppLock } from '../context/AppLockContext';
+
+const TIMEOUT_OPTIONS = [
+    { label: 'Immediately', value: 0 },
+    { label: '1 Minute', value: 60 },
+    { label: '5 Minutes', value: 300 },
+    { label: '15 Minutes', value: 900 },
+    { label: '30 Minutes', value: 1800 },
+];
 
 const SecurityPrivacyScreen = ({ navigation }) => {
     const insets = useSafeAreaInsets();
+    const { lockTimeoutSeconds, updateLockTimeout } = useAppLock();
     const [biometricEnabled, setBiometricEnabled] = useState(false);
     const [appLockEnabled, setAppLockEnabled] = useState(false);
 
@@ -19,9 +28,7 @@ const SecurityPrivacyScreen = ({ navigation }) => {
             const bioStatus = await SecureStore.getItemAsync('biometricsEnabled');
             setBiometricEnabled(bioStatus === 'true');
 
-            // For now, assume App Lock is synced with biometrics if we don't have a separate flag
             const lockStatus = await SecureStore.getItemAsync('appLockEnabled');
-            // If it's null, we default it to true since we hardcoded 30 seconds globally currently
             setAppLockEnabled(lockStatus !== 'false');
         } catch (e) {
             console.log('Failed to load preferences', e);
@@ -36,6 +43,22 @@ const SecurityPrivacyScreen = ({ navigation }) => {
     const toggleAppLock = async (value) => {
         setAppLockEnabled(value);
         await SecureStore.setItemAsync('appLockEnabled', value ? 'true' : 'false');
+    };
+
+    const selectTimeoutOption = () => {
+        Alert.alert(
+            'App Lock Timeout',
+            'Lock app after background inactivity:',
+            TIMEOUT_OPTIONS.map(opt => ({
+                text: opt.value === lockTimeoutSeconds ? `✓ ${opt.label}` : opt.label,
+                onPress: () => updateLockTimeout(opt.value)
+            })).concat([{ text: 'Cancel', style: 'cancel' }])
+        );
+    };
+
+    const getTimeoutLabel = () => {
+        const found = TIMEOUT_OPTIONS.find(o => o.value === lockTimeoutSeconds);
+        return found ? found.label : `${Math.round(lockTimeoutSeconds / 60)} Minutes`;
     };
 
     const handleAction = (title) => {
@@ -129,8 +152,30 @@ const SecurityPrivacyScreen = ({ navigation }) => {
                         subtitle: 'Require PIN to open app',
                         isSwitch: true,
                         switchValue: appLockEnabled,
-                        onSwitchChange: toggleAppLock
+                        onSwitchChange: toggleAppLock,
+                        isLast: !appLockEnabled
                     })}
+                    {appLockEnabled && (
+                        <TouchableOpacity
+                            style={[styles.settingRow, styles.settingRowBorder]}
+                            onPress={selectTimeoutOption}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.iconContainer}>
+                                <Feather name="clock" size={20} color="#374151" />
+                            </View>
+                            <View style={styles.textContainer}>
+                                <Text style={styles.settingTitle}>Lock Timeout</Text>
+                                <Text style={styles.settingSubtitle}>Lock app after background inactivity</Text>
+                            </View>
+                            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                                <Text style={{ fontSize: 14, color: '#10B981', fontWeight: '600', marginRight: 4 }}>
+                                    {getTimeoutLabel()}
+                                </Text>
+                                <Feather name="chevron-right" size={20} color="#9CA3AF" />
+                            </View>
+                        </TouchableOpacity>
+                    )}
                     {renderSettingRow({
                         iconName: 'share-2',
                         title: 'Data Sharing',
