@@ -90,17 +90,17 @@ const renderBodyText = (bodyText, styles) => {
                 if (isMatch) {
                     const isPositive = part.includes('+') || part.toLowerCase().includes('credited');
                     const isWarning = part.includes('-') || part.toLowerCase().includes('limit') || part.toLowerCase().includes('reached') || part.includes('90%');
-                    
+
                     return (
-                        <Text 
-                            key={idx} 
+                        <Text
+                            key={idx}
                             style={isPositive ? styles.bodyHighlightPositive : (isWarning ? styles.bodyHighlightWarning : styles.bodyHighlightPositive)}
                         >
                             {part}
                         </Text>
                     );
                 }
-                
+
                 // Bold specific known entity names from the screenshot
                 const namesRegex = /(Food & Dining|Upwork Escrow|Apple Store|Travel Fund|Netflix|iPhone 15 Pro|Mumbai, IN)/gi;
                 if (namesRegex.test(part)) {
@@ -135,11 +135,11 @@ const getSectionData = (notifs) => {
     const now = new Date();
     // Midnight today
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    
+
     // Midnight yesterday
     const startOfYesterday = new Date(startOfToday);
     startOfYesterday.setDate(startOfYesterday.getDate() - 1);
-    
+
     // Start of the week (7 days ago)
     const startOfWeek = new Date(startOfToday);
     startOfWeek.setDate(startOfWeek.getDate() - 7);
@@ -208,7 +208,7 @@ const NotificationCenterScreen = ({ navigation }) => {
 
     const handleMarkAsRead = async (id) => {
         try {
-            setNotifications(prev => 
+            setNotifications(prev =>
                 prev.map(n => n.id === id ? { ...n, is_read: true } : n)
             );
             await api.patch(`/api/notifications/${id}/read`);
@@ -258,13 +258,13 @@ const NotificationCenterScreen = ({ navigation }) => {
         if (titleLower.includes('budget') || titleLower.includes('limit')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <GHTO 
+                    <GHTO
                         style={styles.primaryActionButton}
                         onPress={() => handleActionPress(item.id, 'BudgetPlanning')}
                     >
                         <Text style={styles.primaryActionText}>Adjust Budget</Text>
                     </GHTO>
-                    <GHTO 
+                    <GHTO
                         style={styles.secondaryActionButton}
                         onPress={() => handleMarkAsRead(item.id)}
                     >
@@ -276,7 +276,7 @@ const NotificationCenterScreen = ({ navigation }) => {
         if (titleLower.includes('insight') || titleLower.includes('ai')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <GHTO 
+                    <GHTO
                         style={styles.primaryActionButton}
                         onPress={() => handleActionPress(item.id, 'Insights')}
                     >
@@ -288,7 +288,7 @@ const NotificationCenterScreen = ({ navigation }) => {
         if (titleLower.includes('goal') || titleLower.includes('milestone')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <GHTO 
+                    <GHTO
                         style={styles.primaryActionButton}
                         onPress={() => handleActionPress(item.id, 'Goals')}
                     >
@@ -300,7 +300,7 @@ const NotificationCenterScreen = ({ navigation }) => {
         if (titleLower.includes('login') || titleLower.includes('device') || titleLower.includes('security') || titleLower.includes('sign-in')) {
             return (
                 <View style={styles.actionButtonsContainer}>
-                    <GHTO 
+                    <GHTO
                         style={styles.primaryActionButton}
                         onPress={() => {
                             Alert.alert("Success", "Sign-in approved.");
@@ -309,7 +309,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                     >
                         <Text style={styles.primaryActionText}>Yes, it's me</Text>
                     </GHTO>
-                    <GHTO 
+                    <GHTO
                         style={styles.secondaryActionButton}
                         onPress={() => {
                             Alert.alert("Blocked", "Access rejected. Admin notified.");
@@ -346,7 +346,7 @@ const NotificationCenterScreen = ({ navigation }) => {
     const renderRightActions = (progress, dragX, itemId) => {
         return (
             <View style={styles.rightActionContainer}>
-                <GHTO 
+                <GHTO
                     style={styles.deleteSwipeButton}
                     onPress={() => handleDelete(itemId)}
                     activeOpacity={0.8}
@@ -360,7 +360,7 @@ const NotificationCenterScreen = ({ navigation }) => {
 
     const renderItem = ({ item }) => {
         const meta = getNotificationMeta(item);
-        
+
         return (
             <View style={styles.swipeContainer}>
                 <Swipeable
@@ -368,10 +368,10 @@ const NotificationCenterScreen = ({ navigation }) => {
                     friction={1.5}
                     rightThreshold={40}
                 >
-                    <TouchableOpacity 
+                    <TouchableOpacity
                         activeOpacity={0.9}
                         style={[
-                            styles.card, 
+                            styles.card,
                             !item.is_read && styles.unreadCard
                         ]}
                         onPress={() => {
@@ -391,7 +391,7 @@ const NotificationCenterScreen = ({ navigation }) => {
                                 </Text>
                                 {!item.is_read && <View style={[styles.unreadDot, { backgroundColor: meta.color }]} />}
                             </View>
-                            
+
                             {renderBodyTextMemo(item.body)}
 
                             {renderCardButtons(item)}
@@ -408,120 +408,120 @@ const NotificationCenterScreen = ({ navigation }) => {
 
     return (
         <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-                {/* Header */}
-                <View style={styles.header}>
-                    <View style={styles.headerLeft}>
-                        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-                            <Ionicons name="chevron-back" size={24} color={COLORS.text} />
-                        </TouchableOpacity>
-                        <Text style={styles.headerTitle}>Notifications</Text>
-                    </View>
-
-                    <TouchableOpacity 
-                        onPress={handleMarkAllAsRead} 
-                        disabled={unreadCount === 0}
-                        style={[
-                            styles.markAllReadBtn, 
-                            unreadCount === 0 && styles.markAllReadBtnDisabled
-                        ]}
-                        activeOpacity={0.7}
-                    >
-                        <MaterialCommunityIcons 
-                            name="check-all" 
-                            size={14} 
-                            color={unreadCount === 0 ? '#94A3B8' : '#FFFFFF'} 
-                            style={{ marginRight: 4 }} 
-                        />
-                        <Text style={[
-                            styles.markAllReadText, 
-                            unreadCount === 0 && styles.markAllReadTextDisabled
-                        ]}>
-                            Mark all read
-                        </Text>
+            {/* Header */}
+            <View style={styles.header}>
+                <View style={styles.headerLeft}>
+                    <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+                        <Ionicons name="chevron-back" size={24} color={COLORS.text} />
                     </TouchableOpacity>
+                    <Text style={styles.headerTitle}>Notifications</Text>
                 </View>
 
-                {/* Filter Pills Scroll Row */}
-                <View style={styles.pillsOuterContainer}>
-                    <ScrollView 
-                        horizontal 
-                        showsHorizontalScrollIndicator={false}
-                        contentContainerStyle={styles.pillsScrollContent}
-                    >
-                        {FILTER_TYPES.map(filter => {
-                            const isActive = selectedFilter === filter;
-                            return (
-                                <TouchableOpacity
-                                    key={filter}
-                                    style={[styles.pill, isActive && styles.activePill]}
-                                    onPress={() => setSelectedFilter(filter)}
-                                    activeOpacity={0.8}
-                                >
-                                    {isActive && <View style={styles.activePillDot} />}
-                                    <Text style={[styles.pillText, isActive && styles.activePillText]}>
-                                        {filter}
-                                    </Text>
-                                </TouchableOpacity>
-                            );
-                        })}
-                    </ScrollView>
+                <TouchableOpacity
+                    onPress={handleMarkAllAsRead}
+                    disabled={unreadCount === 0}
+                    style={[
+                        styles.markAllReadBtn,
+                        unreadCount === 0 && styles.markAllReadBtnDisabled
+                    ]}
+                    activeOpacity={0.7}
+                >
+                    <MaterialCommunityIcons
+                        name="check-all"
+                        size={14}
+                        color={unreadCount === 0 ? '#94A3B8' : '#FFFFFF'}
+                        style={{ marginRight: 4 }}
+                    />
+                    <Text style={[
+                        styles.markAllReadText,
+                        unreadCount === 0 && styles.markAllReadTextDisabled
+                    ]}>
+                        Mark all read
+                    </Text>
+                </TouchableOpacity>
+            </View>
+
+            {/* Filter Pills Scroll Row */}
+            <View style={styles.pillsOuterContainer}>
+                <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.pillsScrollContent}
+                >
+                    {FILTER_TYPES.map(filter => {
+                        const isActive = selectedFilter === filter;
+                        return (
+                            <TouchableOpacity
+                                key={filter}
+                                style={[styles.pill, isActive && styles.activePill]}
+                                onPress={() => setSelectedFilter(filter)}
+                                activeOpacity={0.8}
+                            >
+                                {isActive && <View style={styles.activePillDot} />}
+                                <Text style={[styles.pillText, isActive && styles.activePillText]}>
+                                    {filter}
+                                </Text>
+                            </TouchableOpacity>
+                        );
+                    })}
+                </ScrollView>
+            </View>
+
+            {/* Swipe Helper Tip */}
+            {!loading && filteredNotifications.length > 0 && (
+                <View style={styles.tipContainer}>
+                    <Feather name="info" size={14} color="#64748B" />
+                    <Text style={styles.tipText}>
+                        Swipe left on any notification card to delete it
+                    </Text>
                 </View>
+            )}
 
-                {/* Swipe Helper Tip */}
-                {!loading && filteredNotifications.length > 0 && (
-                    <View style={styles.tipContainer}>
-                        <Feather name="info" size={14} color="#64748B" />
-                        <Text style={styles.tipText}>
-                            Swipe left on any notification card to delete it
-                        </Text>
-                    </View>
-                )}
-
-                {loading ? (
-                    <View style={styles.center}>
-                        <ActivityIndicator size="large" color={COLORS.primary} />
-                    </View>
-                ) : (
-                    <SectionList
-                        sections={sections}
-                        keyExtractor={(item) => item.id}
-                        renderItem={renderItem}
-                        renderSectionHeader={({ section: { title } }) => (
-                            <Text style={styles.sectionHeader}>{title}</Text>
-                        )}
-                        contentContainerStyle={styles.listContent}
-                        showsVerticalScrollIndicator={false}
-                        refreshControl={
-                            <RefreshControl
-                                refreshing={refreshing}
-                                onRefresh={handleRefresh}
-                                colors={[COLORS.primary]}
-                                tintColor={COLORS.primary}
-                            />
-                        }
-                        ListEmptyComponent={
-                            <View style={styles.emptyContainer}>
-                                <View style={styles.emptyCard}>
-                                    <View style={styles.emptyIconWrapper}>
-                                        <View style={styles.emptyIconRingOuter}>
-                                            <View style={styles.emptyIconRingInner}>
-                                                <MaterialCommunityIcons name="bell-ring-outline" size={32} color={COLORS.primary} />
-                                            </View>
+            {loading ? (
+                <View style={styles.center}>
+                    <ActivityIndicator size="large" color={COLORS.primary} />
+                </View>
+            ) : (
+                <SectionList
+                    sections={sections}
+                    keyExtractor={(item) => item.id}
+                    renderItem={renderItem}
+                    renderSectionHeader={({ section: { title } }) => (
+                        <Text style={styles.sectionHeader}>{title}</Text>
+                    )}
+                    contentContainerStyle={styles.listContent}
+                    showsVerticalScrollIndicator={false}
+                    refreshControl={
+                        <RefreshControl
+                            refreshing={refreshing}
+                            onRefresh={handleRefresh}
+                            colors={[COLORS.primary]}
+                            tintColor={COLORS.primary}
+                        />
+                    }
+                    ListEmptyComponent={
+                        <View style={styles.emptyContainer}>
+                            <View style={styles.emptyCard}>
+                                <View style={styles.emptyIconWrapper}>
+                                    <View style={styles.emptyIconRingOuter}>
+                                        <View style={styles.emptyIconRingInner}>
+                                            <MaterialCommunityIcons name="bell-ring-outline" size={32} color={COLORS.primary} />
                                         </View>
                                     </View>
-                                    <View style={styles.emptyBadge}>
-                                        <Text style={styles.emptyBadgeText}>Inbox Clear</Text>
-                                    </View>
-                                    <Text style={styles.emptyTitle}>All Caught Up!</Text>
-                                    <Text style={styles.emptySubtitle}>
-                                        Your inbox is clean. We will notify you here when transactions, budget updates, or alerts require your attention.
-                                    </Text>
                                 </View>
+                                <View style={styles.emptyBadge}>
+                                    <Text style={styles.emptyBadgeText}>Inbox Clear</Text>
+                                </View>
+                                <Text style={styles.emptyTitle}>All Caught Up!</Text>
+                                <Text style={styles.emptySubtitle}>
+                                    Your inbox is clean. We will notify you here when transactions, budget updates, or alerts require your attention.
+                                </Text>
                             </View>
-                        }
-                    />
-                )}
-            </SafeAreaView>
+                        </View>
+                    }
+                />
+            )}
+        </SafeAreaView>
     );
 };
 

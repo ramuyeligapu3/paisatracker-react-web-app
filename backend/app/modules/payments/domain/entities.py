@@ -19,6 +19,7 @@ class CreatePaymentRequest(BaseModel):
     webhook_url: Optional[str] = None
     product_info: str = "PaisaTracker Subscription"
     idempotency_key: Optional[str] = None
+    upi_app: Optional[str] = None
 
 class PaymentInitiationResult(BaseModel):
     provider_payment_id: Optional[str] = None

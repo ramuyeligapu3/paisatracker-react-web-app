@@ -47,10 +47,57 @@ class PayUClient:
     async def initiate_payment(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         """
         PayU Hosted Checkout payment initiation request setup.
+        For S2S UPI Intent (txn_s2s_flow="4"), makes an HTTP POST call to PayU server-to-server.
         """
         target_url = f"{self.base_url}/_payment"
         self._log_request("initiate_payment", target_url, payload)
         
+        # If this is S2S UPI Intent flow (txn_s2s_flow == "4"), perform server-to-server HTTP POST
+        if str(payload.get("txn_s2s_flow")) == "4":
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    response = await client.post(target_url, data=payload)
+                    self._log_response("initiate_payment_s2s", response.status_code, response.text[:500])
+                    
+                    intent_uri_data = None
+                    deeplink = None
+                    res_json = {}
+                    
+                    try:
+                        res_json = response.json()
+                        if isinstance(res_json, dict):
+                            intent_uri_data = (
+                                res_json.get("intentURIData") or 
+                                res_json.get("result", {}).get("intentURIData") or
+                                res_json.get("package_name") or
+                                res_json.get("deeplink")
+                            )
+                            deeplink = res_json.get("deeplink") or intent_uri_data
+                    except Exception:
+                        pass
+                    
+                    # If response is HTML or text, search for intentURIData or upi:// or intent:// patterns
+                    if not intent_uri_data and response.text:
+                        import re
+                        match = re.search(r'intentURIData["\']?\s*[:=]\s*["\']([^"\']+)["\']', response.text)
+                        if match:
+                            intent_uri_data = match.group(1)
+                        else:
+                            upi_match = re.search(r'(upi://pay\?[^\s"\'<>]+)', response.text)
+                            if upi_match:
+                                intent_uri_data = upi_match.group(1)
+
+                    result = {
+                        "redirect_url": target_url,
+                        "form_params": payload,
+                        "intentURIData": intent_uri_data,
+                        "deeplink": deeplink or intent_uri_data,
+                        "raw_response": res_json or response.text
+                    }
+                    return result
+            except Exception as e:
+                print(f"⚠️ [PAYU S2S HTTP POST WARNING]: {str(e)}")
+
         result = {
             "redirect_url": target_url,
             "form_params": payload

@@ -1,6 +1,5 @@
-// src/screens/ProfileScreen.js
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch, Dimensions, Animated, DeviceEventEmitter, StatusBar } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, Alert, Switch, Dimensions, Animated, DeviceEventEmitter, StatusBar, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/api';
@@ -16,6 +15,8 @@ const ProfileScreen = ({ navigation }) => {
     const [profile, setProfile] = useState({ email: '', display_name: '' });
     const [darkMode, setDarkMode] = useState(false);
     const [notificationsEnabled, setNotificationsEnabled] = useState(true);
+    const [purchaseHistory, setPurchaseHistory] = useState([]);
+    const [showHistoryModal, setShowHistoryModal] = useState(false);
 
     const activeColors = darkMode ? DARK_COLORS : COLORS;
     const skeletonBg = darkMode ? '#2C3530' : '#E5E7EB';
@@ -25,6 +26,7 @@ const ProfileScreen = ({ navigation }) => {
 
     useEffect(() => {
         fetchProfile();
+        fetchPurchaseHistory();
 
         SecureStore.getItemAsync('dark_mode_enabled').then(val => {
             if (val === 'true') {
@@ -34,6 +36,7 @@ const ProfileScreen = ({ navigation }) => {
 
         const subscription = DeviceEventEmitter.addListener('refresh_profile', () => {
             fetchProfile();
+            fetchPurchaseHistory();
         });
 
         // Start skeleton pulse animation
@@ -56,6 +59,17 @@ const ProfileScreen = ({ navigation }) => {
             subscription.remove();
         };
     }, []);
+
+    const fetchPurchaseHistory = async () => {
+        try {
+            const res = await api.get('/api/payments/my-history');
+            if (res.data?.success && Array.isArray(res.data?.data)) {
+                setPurchaseHistory(res.data.data);
+            }
+        } catch (err) {
+            console.log('[Fetch Purchase History Error]:', err.message);
+        }
+    };
 
     const fetchProfile = async () => {
         try {
@@ -85,7 +99,7 @@ const ProfileScreen = ({ navigation }) => {
 
     const handleToggleDarkMode = async (value) => {
         setDarkMode(value);
-        await SecureStore.setItemAsync('dark_mode_enabled', value ? 'true' : 'false').catch(() => {});
+        await SecureStore.setItemAsync('dark_mode_enabled', value ? 'true' : 'false').catch(() => { });
         DeviceEventEmitter.emit('dark_mode_changed', value);
     };
 
@@ -96,7 +110,7 @@ const ProfileScreen = ({ navigation }) => {
     const renderSettingRow = (iconName, title, isSwitch = false, switchValue, onSwitchChange, isLast = false) => (
         <TouchableOpacity
             style={[
-                styles.settingRow, 
+                styles.settingRow,
                 !isLast && styles.settingRowBorder,
                 !isLast && { borderBottomColor: activeColors.border }
             ]}
@@ -104,6 +118,9 @@ const ProfileScreen = ({ navigation }) => {
                 if (isSwitch) return;
                 if (title === 'Personal Information') {
                     navigation.navigate('PersonalInfo');
+                } else if (title === 'Purchase History') {
+                    fetchPurchaseHistory();
+                    setShowHistoryModal(true);
                 } else if (title === 'Security & Privacy') {
                     navigation.navigate('SecurityPrivacy');
                 } else if (title === 'Notifications') {
@@ -233,7 +250,7 @@ const ProfileScreen = ({ navigation }) => {
                             <Text style={[styles.proBannerTitle, { color: activeColors.text }]}>PaisaTracker Pro</Text>
                             <Text style={[styles.proBannerSubtitle, { color: activeColors.textMuted }]}>Get advanced analytics & reports</Text>
                         </View>
-                        <TouchableOpacity style={styles.upgradeBtn} onPress={() => handleAction('Upgrade to Pro')}>
+                        <TouchableOpacity style={styles.upgradeBtn} onPress={() => navigation.navigate('Billing')}>
                             <Text style={styles.upgradeBtnText}>Upgrade</Text>
                         </TouchableOpacity>
                     </View>
@@ -242,7 +259,8 @@ const ProfileScreen = ({ navigation }) => {
                 {/* Account Section */}
                 <Text style={[styles.sectionHeader, { color: activeColors.textMuted }]}>ACCOUNT</Text>
                 <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
-                    {renderSettingRow('user', 'Personal Information', false, null, null, true)}
+                    {renderSettingRow('user', 'Personal Information', false, null, null, false)}
+                    {renderSettingRow('shopping-bag', 'Purchase History', false, null, null, true)}
                 </View>
 
                 {/* Preferences Section */}
@@ -260,6 +278,95 @@ const ProfileScreen = ({ navigation }) => {
                 </TouchableOpacity>
 
             </ScrollView>
+
+            {/* Purchase History Full Screen Modal */}
+            <Modal
+                animationType="slide"
+                transparent={false}
+                visible={showHistoryModal}
+                onRequestClose={() => setShowHistoryModal(false)}
+            >
+                <SafeAreaView style={[styles.container, { backgroundColor: activeColors.background }]}>
+                    <StatusBar barStyle={darkMode ? "light-content" : "dark-content"} />
+                    {/* Modal Navigation Header */}
+                    <View style={[styles.header, { backgroundColor: activeColors.background, borderBottomWidth: 1, borderBottomColor: activeColors.border, paddingBottom: 14 }]}>
+                        <TouchableOpacity onPress={() => setShowHistoryModal(false)} style={styles.backButton}>
+                            <Feather name="arrow-left" size={24} color={activeColors.text} />
+                        </TouchableOpacity>
+                        <Text style={[styles.headerTitle, { color: activeColors.text }]}>Purchase History</Text>
+                        <TouchableOpacity onPress={fetchPurchaseHistory} style={[styles.settingsBtn, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
+                            <Feather name="refresh-cw" size={18} color={activeColors.text} />
+                        </TouchableOpacity>
+                    </View>
+
+                    <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 20 }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+                            <Text style={{ fontSize: 13, fontWeight: '700', color: activeColors.textMuted }}>
+                                ALL TRANSACTIONS ({purchaseHistory.length})
+                            </Text>
+                        </View>
+
+                        {purchaseHistory.length === 0 ? (
+                            <View style={[styles.sectionCard, { backgroundColor: activeColors.card, borderColor: activeColors.border, padding: 32, alignItems: 'center', justifyContent: 'center', marginTop: 10 }]}>
+                                <Feather name="shopping-bag" size={32} color={activeColors.textMuted} />
+                                <Text style={{ color: activeColors.text, fontSize: 16, fontWeight: '800', marginTop: 12 }}>No Purchase History</Text>
+                                <Text style={{ color: activeColors.textMuted, fontSize: 13, marginTop: 4, textAlign: 'center' }}>You haven't purchased any subscription plans yet.</Text>
+                            </View>
+                        ) : (
+                            purchaseHistory.map((item, idx) => {
+                                const statusRaw = String(typeof item.status === 'object' ? item.status?.value : item.status || '').toLowerCase();
+                                const isSuccess = statusRaw === 'success' || statusRaw === 'captured';
+                                const isPending = statusRaw === 'pending' || statusRaw === 'in_progress';
+
+                                let statusBg = 'rgba(239, 68, 68, 0.12)';
+                                let statusColor = '#EF4444';
+                                let statusText = 'FAILED';
+
+                                if (isSuccess) {
+                                    statusBg = 'rgba(16, 185, 129, 0.15)';
+                                    statusColor = '#10B981';
+                                    statusText = 'SUCCESS';
+                                } else if (isPending) {
+                                    statusBg = 'rgba(245, 158, 11, 0.15)';
+                                    statusColor = '#F59E0B';
+                                    statusText = 'PENDING';
+                                }
+
+                                const formattedDate = typeof item.created_at === 'string' && item.created_at.includes('IST')
+                                    ? item.created_at
+                                    : item.created_at
+                                        ? new Date(item.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+                                        : 'Recent';
+
+                                return (
+                                    <View key={item.payment_id || idx} style={[styles.historyCard, { backgroundColor: activeColors.card, borderColor: activeColors.border }]}>
+                                        <View style={styles.historyRowTop}>
+                                            <View style={{ flex: 1 }}>
+                                                <Text style={[styles.historyOrderId, { color: activeColors.text }]}>{item.order_id || item.payment_id}</Text>
+                                                <Text style={[styles.historyDate, { color: activeColors.textMuted }]}>{formattedDate} · {item.gateway?.toUpperCase() || 'PAYU'}</Text>
+                                            </View>
+                                            <View style={[styles.historyStatusPill, { backgroundColor: statusBg }]}>
+                                                <Text style={[styles.historyStatusText, { color: statusColor }]}>{statusText}</Text>
+                                            </View>
+                                        </View>
+
+                                        <View style={[styles.historyDivider, { backgroundColor: activeColors.border }]} />
+
+                                        <View style={styles.historyRowBottom}>
+                                            <Text style={[styles.historySubDetail, { color: activeColors.textMuted }]}>
+                                                ID: {item.payment_id}
+                                            </Text>
+                                            <Text style={[styles.historyAmount, { color: activeColors.text }]}>
+                                                ₹{item.amount?.toLocaleString()}
+                                            </Text>
+                                        </View>
+                                    </View>
+                                );
+                            })
+                        )}
+                    </ScrollView>
+                </SafeAreaView>
+            </Modal>
         </SafeAreaView>
     );
 };
@@ -486,6 +593,17 @@ const styles = StyleSheet.create({
         backgroundColor: '#E5E7EB',
         marginRight: 16,
     },
+    // Purchase History Styles
+    historyCard: { padding: 14, borderRadius: 14, borderWidth: 1, marginBottom: 10 },
+    historyRowTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    historyOrderId: { fontSize: 13, fontWeight: '800' },
+    historyDate: { fontSize: 11, marginTop: 2 },
+    historyStatusPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8 },
+    historyStatusText: { fontSize: 10, fontWeight: '800' },
+    historyDivider: { height: 1, marginVertical: 10 },
+    historyRowBottom: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    historySubDetail: { fontSize: 11, fontWeight: '500' },
+    historyAmount: { fontSize: 15, fontWeight: '900' },
 });
 
 export default ProfileScreen;

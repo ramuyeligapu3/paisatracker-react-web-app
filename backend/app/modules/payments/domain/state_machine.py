@@ -37,6 +37,13 @@ class PaymentStateMachine:
     }
 
     @classmethod
+    def can_transition(cls, current_status: PaymentStatus, target_status: PaymentStatus) -> bool:
+        if current_status == target_status:
+            return True
+        allowed = cls.VALID_TRANSITIONS.get(current_status, set())
+        return target_status in allowed
+
+    @classmethod
     def validate_transition(cls, current_status: PaymentStatus, target_status: PaymentStatus) -> None:
         if current_status == target_status:
             return  # Idempotent state transition

@@ -13,12 +13,12 @@ from ...domain.enums import PaymentStatus
 class PayUMapper:
     @staticmethod
     def map_status(payu_status: str) -> PaymentStatus:
-        status = (payu_status or "").lower()
+        status = str(payu_status or "").lower().strip()
         if status in ("success", "captured", "1"):
             return PaymentStatus.SUCCESS
-        elif status in ("pending", "in_progress", "initiated"):
+        elif status in ("pending", "in_progress", "in progress", "initiated", "unknown", "requires_action"):
             return PaymentStatus.PENDING
-        elif status in ("failure", "failed", "bounced"):
+        elif status in ("failure", "failed", "bounced", "error"):
             return PaymentStatus.FAILED
         elif status in ("cancelled", "user_cancelled"):
             return PaymentStatus.CANCELLED
@@ -26,7 +26,7 @@ class PayUMapper:
             return PaymentStatus.EXPIRED
         elif status in ("refunded", "refund"):
             return PaymentStatus.REFUNDED
-        return PaymentStatus.FAILED
+        return PaymentStatus.PENDING  # Default to PENDING for unknown/in-progress gateway states
 
     @staticmethod
     def map_initiation_response(
@@ -35,9 +35,10 @@ class PayUMapper:
     ) -> PaymentInitiationResult:
         # PayU returns redirect form parameters or checkout URL / deeplink
         redirect_url = raw_response.get("redirect_url")
-        deeplink = raw_response.get("deeplink")
+        deeplink = raw_response.get("deeplink") or raw_response.get("intentURIData")
         qr_data = raw_response.get("qr_data")
         provider_txn_id = raw_response.get("mihpayid") or raw_response.get("payu_id") or payment_id
+        payload_form = raw_response.get("form_params")
 
         return PaymentInitiationResult(
             provider_payment_id=str(provider_txn_id) if provider_txn_id else None,
@@ -45,7 +46,8 @@ class PayUMapper:
             redirect_url=redirect_url,
             deeplink=deeplink,
             qr_data=qr_data,
-            raw_reference=raw_response
+            raw_reference=raw_response,
+            payload_form=payload_form
         )
 
     @staticmethod
@@ -55,9 +57,16 @@ class PayUMapper:
     ) -> PaymentVerificationResult:
         # Extract transaction status from verify API response
         txns = raw_response.get("transaction_details", {})
-        txn_data = next(iter(txns.values()), {}) if txns else raw_response
+        txn_data = next(iter(txns.values()), {}) if isinstance(txns, dict) and txns else raw_response
         
-        status_str = txn_data.get("status") or raw_response.get("status") or "failed"
+        unmapped = str(txn_data.get("unmappedstatus") or raw_response.get("unmappedstatus") or "").lower().strip()
+        status_str = str(txn_data.get("status") or raw_response.get("status") or "pending").lower().strip()
+
+        if unmapped in ("captured", "success"):
+            status_str = "captured"
+        elif unmapped in ("in progress", "in_progress", "initiated", "pending"):
+            status_str = "pending"
+
         domain_status = PayUMapper.map_status(status_str)
         amount_val = float(txn_data.get("transaction_amount") or txn_data.get("amt") or 0.0)
         

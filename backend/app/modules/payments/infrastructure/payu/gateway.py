@@ -71,6 +71,14 @@ class PayUGateway(PaymentGateway):
             "hash": hash_val
         }
 
+        if request.upi_app and request.upi_app not in ("payu_web", "payu", "web"):
+            payu_payload.update({
+                "pg": "UPI",
+                "bankcode": "INTENT",
+                "txn_s2s_flow": "4",
+                "upiAppName": request.upi_app
+            })
+
         # Send request / get checkout config
         init_data = await self.client.initiate_payment(payu_payload)
         return PayUMapper.map_initiation_response(init_data, request.payment_id)

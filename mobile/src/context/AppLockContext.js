@@ -15,29 +15,54 @@ export const AppLockProvider = ({ children }) => {
     const [isLocked, setIsLocked] = useState(false);
     const [requirePassword, setRequirePassword] = useState(false);
     const [biometricAvailable, setBiometricAvailable] = useState(false);
+    const [appLockEnabled, setAppLockEnabled] = useState(true);
+    const [lockTimeoutSeconds, setLockTimeoutSeconds] = useState(300); // 5 minutes default
     const appState = useRef(AppState.currentState);
     const backgroundTime = useRef(null);
+    const initialColdStartChecked = useRef(false);
 
-    // Check biometric hardware on mount and lock on cold start
+    // Refresh lock settings from SecureStore
+    const loadLockSettings = useCallback(async () => {
+        try {
+            const bioStatus = await SecureStore.getItemAsync('biometricsEnabled');
+            const lockStatus = await SecureStore.getItemAsync('appLockEnabled');
+            const timeoutStatus = await SecureStore.getItemAsync('appLockTimeout');
+
+            const isLockOn = lockStatus !== 'false';
+            setAppLockEnabled(isLockOn);
+
+            if (timeoutStatus) {
+                const parsed = parseInt(timeoutStatus, 10);
+                if (!isNaN(parsed)) setLockTimeoutSeconds(parsed);
+            }
+
+            const hasHardware = await LocalAuthentication.hasHardwareAsync();
+            const isEnrolled = await LocalAuthentication.isEnrolledAsync();
+            const bioAvailable = hasHardware && isEnrolled && bioStatus === 'true';
+            setBiometricAvailable(bioAvailable);
+
+            return { isLockOn, bioAvailable };
+        } catch (e) {
+            console.log('[AppLock] Failed to load lock settings:', e);
+            return { isLockOn: true, bioAvailable: false };
+        }
+    }, []);
+
+    // Check biometrics and initial cold-start lock status
     useEffect(() => {
         const checkBiometrics = async () => {
             if (!user) return; // Only lock if there's an active session
 
-            const hasHardware = await LocalAuthentication.hasHardwareAsync();
-            const isEnrolled = await LocalAuthentication.isEnrolledAsync();
-            const biometricsEnabled = await SecureStore.getItemAsync('biometricsEnabled');
+            const { isLockOn, bioAvailable } = await loadLockSettings();
 
-            const isAvailable = hasHardware && isEnrolled && biometricsEnabled === 'true';
-            setBiometricAvailable(isAvailable);
-
-            // Cold start lock: Lock immediately on app launch if enabled
-            if (isAvailable && appState.current === 'active' && !backgroundTime.current) {
+            // Cold start lock: Only lock once on initial application startup if app lock is enabled
+            if (isLockOn && !initialColdStartChecked.current) {
+                initialColdStartChecked.current = true;
                 setIsLocked(true);
             }
         };
         checkBiometrics();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user]);
+    }, [user, loadLockSettings]);
 
     const unlock = useCallback(() => {
         setIsLocked(false);
@@ -67,16 +92,18 @@ export const AppLockProvider = ({ children }) => {
         }
     }, [unlock]);
 
+    // Update lock timeout dynamically
+    const updateLockTimeout = useCallback(async (seconds) => {
+        setLockTimeoutSeconds(seconds);
+        await SecureStore.setItemAsync('appLockTimeout', String(seconds));
+    }, []);
+
     // Listen for app going to background / foreground
     useEffect(() => {
         if (!user) return; // Only lock when user is logged in
 
         const subscription = AppState.addEventListener('change', async (nextState) => {
             const wasActive = appState.current === 'active';
-            // ✅ Only treat true 'background' as a real background event.
-            // 'inactive' is triggered by system dialogs (permission prompts, alerts,
-            // incoming calls) — locking on 'inactive' causes the app to appear to
-            // "go back" when SMS/notification permission dialogs appear.
             const isNowTrueBackground = nextState === 'background';
             const isNowActive = nextState === 'active';
 
@@ -86,12 +113,15 @@ export const AppLockProvider = ({ children }) => {
             }
 
             if (isNowActive && appState.current === 'background') {
-                // App came back from a REAL background (not just a dialog)
+                // Refresh lock status from SecureStore in case user changed settings
+                const lockStatus = await SecureStore.getItemAsync('appLockEnabled');
+                const isLockOn = lockStatus !== 'false';
+
                 const elapsed = backgroundTime.current
                     ? (Date.now() - backgroundTime.current) / 1000
                     : 0;
 
-                if (elapsed >= LOCK_AFTER_SECONDS && biometricAvailable) {
+                if (isLockOn && elapsed >= lockTimeoutSeconds) {
                     setIsLocked(true);
                 }
                 backgroundTime.current = null;
@@ -101,7 +131,7 @@ export const AppLockProvider = ({ children }) => {
         });
 
         return () => subscription.remove();
-    }, [user, biometricAvailable, promptBiometric]);
+    }, [user, lockTimeoutSeconds]);
 
     return (
         <AppLockContext.Provider value={{
@@ -110,7 +140,11 @@ export const AppLockProvider = ({ children }) => {
             promptBiometric,
             biometricAvailable,
             requirePassword,
-            forcePasswordLogin
+            forcePasswordLogin,
+            appLockEnabled,
+            lockTimeoutSeconds,
+            updateLockTimeout,
+            loadLockSettings
         }}>
             {children}
         </AppLockContext.Provider>
