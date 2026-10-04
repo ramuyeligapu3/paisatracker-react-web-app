@@ -162,8 +162,8 @@ const AuthForm = ({ view, onSwitchView }) => {
               useOneTap={false}
             />
           </div>
-          <button 
-            type="button" 
+          <button
+            type="button"
             className="github-login-btn"
             onClick={() => showToast('GitHub Login is available via OAuth setup', 'info')}
           >

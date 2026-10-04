@@ -358,6 +358,45 @@ async def payu_checkout_page(
     form_params = raw_ref.get("form_params") or raw_ref.get("raw_reference", {}).get("form_params") or {}
     target_url = raw_ref.get("redirect_url") or "https://test.payu.in/_payment"
 
+    # Failsafe: If form_params is missing or empty, dynamically re-construct signed PayU parameters from DB record
+    if not form_params:
+        try:
+            from backend.app.models.models import UserModel
+            from .infrastructure.factory import load_gateway_from_db
+            user = await UserModel.get(payment.customer_id)
+            gateway_obj = await load_gateway_from_db("payu")
+            
+            productinfo = f"Order_{payment.order_id}"
+            firstname = user.display_name if (user and user.display_name) else "Subscriber"
+            email = user.email if (user and user.email) else "subscriber@example.com"
+            amount_str = f"{float(payment.amount):.2f}"
+            
+            base_url = settings.FRONTEND_URL.rstrip('/')
+            callback_url = f"{base_url}/api/payments/payu/callback"
+            
+            hash_val = gateway_obj.hash_service.generate_payment_hash(
+                txnid=payment.payment_id,
+                amount=amount_str,
+                productinfo=productinfo,
+                firstname=firstname,
+                email=email
+            )
+            
+            form_params = {
+                "key": gateway_obj.key,
+                "txnid": payment.payment_id,
+                "amount": amount_str,
+                "productinfo": productinfo,
+                "firstname": firstname,
+                "email": email,
+                "phone": "9999999999",
+                "surl": callback_url,
+                "furl": callback_url,
+                "hash": hash_val
+            }
+        except Exception as ex:
+            print(f"⚠️ [Failsafe Form Gen Error]: {ex}")
+
     inputs_html = ""
     for k, v in form_params.items():
         if v is not None:

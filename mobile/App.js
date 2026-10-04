@@ -39,6 +39,7 @@ import SmsInboxScreen from './src/screens/SmsInboxScreen';
 import NotificationCenterScreen from './src/screens/NotificationCenterScreen';
 import AiAssistantScreen from './src/screens/AiAssistantScreen';
 import BillingScreen from './src/screens/BillingScreen';
+import PaymentScreen from './src/screens/PaymentScreen';
 import { COLORS } from './src/theme/theme';
 import { MaterialIcons } from '@expo/vector-icons';
 let messaging = null;
@@ -115,6 +116,7 @@ const Navigation = () => {
           <Stack.Screen name="NotificationCenter" component={NotificationCenterScreen} options={{ headerShown: false }} />
           <Stack.Screen name="AiAssistant" component={AiAssistantScreen} options={{ headerShown: false }} />
           <Stack.Screen name="Billing" component={BillingScreen} options={{ headerShown: false }} />
+          <Stack.Screen name="PaymentScreen" component={PaymentScreen} options={{ headerShown: false }} />
         </>
       )}
     </Stack.Navigator>
