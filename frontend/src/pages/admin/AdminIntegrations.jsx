@@ -6,21 +6,67 @@ const AdminIntegrations = ({
     integrations,
     savingProvider,
     onUpdateState,
-    onUpdateCred,
-    onAddCred,
-    onRemoveCred,
     onSaveIntegration,
     onDeleteIntegration,
     onOpenModal
 }) => {
     const [editingProviderKey, setEditingProviderKey] = useState(null);
+    const [editCredsList, setEditCredsList] = useState([]);
 
     const handleOpenEditModal = (providerKey) => {
         setEditingProviderKey(providerKey);
+        const item = integrations[providerKey];
+        const creds = item?.credentials || {};
+        const list = Object.entries(creds).map(([k, v], idx) => ({
+            id: `cred_${Date.now()}_${idx}_${Math.random().toString(36).substring(2, 6)}`,
+            key: k,
+            value: v
+        }));
+        if (list.length === 0) {
+            list.push({
+                id: `cred_${Date.now()}_0`,
+                key: '',
+                value: ''
+            });
+        }
+        setEditCredsList(list);
     };
 
     const handleCloseEditModal = () => {
         setEditingProviderKey(null);
+        setEditCredsList([]);
+    };
+
+    const handleUpdateCredKey = (id, newKey) => {
+        setEditCredsList(prev => prev.map(c => c.id === id ? { ...c, key: newKey } : c));
+    };
+
+    const handleUpdateCredValue = (id, newValue) => {
+        setEditCredsList(prev => prev.map(c => c.id === id ? { ...c, value: newValue } : c));
+    };
+
+    const handleAddCredField = () => {
+        setEditCredsList(prev => [
+            ...prev,
+            { id: `cred_${Date.now()}_${prev.length}_${Math.random().toString(36).substring(2, 6)}`, key: '', value: '' }
+        ]);
+    };
+
+    const handleRemoveCredField = (id) => {
+        setEditCredsList(prev => prev.filter(c => c.id !== id));
+    };
+
+    const handleSaveCurrentIntegration = async () => {
+        if (!editingProviderKey) return;
+        const finalCreds = {};
+        editCredsList.forEach(c => {
+            const trimmedKey = c.key.trim();
+            if (trimmedKey) {
+                finalCreds[trimmedKey] = c.value;
+            }
+        });
+        await onSaveIntegration(editingProviderKey, finalCreds);
+        handleCloseEditModal();
     };
 
     const activeItem = editingProviderKey ? integrations[editingProviderKey] : null;
@@ -177,7 +223,7 @@ const AdminIntegrations = ({
                                     <label style={{ margin: 0 }}>Credential Keys & Secret Values</label>
                                     <button 
                                         type="button" 
-                                        onClick={() => onAddCred(editingProviderKey)}
+                                        onClick={handleAddCredField}
                                         style={{ 
                                             background: 'none', 
                                             border: 'none', 
@@ -196,27 +242,27 @@ const AdminIntegrations = ({
                                 </div>
 
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                                    {Object.entries(activeItem.credentials || {}).map(([credKey, credVal]) => (
-                                        <div key={credKey} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                                    {editCredsList.map((credItem) => (
+                                        <div key={credItem.id} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                                             <input 
                                                 type="text" 
-                                                placeholder="Key Name"
-                                                value={credKey}
-                                                onChange={(e) => onUpdateCred(editingProviderKey, credKey, e.target.value, credVal)}
+                                                placeholder="Key Name (e.g. api_key, secret_key)"
+                                                value={credItem.key}
+                                                onChange={(e) => handleUpdateCredKey(credItem.id, e.target.value)}
                                                 className="admin-form-input"
                                                 style={{ flex: 1, fontSize: '0.88rem', padding: '0.6rem' }}
                                             />
                                             <input 
-                                                type={credKey.toLowerCase().includes('secret') || credKey.toLowerCase().includes('key') || credKey.toLowerCase().includes('salt') ? 'password' : 'text'} 
+                                                type={credItem.key.toLowerCase().includes('secret') || credItem.key.toLowerCase().includes('key') || credItem.key.toLowerCase().includes('salt') ? 'password' : 'text'} 
                                                 placeholder="Key Secret / Value"
-                                                value={credVal || ''}
-                                                onChange={(e) => onUpdateCred(editingProviderKey, credKey, credKey, e.target.value)}
+                                                value={credItem.value || ''}
+                                                onChange={(e) => handleUpdateCredValue(credItem.id, e.target.value)}
                                                 className="admin-form-input"
                                                 style={{ flex: 1.2, fontSize: '0.88rem', padding: '0.6rem' }}
                                             />
                                             <button 
                                                 type="button"
-                                                onClick={() => onRemoveCred(editingProviderKey, credKey)}
+                                                onClick={() => handleRemoveCredField(credItem.id)}
                                                 style={{ 
                                                     background: 'transparent', 
                                                     border: '1px solid #e74c3c', 
@@ -242,10 +288,7 @@ const AdminIntegrations = ({
                                 <button 
                                     type="button" 
                                     className="admin-primary-btn"
-                                    onClick={async () => {
-                                        await onSaveIntegration(editingProviderKey);
-                                        handleCloseEditModal();
-                                    }}
+                                    onClick={handleSaveCurrentIntegration}
                                     disabled={savingProvider === editingProviderKey}
                                     style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
                                 >
@@ -262,3 +305,4 @@ const AdminIntegrations = ({
 };
 
 export default AdminIntegrations;
+

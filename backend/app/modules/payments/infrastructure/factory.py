@@ -8,22 +8,17 @@ from .registry import gateway_registry
 
 async def load_gateway_from_db(provider_name: str) -> PaymentGateway:
     """
-    Dynamically loads payment gateway configuration from MongoDB (IntegrationSettingsModel).
-    Reads credentials ('key', 'salt', 'client_id', 'client_secret', 'base_url', 'info_url')
-    and registers/returns the gateway adapter.
+    Dynamically loads active payment gateway configuration from MongoDB.
+    Reads credentials directly using provider name, api_key, and secret_key.
     """
     key_name = provider_name.lower().strip()
     
-    # Check database for active integration settings
     integration = await IntegrationSettingsModel.find_one(
         IntegrationSettingsModel.provider == key_name,
         IntegrationSettingsModel.enabled == True
     )
 
     if not integration:
-        # Fallback to registered instance if present
-        if gateway_registry.has(key_name):
-            return gateway_registry.get(key_name)
         raise PaymentGatewayError(
             f"Payment integration for '{provider_name}' is not enabled or found in database settings."
         )
@@ -41,12 +36,12 @@ async def load_gateway_from_db(provider_name: str) -> PaymentGateway:
         )
     elif key_name == "razorpay":
         gateway = RazorpayGateway(
-            key_id=creds.get("key_id", creds.get("client_id", "")),
-            key_secret=creds.get("key_secret", creds.get("client_secret", ""))
+            key_id=creds.get("api_key", ""),
+            key_secret=creds.get("secret_key", ""),
+            base_url=creds.get("base_url")
         )
     else:
         raise PaymentGatewayError(f"Unsupported gateway provider: '{provider_name}'")
 
-    # Register dynamically into runtime registry
     gateway_registry.register(key_name, gateway)
     return gateway

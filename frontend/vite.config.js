@@ -5,7 +5,11 @@ import react from '@vitejs/plugin-react'
 export default defineConfig({
   plugins: [react()],
   server: {
-    host: '127.0.0.1', // localhost only – no local network access, no permission prompt
+    host: '0.0.0.0', // Expose on 0.0.0.0 for Docker container & network access
+    port: 5173,
+    watch: {
+      usePolling: true, // Enable polling for Hot Module Reload (HMR) in Docker volume mounts
+    },
   },
   build: {
     chunkSizeWarningLimit: 1000,

@@ -89,8 +89,7 @@ const PricingPlansPage = () => {
             showToast('You are currently on this Plan!');
             return;
         }
-        setSelectedPlan(plan);
-        setShowCheckoutModal(true);
+        navigate('/checkout', { state: { plan } });
     };
 
     const [selectedGateway, setSelectedGateway] = useState('payu');
