@@ -89,6 +89,9 @@ class PaymentService:
         if not payment:
             raise PaymentError(f"Payment with ID {request.payment_id} not found.")
 
+        if not request.provider_payment_id and getattr(payment, 'provider_payment_id', None):
+            request.provider_payment_id = payment.provider_payment_id
+
         from ..infrastructure.factory import load_gateway_from_db
         gateway = await load_gateway_from_db(payment.gateway)
         result = await gateway.verify_payment(request)
@@ -152,6 +155,8 @@ class PaymentService:
 
         from ..infrastructure.factory import load_gateway_from_db
         gateway = await load_gateway_from_db(payment.gateway)
+        if not request.provider_payment_id and getattr(payment, 'provider_payment_id', None):
+            request.provider_payment_id = payment.provider_payment_id
         result = await gateway.refund_payment(request)
 
         if result.status == PaymentStatus.REFUNDED:

@@ -16,15 +16,8 @@ class PayUClient:
         self.salt = salt
         self.environment = environment
         
-        if base_url:
-            self.base_url = base_url
-        else:
-            self.base_url = "https://secure.payu.in" if environment in ("production", "live") else "https://test.payu.in"
-
-        if info_url:
-            self.info_url = info_url
-        else:
-            self.info_url = "https://info.payu.in/merchant/postservice.php" if environment in ("production", "live") else "https://test.payu.in/merchant/postservice.php"
+        self.base_url = (base_url or "").rstrip("/")
+        self.info_url = (info_url or "").strip()
 
     def _log_request(self, endpoint_name: str, url: str, payload: Dict[str, Any]):
         print("\n" + "="*80)
