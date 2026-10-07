@@ -2,7 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { 
     MdNotificationsActive, 
-    MdPayment
+    MdPayment,
+    MdDelete
 } from "react-icons/md";
 import { useLocation } from 'react-router-dom';
 import Toast from '../../components/Toast';
@@ -250,9 +251,11 @@ const AdminDashboard = () => {
         }
     };
 
-    const handleSaveIntegration = async (providerKey) => {
+    const handleSaveIntegration = async (providerKey, updatedCredentials) => {
         const item = integrations[providerKey];
         if (!item) return;
+
+        const credentialsToSave = updatedCredentials !== undefined ? updatedCredentials : item.credentials;
 
         setSavingProvider(providerKey);
         try {
@@ -260,10 +263,17 @@ const AdminDashboard = () => {
                 provider: providerKey,
                 enabled: item.enabled,
                 environment: item.environment,
-                credentials: item.credentials
+                credentials: credentialsToSave
             });
             if (data.success) {
                 showToast(`${providerKey.toUpperCase()} Integration saved successfully!`);
+                setIntegrations(prev => ({
+                    ...prev,
+                    [providerKey]: {
+                        ...prev[providerKey],
+                        credentials: credentialsToSave
+                    }
+                }));
             } else {
                 showToast(data.message || 'Failed to save integration', 'error');
             }
@@ -720,7 +730,7 @@ const AdminDashboard = () => {
                                     </button>
                                 </label>
                                 {newCreds.map((cred, idx) => (
-                                    <div key={idx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
+                                    <div key={idx} style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', alignItems: 'center' }}>
                                         <input
                                             type="text"
                                             placeholder="Key Name (e.g. apiKey)"
@@ -745,6 +755,24 @@ const AdminDashboard = () => {
                                             className="admin-form-input"
                                             style={{ flex: 1 }}
                                         />
+                                        <button 
+                                            type="button"
+                                            onClick={() => setNewCreds(newCreds.filter((_, i) => i !== idx))}
+                                            style={{ 
+                                                background: 'transparent', 
+                                                border: '1px solid #e74c3c', 
+                                                color: '#e74c3c', 
+                                                borderRadius: '8px', 
+                                                padding: '0.6rem', 
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center'
+                                            }}
+                                            title="Remove Field"
+                                        >
+                                            <MdDelete size={18} />
+                                        </button>
                                     </div>
                                 ))}
                             </div>

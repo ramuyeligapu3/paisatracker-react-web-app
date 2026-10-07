@@ -23,6 +23,7 @@ import { useAuth } from './context/AuthContext';
 import SplashLoader from './components/SplashLoader';
 
 import PricingPlansPage from './pages/PricingPlansPage';
+import PaymentCheckoutPage from './pages/PaymentCheckoutPage';
 
 const App = () => {
   const { user } = useAuth();
@@ -51,6 +52,7 @@ const App = () => {
             <Route index element={<DashboardPage />} />
             <Route path="stats" element={<StatsPage />} />
             <Route path="plans" element={<PricingPlansPage />} />
+            <Route path="checkout" element={<PaymentCheckoutPage />} />
             <Route path="transactions" element={<TransactionPage />} />
             <Route path="budget" element={<BudgetPage />} />
             <Route path="insights" element={<InsightsPage />} />

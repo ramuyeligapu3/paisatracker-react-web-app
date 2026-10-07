@@ -11,8 +11,11 @@ async def hello():
 
 # === Frontend Path ===
 frontend_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "frontend", "dist"))
+assets_path = os.path.join(frontend_path, "assets")
+
 # === Static Assets (JS, CSS, etc.) ===
-app.mount("/assets", StaticFiles(directory=os.path.join(frontend_path, "assets")), name="assets")
+if os.path.exists(assets_path):
+    app.mount("/assets", StaticFiles(directory=assets_path), name="assets")
 
 # === Catch-All Route for React SPA ===
 @app.get("/{full_path:path}")

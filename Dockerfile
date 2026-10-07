@@ -1,5 +1,5 @@
 # React build stage
-FROM node:18 AS react-build
+FROM node:20-alpine AS react-build
 
 WORKDIR /app/frontend
 COPY frontend/package*.json ./
