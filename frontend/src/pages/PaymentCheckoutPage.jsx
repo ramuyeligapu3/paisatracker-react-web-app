@@ -151,7 +151,23 @@ const loadRazorpaySDK = () => {
           },
           theme: { color: '#2abb8c' },
           handler: async function (response) {
-            navigate(`/plans?payment=success&payment_id=${data.payment_id}`);
+            try {
+              const verifyRes = await api.post(`/api/payments/${data.payment_id}/verify`, {
+                provider_payment_id: response.razorpay_payment_id,
+                raw_data: response
+              });
+              const statusVal = verifyRes.data?.data?.status || verifyRes.data?.status;
+              if (statusVal === 'failed') {
+                setErrorMsg('Payment failed or was declined by your bank.');
+                setIsProcessing(false);
+              } else {
+                navigate(`/plans?payment=success&payment_id=${data.payment_id}`);
+              }
+            } catch (err) {
+              console.error('Razorpay verification error:', err);
+              setErrorMsg(err.response?.data?.detail || 'Payment verification failed. Please try again.');
+              setIsProcessing(false);
+            }
           },
           modal: {
             ondismiss: function () {
