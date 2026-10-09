@@ -1,0 +1,53 @@
+# backend/app/modules/payments/__init__.py
+from .domain import (
+    CreatePaymentRequest,
+    PaymentInitiationResult,
+    VerifyPaymentRequest,
+    PaymentVerificationResult,
+    WebhookResult,
+    RefundRequest,
+    RefundResult,
+    PaymentStatus,
+    PaymentMethod,
+    PaymentError,
+    PaymentGatewayError,
+    PaymentVerificationError,
+    PaymentTimeoutError,
+    InvalidPaymentStateError,
+    DuplicateIdempotencyKeyError,
+    PaymentStateMachine,
+    PaymentGateway,
+)
+from .application import PaymentService, PaymentOrchestrator
+from .adapters import router, handle_webhook, PaymentRepository, PayUGateway, RazorpayGateway
+from .bootstrap import get_payment_service, gateway_registry, load_gateway_from_db
+
+__all__ = [
+    "CreatePaymentRequest",
+    "PaymentInitiationResult",
+    "VerifyPaymentRequest",
+    "PaymentVerificationResult",
+    "WebhookResult",
+    "RefundRequest",
+    "RefundResult",
+    "PaymentStatus",
+    "PaymentMethod",
+    "PaymentError",
+    "PaymentGatewayError",
+    "PaymentVerificationError",
+    "PaymentTimeoutError",
+    "InvalidPaymentStateError",
+    "DuplicateIdempotencyKeyError",
+    "PaymentStateMachine",
+    "PaymentGateway",
+    "PaymentService",
+    "PaymentOrchestrator",
+    "router",
+    "handle_webhook",
+    "PaymentRepository",
+    "PayUGateway",
+    "RazorpayGateway",
+    "get_payment_service",
+    "gateway_registry",
+    "load_gateway_from_db",
+]
