@@ -1,7 +1,7 @@
 from typing import Optional, Dict, Any
 from decimal import Decimal
 from pydantic import BaseModel, Field
-from ..domain.enums import PaymentStatus, PaymentMethod
+from ..domain.value_objects import PaymentStatus, PaymentMethod
 
 class CreatePaymentDTO(BaseModel):
     order_id: str = Field(..., description="Unique merchant order ID")
