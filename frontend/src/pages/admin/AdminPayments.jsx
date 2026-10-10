@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { MdReceipt, MdCheckCircle, MdError, MdHourglassEmpty, MdCode, MdSearch, MdRefresh, MdUndo } from 'react-icons/md';
+import AdminPaymentBenchmark from './AdminPaymentBenchmark';
+
 
 const AdminPayments = ({ payments, loading, total, page, limit, onPageChange, statusFilter, setStatusFilter, onVerifyPayment, onRefundPayment }) => {
     const [selectedRawData, setSelectedRawData] = useState(null);
@@ -285,6 +287,9 @@ const AdminPayments = ({ payments, loading, total, page, limit, onPageChange, st
                     </div>
                 </div>
             )}
+
+            {/* Connection Pool Benchmark Component */}
+            <AdminPaymentBenchmark />
         </div>
     );
 };

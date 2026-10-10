@@ -101,7 +101,10 @@ const PricingPlansPage = () => {
                 plan_id: selectedPlan.plan_id,
                 gateway: selectedGateway,
                 return_url: `${window.location.origin}/plans?payment=status`
-            }, { skipGlobalLoader: true });
+            }, { 
+                skipGlobalLoader: true,
+                headers: { 'Idempotency-Key': `idem_${Date.now()}_${Math.random().toString(36).substring(2, 9)}` }
+            });
 
             const data = res.data;
             if (data.redirect_url) {
