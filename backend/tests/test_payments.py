@@ -1,16 +1,17 @@
 import pytest
 from decimal import Decimal
-from backend.app.modules.payments.domain.value_objects import PaymentStatus, PaymentMethod
+from backend.app.modules.payments.domain.enums import PaymentStatus, PaymentMethod
 from backend.app.modules.payments.domain.entities import (
     CreatePaymentRequest,
     VerifyPaymentRequest,
     RefundRequest
 )
-from backend.app.modules.payments.domain.errors import InvalidPaymentStateError
-from backend.app.modules.payments.domain.state_machines import PaymentStateMachine
-from backend.app.modules.payments.adapters.outbound.providers.payu import PayUHashService, PayUGateway
-from backend.app.modules.payments.adapters.outbound.providers.razorpay import RazorpayGateway
-from backend.app.modules.payments.bootstrap import PaymentGatewayRegistry
+from backend.app.modules.payments.domain.exceptions import InvalidPaymentStateError
+from backend.app.modules.payments.domain.state_machine import PaymentStateMachine
+from backend.app.modules.payments.infrastructure.payu.hash import PayUHashService
+from backend.app.modules.payments.infrastructure.payu.gateway import PayUGateway
+from backend.app.modules.payments.infrastructure.razorpay.gateway import RazorpayGateway
+from backend.app.modules.payments.infrastructure.registry import PaymentGatewayRegistry
 
 # --- 1. PayU Hashing Unit Tests ---
 def test_payu_hash_generation():

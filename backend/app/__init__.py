@@ -73,8 +73,7 @@ os.makedirs("static", exist_ok=True)
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
-from backend.app.modules.payments.adapters.inbound.http import router as payment_router, handle_webhook
-from backend.app.modules.payments.bootstrap import get_payment_service
+from backend.app.modules.payments.router import router as payment_router, handle_webhook
 
 # === Routers ===
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
@@ -89,8 +88,7 @@ app.include_router(ai_router, prefix="/api", tags=["ai"], dependencies=[Depends(
 
 @app.api_route("/webhooks/{gateway}", methods=["GET", "POST", "HEAD", "OPTIONS"])
 async def root_webhook_alias(gateway: str, request: Request):
-    service = get_payment_service()
-    return await handle_webhook(gateway=gateway, request=request, service=service)
+    return await handle_webhook(gateway=gateway, request=request)
 
 
 

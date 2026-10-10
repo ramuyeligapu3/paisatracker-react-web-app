@@ -1,0 +1,256 @@
+"""HTTP layer. Thin by design: parse -> call a use case -> shape the response.
+No business rules, no ORM access, no gateway names (except the PayU-specific
+browser bridge routes, which exist because PayU is a browser-redirect gateway)."""
+import functools
+import logging
+import re
+from typing import Optional
+from urllib.parse import urlencode
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi.responses import HTMLResponse, RedirectResponse
+
+from backend.app.core.config import settings
+from backend.app.core.security import get_current_admin, get_current_user
+
+from .checkout_page import SECURITY_HEADERS, render_post_bridge
+from .container import get_container
+from .domain.entities import RefundRequest, VerifyPaymentRequest, WebhookEnvelope
+from .domain.enums import OPEN_STATUSES, PaymentMethod, PaymentStatus
+from .domain.exceptions import (
+    DuplicateIdempotencyKeyError, GatewayUnavailableError, InvalidPaymentStateError,
+    PaymentAmountMismatchError, PaymentError, PaymentGatewayError, PaymentNotFoundError,
+    PaymentTimeoutError, PaymentValidationError, PaymentVerificationError, RefundNotAllowedError,
+)
+from .domain.plans import plan_id_from_order_id
+from .schemas.payment_schemas import BuyPlanDTO, CreatePaymentDTO, PaymentResponseDTO, RefundPaymentDTO
+from .schemas.presenters import admin_item, history_item
+
+log = logging.getLogger("payments.api")
+router = APIRouter(prefix="/payments", tags=["Payments"])
+
+_IDEMPOTENCY_RE = re.compile(r"^[A-Za-z0-9_\-:.]{8,64}$")
+
+# Most specific first.
+_HTTP_STATUS = (
+    (PaymentNotFoundError, 404), (PaymentValidationError, 422), (DuplicateIdempotencyKeyError, 409),
+    (PaymentAmountMismatchError, 409), (InvalidPaymentStateError, 422), (RefundNotAllowedError, 422),
+    (PaymentVerificationError, 400), (PaymentTimeoutError, 504), (GatewayUnavailableError, 503),
+    (PaymentGatewayError, 502), (PaymentError, 400),
+)
+
+
+def to_http(exc: PaymentError) -> HTTPException:
+    code = next(c for t, c in _HTTP_STATUS if isinstance(exc, t))
+    if code == 502 and exc.retryable:
+        code = 503
+    return HTTPException(status_code=code, detail=exc.message or exc.code,
+                         headers={"X-Payment-Error-Code": exc.code})
+
+
+def handle_errors(fn):
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except PaymentError as exc:
+            raise to_http(exc) from exc
+    return wrapper
+
+
+def _idempotency(value: Optional[str]) -> Optional[str]:
+    if value is None:
+        return None
+    if not _IDEMPOTENCY_RE.match(value):
+        raise HTTPException(422, "Idempotency-Key must be 8-64 chars of [A-Za-z0-9_-:.]")
+    return value
+
+
+def _service():
+    return get_container().payments
+
+
+def _public_base(request: Request) -> str:
+    base = getattr(settings, "PUBLIC_API_URL", None) or str(request.base_url)
+    return base.rstrip("/")
+
+
+def _callback_url(request: Request) -> str:
+    return f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/payu/callback"
+
+
+def _creation_response(creation, *, order_id=None) -> PaymentResponseDTO:
+    r = creation.initiation
+    return PaymentResponseDTO(
+        payment_id=creation.payment_id, order_id=order_id or creation.order_id,
+        gateway=creation.gateway, status=r.status, provider_payment_id=r.provider_payment_id,
+        redirect_url=r.redirect_url, deeplink=r.deeplink, qr_data=r.qr_data,
+        raw_reference=r.raw_reference, idempotent_replay=creation.idempotent_replay)
+
+
+# ------------------------------------------------------------------ create ---
+@router.post("/buy-plan")
+@handle_errors
+async def buy_plan(
+    dto: BuyPlanDTO, request: Request, user_id: str = Depends(get_current_user),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Buy a plan. Clients should send an Idempotency-Key (e.g. a UUID per tap)."""
+    out = await get_container().checkout.buy_plan(
+        customer_id=str(user_id), plan_id=dto.plan_id, gateway=dto.gateway,
+        return_url=_callback_url(request), payment_method=PaymentMethod.UPI,
+        upi_app=dto.upi_app, idempotency_key=_idempotency(idempotency_key))
+    c = out.creation
+    redirect_url = c.initiation.redirect_url
+    if c.gateway == "payu":  # hosted checkout needs the POST bridge
+        redirect_url = f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/payu/checkout-page/{c.payment_id}"
+    return {
+        "success": True, "plan_id": out.plan.plan_id, "plan_name": out.plan.name,
+        "price": float(out.plan.price), "payment_id": c.payment_id, "status": c.initiation.status,
+        "redirect_url": redirect_url, "deeplink": c.initiation.deeplink,
+        "raw_reference": c.initiation.raw_reference, "idempotent_replay": c.idempotent_replay,
+    }
+
+
+@router.post("", response_model=PaymentResponseDTO, status_code=status.HTTP_201_CREATED)
+@handle_errors
+async def create_payment(
+    dto: CreatePaymentDTO, request: Request, user_id: str = Depends(get_current_user),
+    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
+):
+    """Legacy generic create. Priced from the plan catalog; client amount is ignored."""
+    plan_id = dto.plan_id or plan_id_from_order_id(dto.order_id)
+    if not plan_id:
+        raise HTTPException(422, "plan_id is required")
+    out = await get_container().checkout.buy_plan(
+        customer_id=str(user_id), plan_id=plan_id, gateway=dto.gateway,
+        return_url=dto.return_url or _callback_url(request), payment_method=dto.payment_method,
+        upi_app=dto.upi_app, idempotency_key=_idempotency(idempotency_key), currency=dto.currency)
+    return _creation_response(out.creation)
+
+
+# ------------------------------------------------------------ verify/status ---
+@router.api_route("/{payment_id}/verify", methods=["GET", "POST"])
+@handle_errors
+async def verify_payment(payment_id: str, request: Request, user_id: str = Depends(get_current_user)):
+    svc = _service()
+    await svc.get_payment(payment_id, customer_id=str(user_id))  # ownership check (404 otherwise)
+    raw = None
+    if request.method == "POST":
+        try:
+            body = await request.json()
+            raw = body.get("raw_data") or body if isinstance(body, dict) else None
+        except ValueError:
+            raw = None
+    rec = await svc.verify_payment(VerifyPaymentRequest(payment_id=payment_id, raw_data=raw))
+    return {"success": True, "payment_id": payment_id, "provider_payment_id": rec.provider_payment_id,
+            "status": rec.status.value, "error_message": rec.failure_message}
+
+
+@router.get("/{payment_id}/status")
+@handle_errors
+async def get_payment_status(payment_id: str, user_id: str = Depends(get_current_user)):
+    """Polling endpoint. DB first; throttled gateway check only while undecided."""
+    rec = await _service().refresh_status(payment_id, customer_id=str(user_id))
+    return {"success": True, "payment_id": payment_id, "status": rec.status.value,
+            "provider_payment_id": rec.provider_payment_id}
+
+
+# ---------------------------------------------------------------- webhooks ---
+async def _envelope(request: Request) -> WebhookEnvelope:
+    return WebhookEnvelope(
+        body=await request.body(),
+        headers={k.lower(): v for k, v in request.headers.items()},
+        content_type=request.headers.get("content-type", ""),
+        query=dict(request.query_params))
+
+
+@router.api_route("/webhooks/{gateway}", methods=["GET", "POST", "HEAD", "OPTIONS"])
+async def handle_webhook(gateway: str, request: Request):
+    if request.method != "POST":
+        return {"status": "active", "gateway": gateway}
+    try:
+        outcome = await _service().process_webhook(gateway, await _envelope(request))
+    except PaymentVerificationError as exc:
+        log.warning("webhook_rejected gateway=%s reason=%s", gateway, exc.message)
+        raise HTTPException(401, "Webhook signature verification failed")
+    except PaymentError as exc:
+        raise to_http(exc) from exc
+    # 2xx also for unmatched/duplicate events so the gateway stops retrying.
+    return {"status": "success", "event_type": outcome.event_type, "event_status": outcome.event_status}
+
+
+_FRONTEND_STATUS = {PaymentStatus.FAILED: "failure"}  # keep the old 'success'/'failure' vocabulary
+
+
+@router.api_route("/payu/callback", methods=["GET", "POST"])
+async def payu_callback(request: Request):
+    """Browser return (surl/furl). The hash is verified server-side and the payment
+    is advanced through the same pipeline as webhooks; the redirect carries OUR
+    status, never the query-string status the browser supplied."""
+    front = settings.FRONTEND_URL.rstrip("/")
+    try:
+        outcome = await _service().process_webhook("payu", await _envelope(request))
+        st = outcome.status
+        params = {"payment_id": outcome.payment_id or "",
+                  "status": _FRONTEND_STATUS.get(st, st.value if st else "pending")}
+    except PaymentVerificationError:
+        params = {"status": "unverified"}
+    except Exception:  # noqa: BLE001 - never leave the user on a blank page
+        log.exception("payu_callback_error")
+        params = {"status": "error"}
+    return RedirectResponse(f"{front}/plans?{urlencode(params)}", status_code=303)
+
+
+@router.api_route("/payu/checkout-page/{payment_id}", methods=["GET", "POST"], response_class=HTMLResponse)
+async def payu_checkout_page(payment_id: str):
+    rec = await _service().repository.get(payment_id)
+    if rec is None or rec.gateway != "payu" or rec.status not in OPEN_STATUSES:
+        raise HTTPException(404, "Checkout session not available")
+    raw = rec.raw_gateway_data or {}
+    fields, target = raw.get("form_params"), raw.get("redirect_url")
+    if not fields or not target:
+        raise HTTPException(409, "Checkout session expired; start a new payment")
+    try:
+        html = render_post_bridge(target, fields, gateway_label="PayU")
+    except ValueError:
+        raise HTTPException(409, "Invalid checkout target")
+    return HTMLResponse(html, headers=SECURITY_HEADERS)
+
+
+# ----------------------------------------------------------------- refunds ---
+@router.post("/{payment_id}/refund")
+@handle_errors
+async def refund_payment(payment_id: str, dto: RefundPaymentDTO, _admin=Depends(get_current_admin)):
+    """Admin only. Supports partial refunds; access is revoked only on a full refund
+    (handled by the entitlement subscriber, not here)."""
+    out = await _service().refund_payment(RefundRequest(
+        payment_id=payment_id, amount=dto.amount, reason=dto.reason))
+    return {"success": True, "refund_id": out.refund_id, "payment_id": payment_id,
+            "amount": float(out.amount), "status": out.record.status.value}
+
+
+# ----------------------------------------------------------------- queries ---
+@router.get("/history")
+@router.get("/my-history")
+async def get_user_payment_history(user_id: str = Depends(get_current_user)):
+    records = await _service().repository.list_by_customer(str(user_id), limit=50)
+    return {"success": True, "data": [history_item(r) for r in records]}
+
+
+@router.get("/admin/all")
+async def get_admin_payments(page: int = 1, limit: int = 20, status_filter: Optional[str] = None,
+                             _admin=Depends(get_current_admin)):
+    c = get_container()
+    records = await c.repository.list_all(page=page, limit=limit, status=status_filter)
+    total = await c.repository.count_all(status=status_filter)
+    customers = await c.customers.get_customers([r.customer_id for r in records])
+    return {"success": True, "data": {
+        "payments": [admin_item(r, customers.get(r.customer_id)) for r in records],
+        "total": total, "page": page, "limit": limit}}
+
+
+@router.post("/admin/reconcile")
+async def run_reconciliation(_admin=Depends(get_current_admin)):
+    report = await get_container().reconciler.run()
+    return {"success": True, "report": report.__dict__}
