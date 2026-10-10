@@ -103,18 +103,18 @@ class GatewayHttpClient:
                 resp = await self._t.request(method, url, data=data, json_body=json_body,
                                              headers=headers, auth=auth)
             except TransportTimeout as exc:
-                self._log(operation, "timeout", started, attempt, method=method, url=url, data=data, json_body=json_body)
+                await self._log(operation, "timeout", started, attempt, method=method, url=url, data=data, json_body=json_body)
                 if last:
                     raise PaymentTimeoutError(
                         f"{self._gateway} {operation} timed out") from exc
             except TransportError as exc:
-                self._log(operation, "transport_error", started, attempt, method=method, url=url, data=data, json_body=json_body)
+                await self._log(operation, "transport_error", started, attempt, method=method, url=url, data=data, json_body=json_body)
                 if last:
                     raise PaymentGatewayError(
                         f"{self._gateway} {operation} unreachable",
                         code="gateway_unreachable", retryable=True) from exc
             else:
-                self._log(operation, resp.status_code, started, attempt, method=method, url=url, data=data, json_body=json_body, resp_body=resp.text)
+                await self._log(operation, resp.status_code, started, attempt, method=method, url=url, data=data, json_body=json_body, resp_body=resp.text)
                 if resp.status_code in RETRY_STATUSES and not last:
                     pass  # fall through to backoff
                 else:
@@ -122,7 +122,7 @@ class GatewayHttpClient:
             await self._sleep(self._backoff * (2 ** (attempt - 1)) + random.uniform(0, 0.1))
         raise PaymentGatewayError("unreachable")  # pragma: no cover
 
-    def _log(self, operation, outcome, started, attempt, method=None, url=None, data=None, json_body=None, resp_body=None) -> None:
+    async def _log(self, operation, outcome, started, attempt, method=None, url=None, data=None, json_body=None, resp_body=None) -> None:
         ms = int((time.monotonic() - started) * 1000)
         req_payload = json_body or data
         payload_str = ""
@@ -148,9 +148,8 @@ class GatewayHttpClient:
         if resp_body:
             log.info("   ⬅ RESP PAYLOAD: %s", str(resp_body)[:500])
 
-        # Asynchronously log outbound gateway HTTP activity into DB
+        # Log outbound gateway HTTP activity into DB
         try:
-            import asyncio
             from uuid import uuid4
             from backend.app.models.models import PaymentEventRecordModel
             from .redaction import redact
@@ -168,27 +167,17 @@ class GatewayHttpClient:
                 "response": str(resp_body)[:1000] if resp_body else None,
             }
 
-            async def _persist():
-                try:
-                    await PaymentEventRecordModel(
-                        payment_id=pid,
-                        gateway=self._gateway,
-                        event_type=f"http.{operation}",
-                        event_key=f"http:{self._gateway}:{operation}:{uuid4().hex[:12]}",
-                        event_status=str(outcome),
-                        payload=db_payload,
-                        signature_valid=True,
-                        processed=True,
-                    ).insert()
-                except Exception:
-                    pass
-
-            try:
-                loop = asyncio.get_running_loop()
-                loop.create_task(_persist())
-            except RuntimeError:
-                pass
-        except Exception:
-            pass
+            await PaymentEventRecordModel(
+                payment_id=pid,
+                gateway=self._gateway,
+                event_type=f"http.{operation}",
+                event_key=f"http:{self._gateway}:{operation}:{uuid4().hex[:12]}",
+                event_status=str(outcome),
+                payload=db_payload,
+                signature_valid=True,
+                processed=True,
+            ).insert()
+        except Exception as exc:
+            log.warning("outbound_http_log_failed error=%s", exc)
 
 
