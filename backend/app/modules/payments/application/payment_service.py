@@ -13,7 +13,7 @@ import logging
 import time
 from dataclasses import replace
 from decimal import Decimal
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from ..domain.entities import (
     CreatePaymentRequest, NewPayment, PaymentCreation, PaymentInitiationResult,
@@ -264,12 +264,13 @@ class PaymentService:
     async def _apply_observation(
         self, record: PaymentRecord, status: Optional[PaymentStatus], *,
         amount: Optional[Decimal] = None, provider_payment_id: Optional[str] = None,
+        raw_gateway_data: Optional[Dict[str, Any]] = None,
         failure_code: Optional[str] = None, failure_message: Optional[str] = None,
         source: str,
     ) -> PaymentRecord:
         if provider_payment_id and provider_payment_id != record.provider_payment_id:
             record = await self._repo.set_gateway_reference(
-                record.payment_id, provider_payment_id=provider_payment_id) or record
+                record.payment_id, provider_payment_id=provider_payment_id, raw_gateway_data=raw_gateway_data) or record
         if status is None or status in REFUND_STATUSES or status == record.status:
             return record
         if not SM.can_transition(record.status, status):
@@ -285,6 +286,7 @@ class PaymentService:
 
         updated = await self._repo.transition(
             record.payment_id, status, allowed_from=SM.sources_for(status),
+            provider_payment_id=provider_payment_id, raw_gateway_data=raw_gateway_data,
             failure_code=failure_code, failure_message=failure_message)
         if updated is None:  # another worker/webhook won the race
             return await self._repo.get(record.payment_id) or record

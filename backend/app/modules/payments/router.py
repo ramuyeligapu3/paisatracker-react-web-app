@@ -175,8 +175,9 @@ async def handle_webhook(gateway: str, request: Request):
              gateway, envelope.content_type, body_str[:400])
     try:
         outcome = await _service().process_webhook(gateway, envelope)
+        payment_status_val = outcome.status.value if outcome.status else None
         response_body = {"status": outcome.event_status, "event_type": outcome.event_type,
-                         "payment_id": outcome.payment_id, "payment_status": outcome.payment_status}
+                         "payment_id": outcome.payment_id, "payment_status": payment_status_val}
         print(f"📤 [WEBHOOK RESPONSE BODY]: {response_body}\n")
         return response_body
     except GatewayUnavailableError as exc:
