@@ -169,8 +169,14 @@ async def _envelope(request: Request) -> WebhookEnvelope:
 async def handle_webhook(gateway: str, request: Request):
     if request.method != "POST":
         return {"status": "active", "gateway": gateway}
+    envelope = await _envelope(request)
+    log.info("📥 [INCOMING WEBHOOK] gateway=%s content_type=%s body=%s",
+             gateway, envelope.content_type, envelope.body.decode("utf-8", errors="ignore")[:400])
     try:
-        outcome = await _service().process_webhook(gateway, await _envelope(request))
+        outcome = await _service().process_webhook(gateway, envelope)
+    except GatewayUnavailableError as exc:
+        log.warning("webhook_gateway_disabled gateway=%s reason=%s", gateway, exc.message)
+        return {"status": "ignored", "reason": f"Payment gateway '{gateway}' is not enabled in admin integration settings"}
     except PaymentVerificationError as exc:
         log.warning("webhook_rejected gateway=%s reason=%s", gateway, exc.message)
         raise HTTPException(401, "Webhook signature verification failed")
@@ -178,6 +184,7 @@ async def handle_webhook(gateway: str, request: Request):
         raise to_http(exc) from exc
     # 2xx also for unmatched/duplicate events so the gateway stops retrying.
     return {"status": "success", "event_type": outcome.event_type, "event_status": outcome.event_status}
+
 
 
 _FRONTEND_STATUS = {PaymentStatus.FAILED: "failure"}  # keep the old 'success'/'failure' vocabulary
