@@ -43,6 +43,7 @@ const App = () => {
               <Route path="admin/plans" element={<AdminDashboard />} />
               <Route path="admin/integrations" element={<AdminDashboard />} />
               <Route path="admin/payments" element={<AdminDashboard />} />
+              <Route path="admin/gateway-logs" element={<AdminDashboard />} />
               <Route path="admin/apk" element={<AdminDashboard />} />
               <Route path="admin/broadcast" element={<AdminDashboard />} />
             </Route>

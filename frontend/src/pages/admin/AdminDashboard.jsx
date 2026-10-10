@@ -37,6 +37,7 @@ import AdminAppSettings from './AdminAppSettings';
 import AdminBroadcast from './AdminBroadcast';
 import AdminPlans from './AdminPlans';
 import AdminPayments from './AdminPayments';
+import AdminGatewayLogs from './AdminGatewayLogs';
 
 const AdminDashboard = () => {
     const location = useLocation();
@@ -59,6 +60,7 @@ const AdminDashboard = () => {
         if (path.includes('/admin/users')) return 'users';
         if (path.includes('/admin/plans')) return 'plans';
         if (path.includes('/admin/payments')) return 'payments';
+        if (path.includes('/admin/gateway-logs')) return 'gateway_logs';
         if (path.includes('/admin/integrations')) return 'integrations';
         if (path.includes('/admin/apk')) return 'app_settings';
         if (path.includes('/admin/broadcast')) return 'broadcast';
@@ -585,6 +587,10 @@ const AdminDashboard = () => {
                     onVerifyPayment={handleVerifyPayment}
                     onRefundPayment={handleRefundPayment}
                 />
+            )}
+
+            {activeTab === 'gateway_logs' && (
+                <AdminGatewayLogs />
             )}
 
             {activeTab === 'integrations' && (

@@ -96,3 +96,20 @@ export const runPaymentBenchmark = async (numUsers = 10, sandbox = true) => {
   return res.data;
 };
 
+export const getAdminGatewayLogs = async (params = {}) => {
+  const query = new URLSearchParams();
+  if (params.page) query.append('page', params.page);
+  if (params.limit) query.append('limit', params.limit);
+  if (params.logKind) query.append('log_kind', params.logKind);
+  if (params.gateway) query.append('gateway', params.gateway);
+  if (params.eventType) query.append('event_type', params.eventType);
+  if (params.eventStatus) query.append('event_status', params.eventStatus);
+  if (params.paymentId) query.append('payment_id', params.paymentId);
+  if (params.search) query.append('search', params.search);
+  if (params.dateFrom) query.append('date_from', params.dateFrom);
+  if (params.dateTo) query.append('date_to', params.dateTo);
+
+  const res = await api.get(`/api/payments/admin/gateway-logs?${query.toString()}`);
+  return res.data;
+};
+

@@ -293,6 +293,96 @@ async def get_admin_payments(page: int = 1, limit: int = 20, status_filter: Opti
         "total": total, "page": page, "limit": limit}}
 
 
+@router.get("/admin/gateway-logs")
+async def get_admin_gateway_logs(
+    page: int = 1,
+    limit: int = 20,
+    log_kind: Optional[str] = None,  # "webhook" | "api" | "all"
+    gateway: Optional[str] = None,
+    event_type: Optional[str] = None,
+    event_status: Optional[str] = None,
+    payment_id: Optional[str] = None,
+    search: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    _admin=Depends(get_current_admin),
+):
+    from backend.app.models.models import PaymentEventRecordModel
+    from datetime import datetime
+
+    query = {}
+    if log_kind == "webhook":
+        query["event_type"] = {"$not": {"$regex": "^http\\."}}
+    elif log_kind == "api":
+        query["event_type"] = {"$regex": "^http\\."}
+
+    if gateway and gateway.lower() != "all":
+        query["gateway"] = gateway.lower().strip()
+    if event_type and event_type.lower() != "all":
+        query["event_type"] = {"$regex": event_type, "$options": "i"}
+    if event_status and event_status.lower() != "all":
+        query["event_status"] = {"$regex": event_status, "$options": "i"}
+    if payment_id:
+        query["payment_id"] = {"$regex": payment_id.strip(), "$options": "i"}
+
+    if search:
+        s = search.strip()
+        query["$or"] = [
+            {"payment_id": {"$regex": s, "$options": "i"}},
+            {"event_type": {"$regex": s, "$options": "i"}},
+            {"event_status": {"$regex": s, "$options": "i"}},
+            {"gateway": {"$regex": s, "$options": "i"}},
+        ]
+
+    if date_from or date_to:
+        dt_query = {}
+        if date_from:
+            try:
+                dt_query["$gte"] = datetime.fromisoformat(date_from.replace("Z", "+00:00"))
+            except ValueError:
+                pass
+        if date_to:
+            try:
+                to_str = date_to if "T" in date_to else f"{date_to}T23:59:59.999999"
+                dt_query["$lte"] = datetime.fromisoformat(to_str.replace("Z", "+00:00"))
+            except ValueError:
+                pass
+        if dt_query:
+            query["created_at"] = dt_query
+
+    limit_val = min(max(limit, 1), 100)
+    skip = (max(page, 1) - 1) * limit_val
+
+    total = await PaymentEventRecordModel.find(query).count()
+    docs = await PaymentEventRecordModel.find(query).sort("-created_at").skip(skip).limit(limit_val).to_list()
+
+    logs_data = []
+    for d in docs:
+        logs_data.append({
+            "id": str(d.id),
+            "payment_id": d.payment_id,
+            "gateway": d.gateway,
+            "event_type": d.event_type,
+            "event_key": getattr(d, "event_key", None) or d.provider_event_id,
+            "event_status": d.event_status,
+            "signature_valid": d.signature_valid,
+            "processed": d.processed,
+            "payload": d.payload,
+            "created_at": d.created_at.isoformat() if d.created_at else None,
+        })
+
+    return {
+        "success": True,
+        "data": {
+            "logs": logs_data,
+            "total": total,
+            "page": page,
+            "limit": limit_val,
+            "pages": (total + limit_val - 1) // limit_val if limit_val > 0 else 1,
+        }
+    }
+
+
 @router.post("/admin/reconcile")
 async def run_reconciliation(_admin=Depends(get_current_admin)):
     report = await get_container().reconciler.run()
