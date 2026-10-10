@@ -131,7 +131,14 @@ class GatewayHttpClient:
                 payload_str = json.dumps(req_payload, default=str)
             else:
                 payload_str = str(req_payload)
-        
+
+        print(f"\n🌐 [GATEWAY HTTP REQUEST] Gateway: {self._gateway.upper()} | Op: {operation} | Method: {method} | URL: {url} | Attempt: {attempt}")
+        if payload_str:
+            print(f"  👉 [REQ PAYLOAD]: {payload_str}")
+        print(f"👈 [GATEWAY HTTP RESPONSE] Gateway: {self._gateway.upper()} | Op: {operation} | Status: {outcome} ({ms} ms)")
+        if resp_body:
+            print(f"  👈 [RESP PAYLOAD]: {str(resp_body)[:800]}\n")
+
         log.info("🌐 [GATEWAY REQ] gateway=%s op=%s method=%s url=%s attempt=%d",
                  self._gateway, operation, method, url, attempt)
         if payload_str:

@@ -68,6 +68,8 @@ class PayUGateway(PaymentGateway):
         }
         deeplink = None
         raw = None
+        print(f"\n🚀 [PAYU CREATE PAYMENT] Payment ID: {request.payment_id} | Amount: {amount} | Phone: {fields.get('phone')} | UPI App: {request.upi_app}")
+        print(f"  👉 [PAYU REQUEST FIELDS]: key={fields.get('key')} txnid={fields.get('txnid')} hash={fields.get('hash')[:20]}...")
         if request.upi_app and request.upi_app not in _INTENT_IGNORE:
             fields.update({"pg": "UPI", "bankcode": "INTENT", "txn_s2s_flow": "4",
                            "upiAppName": request.upi_app})
@@ -75,13 +77,17 @@ class PayUGateway(PaymentGateway):
                 res = await self._client.initiate_s2s(fields)
                 deeplink = PayUMapper.extract_intent_uri(res.get("json"), res.get("text", ""))
                 raw = {"status_code": res.get("status_code")}
+                print(f"  👈 [PAYU S2S RESPONSE]: status={res.get('status_code')} deeplink={deeplink}")
             except PaymentGatewayError as exc:
                 # Degrade to hosted checkout instead of failing the purchase.
                 log.warning("payu_s2s_intent_failed payment_id=%s code=%s -> hosted checkout",
                             request.payment_id, exc.code)
-        return PayUMapper.map_initiation(
+                print(f"  ⚠️ [PAYU S2S FAILED -> HOSTED CHECKOUT]: {exc.message}")
+        init_res = PayUMapper.map_initiation(
             redirect_url=self._client.payment_url, form_params=fields,
             deeplink=deeplink, raw=raw, payment_id=request.payment_id)
+        print(f"✅ [PAYU INITIATED]: status={init_res.status.value} redirect={init_res.redirect_url}\n")
+        return init_res
 
     # ------------------------------------------------------------------ verify
     async def verify_payment(self, request: VerifyPaymentRequest) -> PaymentVerificationResult:
