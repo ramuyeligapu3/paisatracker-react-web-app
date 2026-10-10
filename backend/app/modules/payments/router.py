@@ -22,8 +22,7 @@ from .domain.exceptions import (
     PaymentAmountMismatchError, PaymentError, PaymentGatewayError, PaymentNotFoundError,
     PaymentTimeoutError, PaymentValidationError, PaymentVerificationError, RefundNotAllowedError,
 )
-from .domain.plans import plan_id_from_order_id
-from .schemas.payment_schemas import BenchmarkDTO, BuyPlanDTO, CreatePaymentDTO, PaymentResponseDTO, RefundPaymentDTO
+from .schemas.payment_schemas import BenchmarkDTO, BuyPlanDTO, PaymentResponseDTO, RefundPaymentDTO
 from .schemas.presenters import admin_item, history_item
 
 log = logging.getLogger("payments.api")
@@ -96,9 +95,10 @@ async def buy_plan(
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Buy a plan. Clients should send an Idempotency-Key (e.g. a UUID per tap)."""
+    method = dto.payment_method or PaymentMethod.UPI
     out = await get_container().checkout.buy_plan(
         customer_id=str(user_id), plan_id=dto.plan_id, gateway=dto.gateway,
-        return_url=_callback_url(request), payment_method=PaymentMethod.UPI,
+        return_url=_callback_url(request), payment_method=method,
         upi_app=dto.upi_app, idempotency_key=_idempotency(idempotency_key))
     c = out.creation
     redirect_url = c.initiation.redirect_url
@@ -114,29 +114,19 @@ async def buy_plan(
     }
 
 
-@router.post("", response_model=PaymentResponseDTO, status_code=status.HTTP_201_CREATED)
-@handle_errors
-async def create_payment(
-    dto: CreatePaymentDTO, request: Request, user_id: str = Depends(get_current_user),
-    idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
-):
-    """Legacy generic create. Priced from the plan catalog; client amount is ignored."""
-    plan_id = dto.plan_id or plan_id_from_order_id(dto.order_id)
-    if not plan_id:
-        raise HTTPException(422, "plan_id is required")
-    out = await get_container().checkout.buy_plan(
-        customer_id=str(user_id), plan_id=plan_id, gateway=dto.gateway,
-        return_url=dto.return_url or _callback_url(request), payment_method=dto.payment_method,
-        upi_app=dto.upi_app, idempotency_key=_idempotency(idempotency_key), currency=dto.currency)
-    return _creation_response(out.creation)
+
 
 
 # ------------------------------------------------------------ verify/status ---
 @router.api_route("/{payment_id}/verify", methods=["GET", "POST"])
 @handle_errors
 async def verify_payment(payment_id: str, request: Request, user_id: str = Depends(get_current_user)):
+    from backend.app.models.models import UserModel
+    user = await UserModel.get(user_id)
+    is_admin = bool(user and user.role == "super_admin")
+
     svc = _service()
-    await svc.get_payment(payment_id, customer_id=str(user_id))  # ownership check (404 otherwise)
+    await svc.get_payment(payment_id, customer_id=None if is_admin else str(user_id))  # ownership check for normal users
     raw = None
     if request.method == "POST":
         try:
@@ -153,7 +143,11 @@ async def verify_payment(payment_id: str, request: Request, user_id: str = Depen
 @handle_errors
 async def get_payment_status(payment_id: str, user_id: str = Depends(get_current_user)):
     """Polling endpoint. DB first; throttled gateway check only while undecided."""
-    rec = await _service().refresh_status(payment_id, customer_id=str(user_id))
+    from backend.app.models.models import UserModel
+    user = await UserModel.get(user_id)
+    is_admin = bool(user and user.role == "super_admin")
+
+    rec = await _service().refresh_status(payment_id, customer_id=None if is_admin else str(user_id))
     return {"success": True, "payment_id": payment_id, "status": rec.status.value,
             "provider_payment_id": rec.provider_payment_id}
 
