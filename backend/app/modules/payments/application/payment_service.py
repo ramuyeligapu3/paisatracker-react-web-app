@@ -290,6 +290,7 @@ class PaymentService:
             return await self._repo.get(record.payment_id) or record
         log.info("payment_transition payment_id=%s %s->%s source=%s",
                  record.payment_id, record.status.value, status.value, source)
+        print(f"🚀 [STATE TRANSITION] Payment ID: {record.payment_id} | {record.status.value} ➡️ {status.value} | Source: {source} | Method: {updated.payment_method}")
         await self._publish_transition(updated)
         return updated
 

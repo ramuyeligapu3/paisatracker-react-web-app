@@ -95,7 +95,8 @@ async def buy_plan(
     idempotency_key: Optional[str] = Header(None, alias="Idempotency-Key"),
 ):
     """Buy a plan. Clients should send an Idempotency-Key (e.g. a UUID per tap)."""
-    method = dto.payment_method or PaymentMethod.UPI
+    method = dto.payment_method or PaymentMethod.UNKNOWN
+    print(f"\n💳 [BUY PLAN INITIATED] User: {user_id} | Plan: {dto.plan_id} | Gateway: {dto.gateway} | Method: {method.value} | App: {dto.upi_app}")
     out = await get_container().checkout.buy_plan(
         customer_id=str(user_id), plan_id=dto.plan_id, gateway=dto.gateway,
         return_url=_callback_url(request), payment_method=method,
@@ -106,15 +107,13 @@ async def buy_plan(
         redirect_url = f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/payu/checkout-page/{c.payment_id}"
     elif c.gateway == "razorpay":
         redirect_url = f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/razorpay/checkout-page/{c.payment_id}"
+    print(f"✅ [BUY PLAN CREATED] Payment ID: {c.payment_id} | Status: {c.initiation.status.value} | Provider Ref: {c.initiation.provider_payment_id}\n")
     return {
         "success": True, "plan_id": out.plan.plan_id, "plan_name": out.plan.name,
         "price": float(out.plan.price), "payment_id": c.payment_id, "status": c.initiation.status,
         "redirect_url": redirect_url, "deeplink": c.initiation.deeplink,
         "raw_reference": c.initiation.raw_reference, "idempotent_replay": c.idempotent_replay,
     }
-
-
-
 
 
 # ------------------------------------------------------------ verify/status ---
@@ -134,7 +133,9 @@ async def verify_payment(payment_id: str, request: Request, user_id: str = Depen
             raw = body.get("raw_data") or body if isinstance(body, dict) else None
         except ValueError:
             raw = None
+    print(f"\n🔍 [VERIFY PAYMENT REQUEST] Payment ID: {payment_id} | User: {user_id} (Admin: {is_admin})")
     rec = await svc.verify_payment(VerifyPaymentRequest(payment_id=payment_id, raw_data=raw))
+    print(f"🎯 [VERIFY RESULT] Payment ID: {payment_id} | Status: {rec.status.value} | Provider ID: {rec.provider_payment_id} | Method: {rec.payment_method}\n")
     return {"success": True, "payment_id": payment_id, "provider_payment_id": rec.provider_payment_id,
             "status": rec.status.value, "error_message": rec.failure_message}
 
@@ -148,6 +149,7 @@ async def get_payment_status(payment_id: str, user_id: str = Depends(get_current
     is_admin = bool(user and user.role == "super_admin")
 
     rec = await _service().refresh_status(payment_id, customer_id=None if is_admin else str(user_id))
+    print(f"🔄 [STATUS POLL] Payment ID: {payment_id} | Current Status: {rec.status.value} | Method: {rec.payment_method}")
     return {"success": True, "payment_id": payment_id, "status": rec.status.value,
             "provider_payment_id": rec.provider_payment_id}
 
@@ -166,10 +168,17 @@ async def handle_webhook(gateway: str, request: Request):
     if request.method != "POST":
         return {"status": "active", "gateway": gateway}
     envelope = await _envelope(request)
+    body_str = envelope.body.decode("utf-8", errors="ignore")
+    print(f"\n📥 [WEBHOOK RECEIVED] Gateway: {gateway} | Content-Type: {envelope.content_type}")
+    print(f"📦 [WEBHOOK REQUEST BODY]:\n{body_str}\n")
     log.info("📥 [INCOMING WEBHOOK] gateway=%s content_type=%s body=%s",
-             gateway, envelope.content_type, envelope.body.decode("utf-8", errors="ignore")[:400])
+             gateway, envelope.content_type, body_str[:400])
     try:
         outcome = await _service().process_webhook(gateway, envelope)
+        response_body = {"status": outcome.event_status, "event_type": outcome.event_type,
+                         "payment_id": outcome.payment_id, "payment_status": outcome.payment_status}
+        print(f"📤 [WEBHOOK RESPONSE BODY]: {response_body}\n")
+        return response_body
     except GatewayUnavailableError as exc:
         log.warning("webhook_gateway_disabled gateway=%s reason=%s", gateway, exc.message)
         return {"status": "ignored", "reason": f"Payment gateway '{gateway}' is not enabled in admin integration settings"}

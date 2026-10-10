@@ -45,17 +45,22 @@ class RazorpayGateway(PaymentGateway):
 
     async def create_payment(self, request: CreatePaymentRequest) -> PaymentInitiationResult:
         minor = to_minor_units(request.amount, request.currency)
-        order = await self._client.create_order({
+        req_body = {
             "amount": minor, "currency": request.currency,
             "receipt": f"rcpt_{request.payment_id}"[:40],
             "notes": {"payment_id": request.payment_id, "customer_id": request.customer_id,
                       "product": request.product_info[:100]},
-        })
+        }
+        print(f"\n🚀 [RAZORPAY CREATE ORDER REQUEST]: payment_id={request.payment_id} amount_minor={minor}")
+        print(f"  👉 [RAZORPAY ORDER BODY]: {req_body}")
+        order = await self._client.create_order(req_body)
+        print(f"  👈 [RAZORPAY ORDER RESPONSE]: {order}")
         order_id = order.get("id")
         if not order_id:
             raise PaymentGatewayError("Razorpay returned no order id", code="bad_gateway_response")
-        
+
         rzp_url = f"https://api.razorpay.com/v1/checkout/public?order_id={order_id}&key_id={self._key_id}"
+        print(f"✅ [RAZORPAY ORDER CREATED]: order_id={order_id} checkout_url={rzp_url}\n")
         return PaymentInitiationResult(
             status=PaymentStatus.REQUIRES_ACTION, provider_payment_id=order_id,
             redirect_url=rzp_url,

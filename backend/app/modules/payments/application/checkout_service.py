@@ -27,7 +27,7 @@ class CheckoutService:
 
     async def buy_plan(
         self, *, customer_id: str, plan_id: str, gateway: str, return_url: str,
-        payment_method: PaymentMethod = PaymentMethod.UPI,
+        payment_method: PaymentMethod = PaymentMethod.UNKNOWN,
         upi_app: Optional[str] = None, idempotency_key: Optional[str] = None,
         currency: str = "INR",
     ) -> PlanCheckout:
