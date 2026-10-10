@@ -204,6 +204,7 @@ class PaymentEventRecordModel(Document):
     gateway: str
     provider_event_id: Optional[str] = None
     event_type: str
+    event_key: Optional[str] = None
     event_status: Optional[str] = "received"
     payload: dict
     signature_valid: bool = True

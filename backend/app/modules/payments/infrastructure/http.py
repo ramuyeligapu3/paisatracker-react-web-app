@@ -148,4 +148,47 @@ class GatewayHttpClient:
         if resp_body:
             log.info("   ⬅ RESP PAYLOAD: %s", str(resp_body)[:500])
 
+        # Asynchronously log outbound gateway HTTP activity into DB
+        try:
+            import asyncio
+            from uuid import uuid4
+            from backend.app.models.models import PaymentEventRecordModel
+            from .redaction import redact
+
+            pid = "outbound_http"
+            if isinstance(req_payload, dict):
+                pid = str(req_payload.get("txnid") or req_payload.get("payment_id") or req_payload.get("receipt") or pid)
+
+            db_payload = {
+                "url": url,
+                "method": method,
+                "attempt": attempt,
+                "duration_ms": ms,
+                "request": redact(req_payload) if isinstance(req_payload, (dict, list)) else payload_str,
+                "response": str(resp_body)[:1000] if resp_body else None,
+            }
+
+            async def _persist():
+                try:
+                    await PaymentEventRecordModel(
+                        payment_id=pid,
+                        gateway=self._gateway,
+                        event_type=f"http.{operation}",
+                        event_key=f"http:{self._gateway}:{operation}:{uuid4().hex[:12]}",
+                        event_status=str(outcome),
+                        payload=db_payload,
+                        signature_valid=True,
+                        processed=True,
+                    ).insert()
+                except Exception:
+                    pass
+
+            try:
+                loop = asyncio.get_running_loop()
+                loop.create_task(_persist())
+            except RuntimeError:
+                pass
+        except Exception:
+            pass
+
 
