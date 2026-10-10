@@ -191,7 +191,7 @@ class PaymentRecordModel(Document):
         name = "payments"
         indexes = [
             IndexModel([("payment_id", ASCENDING)], unique=True),
-            IndexModel([("idempotency_key", ASCENDING)], unique=True),
+            IndexModel([("idempotency_key", ASCENDING)], unique=True, sparse=True),
             IndexModel([("order_id", ASCENDING)]),
             IndexModel([("customer_id", ASCENDING)]),
             IndexModel([("gateway", ASCENDING)]),

@@ -90,3 +90,9 @@ export const refundPaymentAdmin = async (paymentId, amount, reason = "Admin manu
   const res = await api.post(`/api/payments/${paymentId}/refund`, { amount, reason });
   return res.data;
 };
+
+export const runPaymentBenchmark = async (numUsers = 10, sandbox = true) => {
+  const res = await api.post('/api/payments/admin/benchmark', { num_users: parseInt(numUsers, 10), sandbox });
+  return res.data;
+};
+

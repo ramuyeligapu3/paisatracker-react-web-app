@@ -48,3 +48,9 @@ class PaymentResponseDTO(BaseModel):
 class RefundPaymentDTO(BaseModel):
     amount: Decimal = Field(..., gt=0)
     reason: Optional[str] = Field(None, max_length=200)
+
+
+class BenchmarkDTO(BaseModel):
+    num_users: int = Field(10, ge=1, le=100, description="Number of concurrent simulated users (1-100)")
+    sandbox: bool = Field(True, description="Run test in Sandbox mode")
+

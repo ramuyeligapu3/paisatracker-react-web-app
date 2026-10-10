@@ -108,7 +108,11 @@ export default function PaymentCheckoutPage() {
         gateway: selectedGateway,
         coupon_code: appliedCoupon?.code,
         return_url: `${window.location.origin}/plans?payment=status`
-      }, { skipGlobalLoader: true });
+      }, { 
+        skipGlobalLoader: true,
+        headers: { 'Idempotency-Key': `idem_${Date.now()}_${Math.random().toString(36).substring(2, 9)}` }
+      });
+
 
       const data = res.data;
 
