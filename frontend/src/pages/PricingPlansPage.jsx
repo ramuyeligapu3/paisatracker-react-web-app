@@ -109,6 +109,51 @@ const PricingPlansPage = () => {
             });
 
             const data = res.data;
+            const isRazorpay = selectedGateway === 'razorpay' || selectedGateway === 'razor_pay';
+            
+            if (isRazorpay) {
+                if (!window.Razorpay) {
+                    const script = document.createElement('script');
+                    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                    await new Promise((resolve) => {
+                        script.onload = resolve;
+                        script.onerror = resolve;
+                        document.body.appendChild(script);
+                    });
+                }
+                if (window.Razorpay) {
+                    const rzpOrderId = data.raw_reference?.rzp_order_id || data.provider_payment_id;
+                    const rzpKey = data.raw_reference?.key_id || 'rzp_test_Tl51DrSokyN35Z';
+                    
+                    const options = {
+                        key: rzpKey,
+                        amount: Math.round(Number(selectedPlan.price) * 100),
+                        currency: 'INR',
+                        name: 'PaisaTracker',
+                        description: `Subscription: ${selectedPlan.name}`,
+                        order_id: (rzpOrderId && rzpOrderId.startsWith('order_')) ? rzpOrderId : undefined,
+                        theme: { color: '#2abb8c' },
+                        handler: async function (response) {
+                            try {
+                                await api.post(`/api/payments/${data.payment_id}/verify`, {
+                                    provider_payment_id: response.razorpay_payment_id,
+                                    raw_data: response
+                                });
+                                showToast('Payment verified successfully! 🎉', 'success');
+                                window.location.href = '/plans?payment=success';
+                            } catch (e) {
+                                showToast('Payment status pending verification', 'info');
+                                window.location.href = '/plans?payment=status';
+                            }
+                        }
+                    };
+                    const rzp = new window.Razorpay(options);
+                    rzp.open();
+                    setShowCheckoutModal(false);
+                    return;
+                }
+            }
+
             if (data.redirect_url) {
                 // If form_params returned (PayU Hosted Checkout form)
                 if (data.raw_reference?.form_params) {
@@ -133,6 +178,7 @@ const PricingPlansPage = () => {
                 showToast(`Payment initiated! Reference ID: ${data.payment_id}`, 'success');
                 setShowCheckoutModal(false);
             }
+
         } catch (err) {
             console.error('Payment Error:', err);
             showToast(err.response?.data?.detail || 'Failed to initiate payment', 'error');
@@ -332,24 +378,18 @@ const PricingPlansPage = () => {
                                             transition: 'all 0.2s ease',
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            justify: 'space-between',
+                                            justifyContent: 'space-between',
                                             boxShadow: selectedGateway === 'payu' ? '0 4px 14px rgba(16,185,129,0.2)' : 'none'
                                         }}
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                <div style={{
-                                                    background: '#10b981',
-                                                    color: '#ffffff',
-                                                    fontWeight: 800,
-                                                    fontSize: '0.75rem',
-                                                    padding: '2px 8px',
-                                                    borderRadius: '6px',
-                                                    letterSpacing: '0.5px'
-                                                }}>
-                                                    PayU
-                                                </div>
-                                                <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>PayU</span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                                <svg width="48" height="28" viewBox="0 0 54 36" fill="none">
+                                                    <rect width="54" height="36" rx="8" fill="#002B49" />
+                                                    <text x="7" y="24" fill="#FFFFFF" fontSize="15" fontWeight="900" fontFamily="sans-serif" letterSpacing="-0.5">Pay</text>
+                                                    <text x="36" y="24" fill="#8CB82B" fontSize="16" fontWeight="900" fontFamily="sans-serif">U</text>
+                                                </svg>
+                                                <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>PayU Hosted</span>
                                             </div>
                                             <input
                                                 type="radio"
@@ -377,24 +417,21 @@ const PricingPlansPage = () => {
                                             transition: 'all 0.2s ease',
                                             display: 'flex',
                                             flexDirection: 'column',
-                                            justify: 'space-between',
+                                            justifyContent: 'space-between',
                                             boxShadow: selectedGateway === 'razorpay' ? '0 4px 14px rgba(59,130,246,0.2)' : 'none'
                                         }}
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.5rem' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                                <div style={{
-                                                    background: '#3b82f6',
-                                                    color: '#ffffff',
-                                                    fontWeight: 800,
-                                                    fontSize: '0.75rem',
-                                                    padding: '2px 8px',
-                                                    borderRadius: '6px',
-                                                    letterSpacing: '0.5px'
-                                                }}>
-                                                    RZP
-                                                </div>
-                                                <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>Razorpay</span>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                                                <svg width="72" height="28" viewBox="0 0 80 36" fill="none">
+                                                    <rect width="80" height="36" rx="8" fill="#02042B" />
+                                                    <g transform="translate(5, 9)">
+                                                        <polygon points="2,16 10,2 16,2 8,16" fill="#0B72E7" />
+                                                        <polygon points="7,16 15,2 20,2 12,16" fill="#52B6FF" />
+                                                        <text x="22" y="13" fill="#FFFFFF" fontSize="10" fontWeight="900" fontFamily="sans-serif" letterSpacing="-0.2">Razorpay</text>
+                                                    </g>
+                                                </svg>
+                                                <span style={{ fontWeight: 700, fontSize: '0.95rem' }}>Razorpay Express</span>
                                             </div>
                                             <input
                                                 type="radio"

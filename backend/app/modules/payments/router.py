@@ -13,7 +13,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from backend.app.core.config import settings
 from backend.app.core.security import get_current_admin, get_current_user
 
-from .checkout_page import SECURITY_HEADERS, render_post_bridge
+from .checkout_page import RAZORPAY_SECURITY_HEADERS, SECURITY_HEADERS, render_post_bridge, render_razorpay_bridge
 from .container import get_container
 from .domain.entities import RefundRequest, VerifyPaymentRequest, WebhookEnvelope
 from .domain.enums import OPEN_STATUSES, PaymentMethod, PaymentStatus
@@ -104,6 +104,8 @@ async def buy_plan(
     redirect_url = c.initiation.redirect_url
     if c.gateway == "payu":  # hosted checkout needs the POST bridge
         redirect_url = f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/payu/checkout-page/{c.payment_id}"
+    elif c.gateway == "razorpay":
+        redirect_url = f"{_public_base(request)}{getattr(settings, 'API_PREFIX', '/api')}/payments/razorpay/checkout-page/{c.payment_id}"
     return {
         "success": True, "plan_id": out.plan.plan_id, "plan_name": out.plan.name,
         "price": float(out.plan.price), "payment_id": c.payment_id, "status": c.initiation.status,
@@ -223,6 +225,36 @@ async def payu_checkout_page(payment_id: str):
     except ValueError:
         raise HTTPException(409, "Invalid checkout target")
     return HTMLResponse(html, headers=SECURITY_HEADERS)
+
+
+@router.api_route("/razorpay/checkout-page/{payment_id}", methods=["GET", "POST"], response_class=HTMLResponse)
+async def razorpay_checkout_page(payment_id: str, request: Request):
+    rec = await _service().repository.get(payment_id)
+    if rec is None or rec.gateway != "razorpay" or rec.status not in OPEN_STATUSES:
+        raise HTTPException(404, "Checkout session not available")
+    raw = rec.raw_gateway_data or {}
+    rzp_order_id = raw.get("rzp_order_id")
+    key_id = raw.get("key_id")
+    amount = raw.get("amount")
+    currency = raw.get("currency", "INR")
+    if not rzp_order_id or not key_id:
+        raise HTTPException(409, "Razorpay checkout session expired; start a new payment")
+
+    public_base = _public_base(request)
+    api_prefix = getattr(settings, 'API_PREFIX', '/api')
+    verify_url = f"{public_base}{api_prefix}/payments/{payment_id}/verify"
+    callback_url = f"{settings.FRONTEND_URL.rstrip('/')}/plans"
+
+    html = render_razorpay_bridge(
+        key_id=key_id,
+        order_id=rzp_order_id,
+        amount=amount,
+        currency=currency,
+        payment_id=payment_id,
+        verify_url=verify_url,
+        callback_url=callback_url
+    )
+    return HTMLResponse(html, headers=RAZORPAY_SECURITY_HEADERS)
 
 
 # ----------------------------------------------------------------- refunds ---
