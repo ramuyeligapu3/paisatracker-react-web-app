@@ -52,27 +52,42 @@ def _opt(doc: Optional[Any]) -> Optional[PaymentRecord]:
 def _extract_payment_method(raw: Dict[str, Any]) -> Optional[str]:
     if not raw or not isinstance(raw, dict):
         return None
-    
+
+    target_dict = dict(raw)
+    # PayU S2S verify payload nested inside transaction_details
+    txns = raw.get("transaction_details")
+    if isinstance(txns, dict) and txns:
+        txn = next(iter(txns.values()), {})
+        if isinstance(txn, dict):
+            target_dict.update(txn)
+    # Razorpay webhook payload nested inside payload.payment.entity
+    elif isinstance(raw.get("payload"), dict):
+        p_obj = raw["payload"].get("payment") or {}
+        if isinstance(p_obj, dict):
+            entity = p_obj.get("entity") or {}
+            if isinstance(entity, dict):
+                target_dict.update(entity)
+
     # PayU mode check ("mode": "CC", "DC", "NB", "UPI", "WALLET", "MW")
-    mode = str(raw.get("mode") or raw.get("payment_mode") or "").upper().strip()
+    mode = str(target_dict.get("mode") or target_dict.get("payment_mode") or "").upper().strip()
     if mode in ("CC", "DC", "CARD", "CREDITCARD", "DEBITCARD"):
         return "card"
     if mode in ("NB", "NETBANKING", "NET_BANKING"):
         return "netbanking"
-    if mode in ("UPI", "UPI_INTENT"):
+    if mode in ("UPI", "UPI_INTENT", "TEZ"):
         return "upi"
-    if mode in ("WALLET", "MW", "CASH"):
+    if mode in ("WALLET", "MW", "CASH", "PAYTM", "PHONEPE", "AMAZONPAY", "MOBIKWIK", "FREECHARGE", "OLAMONEY", "AIRTELMONEY"):
         return "wallet"
 
     # Razorpay method check ("method": "card", "netbanking", "upi", "wallet")
-    method = str(raw.get("method") or (raw.get("pay") or {}).get("method") or "").lower().strip()
+    method = str(target_dict.get("method") or (target_dict.get("pay") or {}).get("method") or "").lower().strip()
     if method in ("card", "credit_card", "debit_card"):
         return "card"
     if method in ("netbanking", "nb"):
         return "netbanking"
     if method in ("upi",):
         return "upi"
-    if method in ("wallet",):
+    if method in ("wallet", "paytm", "phonepe", "amazonpay"):
         return "wallet"
 
     return None

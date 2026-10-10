@@ -7,26 +7,13 @@ from pydantic import BaseModel, Field
 from ..domain.enums import PaymentMethod, PaymentStatus
 
 
-class CreatePaymentDTO(BaseModel):
-    """Legacy generic create. `amount`, `customer_*` and `order_id` are accepted
-    for backward compatibility but IGNORED: price/identity are resolved server-side."""
-    plan_id: Optional[str] = Field(None, description="Plan to purchase (preferred)")
-    order_id: Optional[str] = Field(None, description="Legacy: 'plan_<plan_id>_<suffix>'")
-    amount: Optional[Decimal] = Field(None, description="Ignored. Server-priced.")
-    currency: str = "INR"
-    customer_id: Optional[str] = None
-    customer_name: Optional[str] = None
-    customer_email: Optional[str] = None
-    customer_phone: Optional[str] = None
-    payment_method: PaymentMethod = PaymentMethod.CARD
-    gateway: str = "payu"
-    return_url: Optional[str] = None
-    upi_app: Optional[str] = None
+
 
 
 class BuyPlanDTO(BaseModel):
     plan_id: str
     gateway: str = "payu"
+    payment_method: Optional[PaymentMethod] = None
     return_url: Optional[str] = None
     upi_app: Optional[str] = Field(None, description="gpay | phonepe | paytm | amazonpay | bhim")
 
