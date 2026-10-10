@@ -54,10 +54,14 @@ class RazorpayGateway(PaymentGateway):
         order_id = order.get("id")
         if not order_id:
             raise PaymentGatewayError("Razorpay returned no order id", code="bad_gateway_response")
+        
+        rzp_url = f"https://api.razorpay.com/v1/checkout/public?order_id={order_id}&key_id={self._key_id}"
         return PaymentInitiationResult(
             status=PaymentStatus.REQUIRES_ACTION, provider_payment_id=order_id,
+            redirect_url=rzp_url,
             raw_reference={"rzp_order_id": order_id, "key_id": self._key_id,
                            "amount": minor, "currency": request.currency})
+
 
     async def verify_payment(self, request: VerifyPaymentRequest) -> PaymentVerificationResult:
         order_id = request.provider_payment_id

@@ -19,7 +19,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Feather, Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import Svg, { Polygon, Text as SvgText, G } from 'react-native-svg';
 import * as WebBrowser from 'expo-web-browser';
+import { WebView } from 'react-native-webview';
 import api from '../api/api';
+
 import { COLORS, DARK_COLORS } from '../theme/theme';
 import * as SecureStore from 'expo-secure-store';
 
@@ -45,16 +47,32 @@ const UpiLogoSvg = ({ width = 72, height = 26, isDark = false }) => (
 );
 
 // Official PayU Logo Component
-const PayULogoSvg = ({ width = 50, height = 36 }) => (
+const PayULogoSvg = ({ width = 54, height = 36 }) => (
   <Svg width={width} height={height} viewBox="0 0 54 36" fill="none">
     <G>
-      <Polygon points="0,0 54,0 54,36 0,36" fill="#002B49" rx="10" />
-      <SvgText x="10" y="24" fill="#FFFFFF" fontSize="16" fontWeight="900" fontFamily="sans-serif">
+      <Polygon points="0,0 54,0 54,36 0,36" fill="#002B49" rx="8" />
+      <SvgText x="7" y="24" fill="#FFFFFF" fontSize="15" fontWeight="900" fontFamily="sans-serif" letterSpacing="-0.5">
         Pay
       </SvgText>
-      <SvgText x="38" y="24" fill="#8CB82B" fontSize="17" fontWeight="900" fontFamily="sans-serif">
+      <SvgText x="36" y="24" fill="#8CB82B" fontSize="16" fontWeight="900" fontFamily="sans-serif">
         U
       </SvgText>
+    </G>
+  </Svg>
+);
+
+// Official Razorpay Logo Component
+const RazorpayLogoSvg = ({ width = 72, height = 36 }) => (
+  <Svg width={width} height={height} viewBox="0 0 80 36" fill="none">
+    <G>
+      <Polygon points="0,0 80,0 80,36 0,36" fill="#02042B" rx="8" />
+      <G transform="translate(5, 9)">
+        <Polygon points="2,16 10,2 16,2 8,16" fill="#0B72E7" />
+        <Polygon points="7,16 15,2 20,2 12,16" fill="#52B6FF" />
+        <SvgText x="22" y="13" fill="#FFFFFF" fontSize="10" fontWeight="900" fontFamily="sans-serif" letterSpacing="-0.2">
+          Razorpay
+        </SvgText>
+      </G>
     </G>
   </Svg>
 );
@@ -160,6 +178,13 @@ const PaymentScreen = ({ route, navigation }) => {
     paymentId: ''
   });
 
+  const [embeddedWebView, setEmbeddedWebView] = useState({
+    visible: false,
+    url: '',
+    paymentId: ''
+  });
+
+
   const activeColors = darkMode ? DARK_COLORS : COLORS;
 
   useEffect(() => {
@@ -258,14 +283,21 @@ const PaymentScreen = ({ route, navigation }) => {
   };
 
   const handlePayNow = async () => {
-    if (!selectedPlan) return;
+    if (!selectedPlan || isProcessing) return;
     setIsProcessing(true);
 
     try {
+      const targetGateway = mainPaymentMethod === 'razorpay' ? 'razorpay' : 'payu';
+      const idempotencyKey = `idem_mob_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      
       const res = await api.post('/api/payments/buy-plan', {
         plan_id: selectedPlan.plan_id || 'pro',
-        gateway: 'payu',
+        gateway: targetGateway,
         upi_app: selectedUpiApp
+      }, {
+        headers: {
+          'Idempotency-Key': idempotencyKey
+        }
       });
 
       if (!res.data || !res.data.success) {
@@ -277,6 +309,20 @@ const PaymentScreen = ({ route, navigation }) => {
       const paymentId = res.data.payment_id;
       const checkoutUrl = res.data.redirect_url;
       const rawDeeplink = res.data.deeplink || res.data.raw_reference?.intentURIData;
+
+      // Handle Razorpay Checkout via Embedded In-App WebView Modal
+      if (targetGateway === 'razorpay') {
+        if (checkoutUrl) {
+          setEmbeddedWebView({
+            visible: true,
+            url: checkoutUrl,
+            paymentId: paymentId
+          });
+        } else {
+          Alert.alert('Checkout Error', 'Unable to initialize Razorpay checkout.');
+        }
+        return;
+      }
 
       if (selectedUpiApp !== 'payu_web' && rawDeeplink) {
         let cleanParams = rawDeeplink
@@ -334,13 +380,15 @@ const PaymentScreen = ({ route, navigation }) => {
       }
 
       if (checkoutUrl) {
-        await WebBrowser.openBrowserAsync(checkoutUrl, { modalEnabled: true }).catch(err => {
-          console.log('[WebBrowser Open Error]:', err);
+        setEmbeddedWebView({
+          visible: true,
+          url: checkoutUrl,
+          paymentId: paymentId
         });
-        handlePaymentInitiated(paymentId);
       } else {
         Alert.alert('Success', 'Order initiated successfully.');
       }
+
     } catch (err) {
       console.log('[Subscribe Error]:', err.response?.data || err.message);
       Alert.alert('Payment Failed', err.response?.data?.detail || 'Unable to complete payment request.');
@@ -361,7 +409,7 @@ const PaymentScreen = ({ route, navigation }) => {
         >
           <Feather name="arrow-left" size={20} color={activeColors.text} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: activeColors.text }]}>Payment Checkout</Text>
+        <Text style={[styles.headerTitle, { color: activeColors.text }]}>Payment Option</Text>
         <View style={{ width: 36 }} />
       </View>
 
@@ -439,7 +487,7 @@ const PaymentScreen = ({ route, navigation }) => {
             </View>
           </TouchableOpacity>
 
-          {/* Card 2: PayU Hosted Checkout */}
+          {/* Card 2: PayU Hosted */}
           <TouchableOpacity
             activeOpacity={0.85}
             style={[
@@ -456,18 +504,48 @@ const PaymentScreen = ({ route, navigation }) => {
               setSelectedUpiApp('payu_web');
             }}
           >
-            <PayULogoSvg width={50} height={36} />
+            <PayULogoSvg width={54} height={36} />
 
             <View style={{ flex: 1, marginLeft: 12 }}>
-              <Text style={[styles.upiBrandName, { color: activeColors.text }]}>PayU Hosted Checkout</Text>
-              <Text style={[styles.upiBrandSub, { color: activeColors.textMuted }]}>Cards, NetBanking, Wallets & Web Checkout</Text>
+              <Text style={[styles.upiBrandName, { color: activeColors.text }]}>PayU Hosted</Text>
+              <Text style={[styles.upiBrandSub, { color: activeColors.textMuted }]}>Cards, NetBanking, Wallets & UPI</Text>
             </View>
 
             <View style={[styles.radioButton, { borderColor: mainPaymentMethod === 'payu_web' ? activeColors.primary : activeColors.textMuted }]}>
               {mainPaymentMethod === 'payu_web' && <View style={[styles.radioInnerDot, { backgroundColor: activeColors.primary }]} />}
             </View>
           </TouchableOpacity>
+
+          {/* Card 3: Razorpay Express */}
+          <TouchableOpacity
+            activeOpacity={0.85}
+            style={[
+              styles.upiBrandCard,
+              {
+                backgroundColor: mainPaymentMethod === 'razorpay'
+                  ? (darkMode ? 'rgba(42, 187, 140, 0.15)' : 'rgba(42, 187, 140, 0.08)')
+                  : activeColors.card,
+                borderColor: mainPaymentMethod === 'razorpay' ? activeColors.primary : activeColors.border
+              }
+            ]}
+            onPress={() => {
+              setMainPaymentMethod('razorpay');
+              setSelectedUpiApp('razorpay');
+            }}
+          >
+            <RazorpayLogoSvg width={72} height={36} />
+
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <Text style={[styles.upiBrandName, { color: activeColors.text }]}>Razorpay Express</Text>
+              <Text style={[styles.upiBrandSub, { color: activeColors.textMuted }]}>Instant UPI, Cards & NetBanking</Text>
+            </View>
+
+            <View style={[styles.radioButton, { borderColor: mainPaymentMethod === 'razorpay' ? activeColors.primary : activeColors.textMuted }]}>
+              {mainPaymentMethod === 'razorpay' && <View style={[styles.radioInnerDot, { backgroundColor: activeColors.primary }]} />}
+            </View>
+          </TouchableOpacity>
         </View>
+
 
         {/* Installed UPI Apps List */}
         {mainPaymentMethod === 'upi' && (
@@ -625,9 +703,244 @@ const PaymentScreen = ({ route, navigation }) => {
           </View>
         </View>
       </Modal>
+
+      {/* 100% Embedded In-Screen Native WebView Modal for Razorpay / PayU Gateway Checkout */}
+      <Modal
+        visible={embeddedWebView.visible}
+        animationType="slide"
+        hardwareAccelerated={true}
+        onRequestClose={() => {
+          Alert.alert(
+            'Cancel Payment?',
+            'Are you sure you want to exit the checkout? Any in-progress transaction will be cancelled.',
+            [
+              { text: 'Resume Payment', style: 'cancel' },
+              {
+                text: 'Exit & Cancel',
+                style: 'destructive',
+                onPress: () => {
+                  const pid = embeddedWebView.paymentId;
+                  setEmbeddedWebView({ visible: false, url: '', paymentId: '' });
+                  if (pid) handlePaymentInitiated(pid);
+                }
+              }
+            ]
+          );
+        }}
+      >
+        <SafeAreaView style={{ flex: 1, backgroundColor: activeColors.background }}>
+          {/* Production Top Bar */}
+          <View style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            paddingHorizontal: 16,
+            paddingVertical: 12,
+            borderBottomWidth: 1,
+            borderBottomColor: activeColors.border,
+            backgroundColor: activeColors.card
+          }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View style={{
+                width: 36,
+                height: 36,
+                borderRadius: 12,
+                backgroundColor: mainPaymentMethod === 'razorpay' ? 'rgba(11, 114, 231, 0.12)' : 'rgba(42, 187, 140, 0.12)',
+                borderWidth: 1,
+                borderColor: mainPaymentMethod === 'razorpay' ? 'rgba(11, 114, 231, 0.3)' : 'rgba(42, 187, 140, 0.3)',
+                justifyContent: 'center',
+                alignItems: 'center'
+              }}>
+                <MaterialCommunityIcons
+                  name="shield-check"
+                  size={20}
+                  color={mainPaymentMethod === 'razorpay' ? '#0B72E7' : activeColors.primary}
+                />
+              </View>
+              <View>
+                <Text style={{ fontSize: 15, fontWeight: '800', color: activeColors.text }}>
+                  {mainPaymentMethod === 'razorpay' ? 'Razorpay Express' : 'PayU Gateway'}
+                </Text>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 }}>
+                  <Feather name="lock" size={10} color={activeColors.primary} />
+                  <Text style={{ fontSize: 11, fontWeight: '600', color: activeColors.textMuted }}>
+                    PaisaTracker Verified • 256-Bit SSL
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              {/* Amount Tag */}
+              <View style={{
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: darkMode ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)',
+                borderWidth: 1,
+                borderColor: 'rgba(16, 185, 129, 0.3)'
+              }}>
+                <Text style={{ fontSize: 13, fontWeight: '900', color: activeColors.primary }}>
+                  ₹{grandTotal.toLocaleString()}
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => {
+                  Alert.alert(
+                    'Cancel Payment?',
+                    'Are you sure you want to exit the payment checkout?',
+                    [
+                      { text: 'Resume Payment', style: 'cancel' },
+                      {
+                        text: 'Exit',
+                        style: 'destructive',
+                        onPress: () => {
+                          const pid = embeddedWebView.paymentId;
+                          setEmbeddedWebView({ visible: false, url: '', paymentId: '' });
+                          if (pid) handlePaymentInitiated(pid);
+                        }
+                      }
+                    ]
+                  );
+                }}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  backgroundColor: darkMode ? '#2C3530' : '#F1F5F9',
+                  justifyContent: 'center',
+                  alignItems: 'center'
+                }}
+              >
+                <Ionicons name="close" size={20} color={activeColors.text} />
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Sub-Header Security Reassurance Strip */}
+          <View style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+            paddingVertical: 6,
+            backgroundColor: darkMode ? '#151D19' : '#ECFDF5',
+            borderBottomWidth: 1,
+            borderBottomColor: darkMode ? '#1E2C25' : '#D1FAE5'
+          }}>
+            <Ionicons name="shield-checkmark" size={13} color="#10B981" />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: darkMode ? '#6EE7B7' : '#047857' }}>
+              Encrypted Session • Do not close or press back during transaction
+            </Text>
+          </View>
+
+          {embeddedWebView.url ? (
+            <WebView
+              source={{
+                uri: embeddedWebView.url,
+                headers: {
+                  'Bypass-Tunnel-Reminder': 'true',
+                  'bypass-tunnel-reminder': 'true',
+                  'ngrok-skip-browser-warning': 'true'
+                }
+              }}
+              javaScriptEnabled={true}
+              domStorageEnabled={true}
+              thirdPartyCookiesEnabled={true}
+              sharedCookiesEnabled={true}
+              allowFileAccess={true}
+              saveFormData={true}
+              originWhitelist={['*']}
+              startInLoadingState={true}
+              renderLoading={() => (
+                <View style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  backgroundColor: activeColors.background,
+                  paddingHorizontal: 24
+                }}>
+                  <View style={{
+                    width: 68,
+                    height: 68,
+                    borderRadius: 34,
+                    backgroundColor: darkMode ? 'rgba(16, 185, 129, 0.15)' : 'rgba(16, 185, 129, 0.1)',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    marginBottom: 16
+                  }}>
+                    <ActivityIndicator size="large" color={activeColors.primary} />
+                  </View>
+
+                  <Text style={{ color: activeColors.text, fontSize: 17, fontWeight: '900', textAlign: 'center' }}>
+                    Connecting to Payment Gateway...
+                  </Text>
+                  <Text style={{ marginTop: 6, color: activeColors.textMuted, fontSize: 13, textAlign: 'center', lineHeight: 18 }}>
+                    Establishing bank-grade end-to-end encrypted connection. Please wait a moment.
+                  </Text>
+                </View>
+              )}
+              onShouldStartLoadWithRequest={(request) => {
+                const { url } = request;
+                console.log('[Embedded WebView Request]:', url);
+
+                if (url.startsWith('http://') || url.startsWith('https://')) {
+                  return true;
+                }
+
+                if (
+                  url.startsWith('upi://') ||
+                  url.startsWith('intent://') ||
+                  url.startsWith('phonepe://') ||
+                  url.startsWith('gpay://') ||
+                  url.startsWith('paytm://') ||
+                  url.startsWith('bhim://')
+                ) {
+                  Linking.openURL(url).catch((err) => {
+                    console.log('[UPI Launch Warning]:', err.message);
+                    Alert.alert(
+                      'UPI App Not Found',
+                      'Could not open the selected UPI app. Please try paying via Card or Netbanking.'
+                    );
+                  });
+                  return false;
+                }
+
+                return true;
+              }}
+              onNavigationStateChange={(navState) => {
+                const navUrl = navState.url;
+                console.log('[Embedded WebView Nav]:', navUrl);
+
+                if (
+                  navUrl.includes('/verify') ||
+                  navUrl.includes('/payu/callback') ||
+                  navUrl.includes('/plans') ||
+                  navUrl.includes('status=') ||
+                  navUrl.includes('payment=')
+                ) {
+                  const pid = embeddedWebView.paymentId;
+                  setEmbeddedWebView({ visible: false, url: '', paymentId: '' });
+                  if (pid) handlePaymentInitiated(pid);
+                }
+              }}
+              onError={(syntheticEvent) => {
+                const { nativeEvent } = syntheticEvent;
+                console.warn('[WebView Error]:', nativeEvent);
+              }}
+            />
+          ) : null}
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   );
 };
+
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
