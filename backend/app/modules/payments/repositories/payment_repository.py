@@ -49,6 +49,35 @@ def _opt(doc: Optional[Any]) -> Optional[PaymentRecord]:
     return to_record(doc) if doc else None
 
 
+def _extract_payment_method(raw: Dict[str, Any]) -> Optional[str]:
+    if not raw or not isinstance(raw, dict):
+        return None
+    
+    # PayU mode check ("mode": "CC", "DC", "NB", "UPI", "WALLET", "MW")
+    mode = str(raw.get("mode") or raw.get("payment_mode") or "").upper().strip()
+    if mode in ("CC", "DC", "CARD", "CREDITCARD", "DEBITCARD"):
+        return "card"
+    if mode in ("NB", "NETBANKING", "NET_BANKING"):
+        return "netbanking"
+    if mode in ("UPI", "UPI_INTENT"):
+        return "upi"
+    if mode in ("WALLET", "MW", "CASH"):
+        return "wallet"
+
+    # Razorpay method check ("method": "card", "netbanking", "upi", "wallet")
+    method = str(raw.get("method") or (raw.get("pay") or {}).get("method") or "").lower().strip()
+    if method in ("card", "credit_card", "debit_card"):
+        return "card"
+    if method in ("netbanking", "nb"):
+        return "netbanking"
+    if method in ("upi",):
+        return "upi"
+    if method in ("wallet",):
+        return "wallet"
+
+    return None
+
+
 class PaymentRepository(PaymentRepositoryPort):
     async def create(self, new: NewPayment) -> PaymentRecord:
         doc = PaymentRecordModel(
@@ -89,6 +118,9 @@ class PaymentRepository(PaymentRepositoryPort):
             fields["provider_payment_id"] = provider_payment_id
         if raw_gateway_data is not None:
             fields["raw_gateway_data"] = raw_gateway_data
+            actual_mode = _extract_payment_method(raw_gateway_data)
+            if actual_mode:
+                fields["payment_method"] = actual_mode
         if failure_code:
             fields["failure_code"] = failure_code
         if failure_message:
@@ -105,8 +137,12 @@ class PaymentRepository(PaymentRepositoryPort):
             fields["provider_payment_id"] = provider_payment_id
         if raw_gateway_data is not None:
             fields["raw_gateway_data"] = raw_gateway_data
+            actual_mode = _extract_payment_method(raw_gateway_data)
+            if actual_mode:
+                fields["payment_method"] = actual_mode
         return _opt(await PaymentRecordModel.find_one({"payment_id": payment_id}).update(
             {"$set": fields}, response_type=_NEW))
+
 
     async def record_refund(self, payment_id: str, refund_id: str, amount_minor: int) -> Optional[PaymentRecord]:
         doc = await PaymentRecordModel.find_one(

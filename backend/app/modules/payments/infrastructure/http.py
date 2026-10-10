@@ -103,18 +103,18 @@ class GatewayHttpClient:
                 resp = await self._t.request(method, url, data=data, json_body=json_body,
                                              headers=headers, auth=auth)
             except TransportTimeout as exc:
-                self._log(operation, "timeout", started, attempt, method=method, url=url, json_body=json_body)
+                self._log(operation, "timeout", started, attempt, method=method, url=url, data=data, json_body=json_body)
                 if last:
                     raise PaymentTimeoutError(
                         f"{self._gateway} {operation} timed out") from exc
             except TransportError as exc:
-                self._log(operation, "transport_error", started, attempt, method=method, url=url, json_body=json_body)
+                self._log(operation, "transport_error", started, attempt, method=method, url=url, data=data, json_body=json_body)
                 if last:
                     raise PaymentGatewayError(
                         f"{self._gateway} {operation} unreachable",
                         code="gateway_unreachable", retryable=True) from exc
             else:
-                self._log(operation, resp.status_code, started, attempt, method=method, url=url, json_body=json_body, resp_body=resp.text)
+                self._log(operation, resp.status_code, started, attempt, method=method, url=url, data=data, json_body=json_body, resp_body=resp.text)
                 if resp.status_code in RETRY_STATUSES and not last:
                     pass  # fall through to backoff
                 else:
@@ -122,14 +122,23 @@ class GatewayHttpClient:
             await self._sleep(self._backoff * (2 ** (attempt - 1)) + random.uniform(0, 0.1))
         raise PaymentGatewayError("unreachable")  # pragma: no cover
 
-    def _log(self, operation, outcome, started, attempt, method=None, url=None, json_body=None, resp_body=None) -> None:
+    def _log(self, operation, outcome, started, attempt, method=None, url=None, data=None, json_body=None, resp_body=None) -> None:
         ms = int((time.monotonic() - started) * 1000)
+        req_payload = json_body or data
+        payload_str = ""
+        if req_payload:
+            if isinstance(req_payload, dict):
+                payload_str = json.dumps(req_payload, default=str)
+            else:
+                payload_str = str(req_payload)
+        
         log.info("🌐 [GATEWAY REQ] gateway=%s op=%s method=%s url=%s attempt=%d",
                  self._gateway, operation, method, url, attempt)
-        if json_body:
-            log.info("   ➔ REQ PAYLOAD: %s", json.dumps(json_body, default=str))
+        if payload_str:
+            log.info("   ➔ REQ PAYLOAD: %s", payload_str[:500])
         log.info("👈 [GATEWAY RESP] gateway=%s op=%s status=%s (%d ms)",
                  self._gateway, operation, outcome, ms)
         if resp_body:
-            log.info("   ⬅ RESP PAYLOAD: %s", resp_body[:400])
+            log.info("   ⬅ RESP PAYLOAD: %s", str(resp_body)[:500])
+
 

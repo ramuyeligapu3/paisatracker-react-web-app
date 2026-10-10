@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router-dom';
 import { MdCardMembership, MdCheckCircle, MdPayment, MdStar, MdError, MdContentCopy, MdRefresh } from 'react-icons/md';
 import api from '../apis/api';
 import Toast from '../components/Toast';
+import Loader from '../components/Loader/Loader';
 import './PricingPlansPage.css';
+
 
 const PricingPlansPage = () => {
     const navigate = useNavigate();
@@ -140,13 +142,9 @@ const PricingPlansPage = () => {
     };
 
     if (loading) {
-        return (
-            <div className="plans-loading-wrapper">
-                <div className="admin-spinner" />
-                <p>Loading membership plans...</p>
-            </div>
-        );
+        return <Loader message="Loading membership plans..." fullScreen={false} />;
     }
+
 
     return (
         <div className="pricing-page-pane fade-in">
