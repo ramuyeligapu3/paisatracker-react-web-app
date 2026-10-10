@@ -40,7 +40,8 @@ class RazorpayGateway(PaymentGateway):
                                 key_id=key_id, key_secret=secret,
                                 base_url=c.get("base_url") or "https://api.razorpay.com/v1")
         return cls(client, key_id=key_id, key_secret=secret,
-                   webhook_secret=str(c.get("webhook_secret", "")))
+                   webhook_secret=str(c.get("webhook_secret") or c.get("secret_key") or ""))
+
 
     async def create_payment(self, request: CreatePaymentRequest) -> PaymentInitiationResult:
         minor = to_minor_units(request.amount, request.currency)
