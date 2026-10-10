@@ -171,6 +171,7 @@ class PaymentService:
         return await self._apply_observation(
             record, result.status, amount=result.amount,
             provider_payment_id=result.provider_payment_id,
+            raw_gateway_data=result.raw_response,
             failure_code=result.error_code, failure_message=result.error_message,
             source="verify")
 
@@ -197,6 +198,7 @@ class PaymentService:
                     record = await self._apply_observation(
                         record, result.status, amount=result.amount,
                         provider_payment_id=result.provider_payment_id,
+                        raw_gateway_data=result.raw_payload,
                         failure_code=result.error_code, failure_message=result.error_message,
                         source="webhook")
                 event_status = "processed"
