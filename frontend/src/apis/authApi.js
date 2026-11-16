@@ -29,3 +29,9 @@ export const getApkUrl = async () => {
   const res = await api.get('/auth/apk-url');
   return res.data;
 };
+
+export const verify2FALogin = async (tempToken, code) => {
+  const res = await api.post('/auth/2fa/verify-login', { temp_token: tempToken, code });
+  return res.data;
+};
+

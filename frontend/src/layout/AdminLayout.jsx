@@ -38,6 +38,7 @@ const AdminLayout = () => {
         { path: '/admin/integrations', label: 'Integration', icon: MdExtension },
         { path: '/admin/apk', label: 'App Releases', icon: MdSettings },
         { path: '/admin/broadcast', label: 'Push Broadcast', icon: MdCampaign },
+        { path: '/admin/security', label: '2FA Security', icon: MdSecurity },
     ];
 
     return (

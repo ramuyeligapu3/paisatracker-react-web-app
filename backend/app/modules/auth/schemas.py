@@ -31,3 +31,8 @@ class ChangePasswordRequest(BaseModel):
 
 class FCMTokenRequest(BaseModel):
     token: str
+
+
+class TwoFactorLoginRequest(BaseModel):
+    temp_token: str
+    code: str

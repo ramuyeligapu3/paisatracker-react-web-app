@@ -46,6 +46,7 @@ const App = () => {
               <Route path="admin/gateway-logs" element={<AdminDashboard />} />
               <Route path="admin/apk" element={<AdminDashboard />} />
               <Route path="admin/broadcast" element={<AdminDashboard />} />
+              <Route path="admin/security" element={<AdminDashboard />} />
             </Route>
           </Route>
 

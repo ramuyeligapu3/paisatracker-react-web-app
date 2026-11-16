@@ -303,3 +303,134 @@ async def delete_plan(
         await doc.delete()
     return response(success=True, message=f"Subscription plan '{clean_plan_id}' deleted successfully")
 
+
+# ── Two-Factor Authentication (TOTP for Microsoft & Google Authenticator) ──────
+
+class Admin2FAEnableRequest(BaseModel):
+    secret: str
+    code: str
+
+class Admin2FADisableRequest(BaseModel):
+    password: str
+    code: str
+
+class Admin2FARegenerateRequest(BaseModel):
+    code: str
+
+
+@admin_router.get("/2fa/status")
+async def get_2fa_status(admin: UserModel = Depends(get_current_admin)):
+    """Returns the current 2FA status for the Super Admin."""
+    return response(
+        success=True,
+        data={
+            "enabled": bool(getattr(admin, "two_factor_enabled", False)),
+            "hasSecret": bool(getattr(admin, "two_factor_secret", None)),
+            "backupCodesCount": len(getattr(admin, "two_factor_backup_codes", []) or []),
+        },
+        message="2FA status fetched successfully"
+    )
+
+
+@admin_router.post("/2fa/setup")
+async def setup_2fa(admin: UserModel = Depends(get_current_admin)):
+    """Generates a new TOTP secret, otpauth provisioning URI, and QR code for Microsoft/Google Authenticator."""
+    from backend.app.common.totp_utils import (
+        generate_base32_secret, get_provisioning_uri, generate_qr_code_data_url
+    )
+    secret = generate_base32_secret()
+    uri = get_provisioning_uri(secret, admin.email, issuer="PaisaTracker")
+    qr_code = generate_qr_code_data_url(uri)
+    return response(
+        success=True,
+        data={
+            "secret": secret,
+            "otpauthUrl": uri,
+            "qrCode": qr_code,
+            "email": admin.email,
+        },
+        message="2FA setup initialized"
+    )
+
+
+@admin_router.post("/2fa/enable")
+async def enable_2fa(payload: Admin2FAEnableRequest, admin: UserModel = Depends(get_current_admin)):
+    """Verifies the code from Microsoft or Google Authenticator and activates 2FA."""
+    from backend.app.common.totp_utils import verify_totp_token, generate_backup_codes
+    from backend.app.core.security import AppException
+
+    is_valid = verify_totp_token(payload.secret, payload.code)
+    if not is_valid:
+        raise AppException(message="Invalid 6-digit code. Please verify the code in your Authenticator app.", status_code=400)
+
+    backup_codes = generate_backup_codes(8)
+    admin.two_factor_enabled = True
+    admin.two_factor_secret = payload.secret
+    admin.two_factor_backup_codes = backup_codes
+    await admin.save()
+
+    return response(
+        success=True,
+        data={
+            "enabled": True,
+            "backupCodes": backup_codes,
+        },
+        message="Two-factor authentication enabled successfully!"
+    )
+
+
+@admin_router.post("/2fa/disable")
+async def disable_2fa(payload: Admin2FADisableRequest, admin: UserModel = Depends(get_current_admin)):
+    """Disables 2FA with password confirmation and current 2FA code."""
+    from backend.app.common.utils import verify_password
+    from backend.app.common.totp_utils import verify_totp_token, verify_and_consume_backup_code
+    from backend.app.core.security import AppException
+
+    if not verify_password(payload.password, admin.password_hash):
+        raise AppException(message="Incorrect account password", status_code=400)
+
+    is_valid = False
+    if admin.two_factor_secret:
+        is_valid = verify_totp_token(admin.two_factor_secret, payload.code)
+
+    if not is_valid and admin.two_factor_backup_codes:
+        is_valid, _ = verify_and_consume_backup_code(admin.two_factor_backup_codes, payload.code)
+
+    if not is_valid:
+        raise AppException(message="Invalid 6-digit authenticator code or backup code", status_code=400)
+
+    admin.two_factor_enabled = False
+    admin.two_factor_secret = None
+    admin.two_factor_backup_codes = []
+    await admin.save()
+
+    return response(
+        success=True,
+        data={"enabled": False},
+        message="Two-factor authentication disabled successfully"
+    )
+
+
+@admin_router.post("/2fa/regenerate-backup-codes")
+async def regenerate_backup_codes(payload: Admin2FARegenerateRequest, admin: UserModel = Depends(get_current_admin)):
+    """Regenerates a fresh set of 8 backup recovery codes."""
+    from backend.app.common.totp_utils import verify_totp_token, generate_backup_codes
+    from backend.app.core.security import AppException
+
+    if not getattr(admin, "two_factor_enabled", False) or not admin.two_factor_secret:
+        raise AppException(message="2FA is not enabled on this account", status_code=400)
+
+    if not verify_totp_token(admin.two_factor_secret, payload.code):
+        raise AppException(message="Invalid authenticator code", status_code=400)
+
+    new_codes = generate_backup_codes(8)
+    admin.two_factor_backup_codes = new_codes
+    await admin.save()
+
+    return response(
+        success=True,
+        data={"backupCodes": new_codes},
+        message="New backup recovery codes generated successfully"
+    )
+
+

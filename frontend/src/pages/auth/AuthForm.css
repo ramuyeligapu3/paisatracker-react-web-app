@@ -420,6 +420,72 @@
   box-shadow: 0 6px 16px rgba(42, 187, 140, 0.25);
 }
 
+/* 2FA Verification View */
+.two-factor-badge-header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.two-factor-icon-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(42, 187, 140, 0.12);
+  color: var(--primary-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.totp-input-wrapper {
+  letter-spacing: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.totp-input-wrapper input {
+  letter-spacing: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.two-factor-actions-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.two-factor-toggle-btn {
+  background: none;
+  border: none;
+  color: var(--primary-color);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.two-factor-back-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 0.86rem;
+  font-weight: 500;
+  cursor: pointer;
+  padding: 0;
+}
+
+.two-factor-back-btn:hover {
+  color: var(--text-color);
+}
+
 /* Mobile Responsiveness */
 @media (max-width: 900px) {
   .mobile-brand-header {

@@ -38,6 +38,7 @@ import AdminBroadcast from './AdminBroadcast';
 import AdminPlans from './AdminPlans';
 import AdminPayments from './AdminPayments';
 import AdminGatewayLogs from './AdminGatewayLogs';
+import AdminSecurity from './AdminSecurity';
 
 const AdminDashboard = () => {
     const location = useLocation();
@@ -64,6 +65,7 @@ const AdminDashboard = () => {
         if (path.includes('/admin/integrations')) return 'integrations';
         if (path.includes('/admin/apk')) return 'app_settings';
         if (path.includes('/admin/broadcast')) return 'broadcast';
+        if (path.includes('/admin/security')) return 'security';
         return 'overview';
     };
 
@@ -631,6 +633,11 @@ const AdminDashboard = () => {
                     onSendPush={handleSendPush}
                 />
             )}
+
+            {activeTab === 'security' && (
+                <AdminSecurity />
+            )}
+
 
             {/* Toast Notification */}
             <Toast show={toast.show} message={toast.message} type={toast.type} />

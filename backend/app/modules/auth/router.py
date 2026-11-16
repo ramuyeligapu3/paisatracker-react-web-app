@@ -3,7 +3,7 @@ from backend.app.common.utils import *
 from backend.app.core.config import settings
 from backend.app.core.security import verify_refresh_token
 from backend.app.core.email import send_email_async, render_welcome_html
-from .schemas import UserCreate, UserLogin, ForgotPasswordRequest, ResetPasswordRequest, ProfileUpdate, ChangePasswordRequest, FCMTokenRequest
+from .schemas import UserCreate, UserLogin, ForgotPasswordRequest, ResetPasswordRequest, ProfileUpdate, ChangePasswordRequest, FCMTokenRequest, TwoFactorLoginRequest
 from .service import AuthService
 from .repository import UserRepository
 
@@ -79,6 +79,23 @@ async def signup(user: UserCreate, service: AuthService = Depends(get_auth_servi
 async def login(request: Request, credentials: UserLogin, service: AuthService = Depends(get_auth_service)):
     user = await service.authenticate(credentials)
     
+    # Handle Two-Factor Authentication requirement
+    if user.get("twoFactorRequired"):
+        return ORJSONResponse(
+            status_code=200,
+            content=response(
+                True,
+                {
+                    "twoFactorRequired": True,
+                    "tempToken": user.get("tempToken"),
+                    "email": user.get("email"),
+                    "userId": user.get("userId"),
+                    "role": user.get("role"),
+                },
+                "Two-factor authentication required"
+            )
+        )
+
     # Extract IP and User-Agent
     x_forwarded = request.headers.get("x-forwarded-for")
     if x_forwarded:
@@ -101,6 +118,50 @@ async def login(request: Request, credentials: UserLogin, service: AuthService =
             path="/",
             max_age=60 * 60 * 24 * 7,  # 7 days
         )
+    return res
+
+
+@auth_router.post("/2fa/verify-login")
+async def verify_2fa_login(
+    request: Request,
+    payload: TwoFactorLoginRequest,
+    service: AuthService = Depends(get_auth_service)
+):
+    user = await service.verify_2fa_login(payload.temp_token, payload.code)
+    
+    # Extract IP and User-Agent
+    x_forwarded = request.headers.get("x-forwarded-for")
+    if x_forwarded:
+        ip = x_forwarded.split(",")[0].strip()
+    else:
+        ip = request.client.host if request.client else "127.0.0.1"
+    user_agent = request.headers.get("user-agent", "")
+    
+    asyncio.create_task(service.send_login_alert(user.get("userId"), ip, user_agent))
+    
+    res = ORJSONResponse(
+        status_code=200,
+        content=response(
+            True,
+            {
+                "userId": user.get("userId"),
+                "accessToken": user.get("accessToken"),
+                "role": user.get("role"),
+                "refreshToken": user.get("refreshToken")
+            },
+            "2FA Login Successful"
+        )
+    )
+    is_local = "localhost" in settings.FRONTEND_URL or "127.0.0.1" in settings.FRONTEND_URL
+    res.set_cookie(
+        key="refreshToken",
+        value=user["refreshToken"],
+        httponly=True,
+        secure=not is_local,
+        samesite="Lax",
+        path="/",
+        max_age=60 * 60 * 24 * 7,
+    )
     return res
 
 @auth_router.post("/refresh")
