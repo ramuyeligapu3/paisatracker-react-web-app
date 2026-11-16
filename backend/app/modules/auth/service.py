@@ -30,6 +30,19 @@ class AuthService:
             
         if not verify_password(credentials.password, user.password_hash):
            raise AppException(message="Invalid credentials", status_code=400)
+
+        # Check if Two-Factor Authentication is enabled
+        if getattr(user, "two_factor_enabled", False):
+            from backend.app.common.totp_utils import create_2fa_temp_token
+            temp_token = create_2fa_temp_token(str(user.id), user.email)
+            return {
+                "twoFactorRequired": True,
+                "tempToken": temp_token,
+                "email": user.email,
+                "userId": str(user.id),
+                "role": user.role,
+            }
+
         access_token = create_access_token(
             data={"sub": str(user.id), "email": user.email},
             expires_delta=timedelta(minutes=30)
@@ -42,6 +55,43 @@ class AuthService:
             "accessToken": access_token,
             "refreshToken": refresh_token
         }
+
+    async def verify_2fa_login(self, temp_token: str, code: str) -> dict:
+        from backend.app.common.totp_utils import (
+            verify_2fa_temp_token, verify_totp_token, verify_and_consume_backup_code
+        )
+        user_id, _ = verify_2fa_temp_token(temp_token)
+        user = await self.repo.get_by_id(user_id)
+        if not user or not getattr(user, "two_factor_enabled", False):
+            raise AppException(message="2FA not enabled or user not found", status_code=400)
+
+        is_valid = False
+        if user.two_factor_secret:
+            is_valid = verify_totp_token(user.two_factor_secret, code)
+
+        if not is_valid and user.two_factor_backup_codes:
+            valid_backup, remaining = verify_and_consume_backup_code(user.two_factor_backup_codes, code)
+            if valid_backup:
+                is_valid = True
+                user.two_factor_backup_codes = remaining
+                await user.save()
+
+        if not is_valid:
+            raise AppException(message="Invalid 6-digit authenticator code or backup code", status_code=400)
+
+        access_token = create_access_token(
+            data={"sub": str(user.id), "email": user.email},
+            expires_delta=timedelta(minutes=30)
+        )
+        refresh_token = create_refresh_token({"sub": str(user.id)})
+
+        return {
+            "userId": str(user.id),
+            "role": user.role,
+            "accessToken": access_token,
+            "refreshToken": refresh_token
+        }
+
 
     async def forgot_password(self, email: str) -> None:
         user = await self.repo.get_by_email(email)

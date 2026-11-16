@@ -113,3 +113,31 @@ export const getAdminGatewayLogs = async (params = {}) => {
   return res.data;
 };
 
+// ── Two-Factor Authentication (Microsoft / Google Authenticator) ──────────────
+
+export const getAdmin2FAStatus = async () => {
+  const res = await api.get('/admin/2fa/status');
+  return res.data;
+};
+
+export const setupAdmin2FA = async () => {
+  const res = await api.post('/admin/2fa/setup');
+  return res.data;
+};
+
+export const enableAdmin2FA = async (secret, code) => {
+  const res = await api.post('/admin/2fa/enable', { secret, code });
+  return res.data;
+};
+
+export const disableAdmin2FA = async (password, code) => {
+  const res = await api.post('/admin/2fa/disable', { password, code });
+  return res.data;
+};
+
+export const regenerateAdminBackupCodes = async (code) => {
+  const res = await api.post('/admin/2fa/regenerate-backup-codes', { code });
+  return res.data;
+};
+
+
