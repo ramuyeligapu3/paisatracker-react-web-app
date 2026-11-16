@@ -181,7 +181,7 @@ const AuthForm = ({ view, onSwitchView }) => {
                 Two-Factor Security
               </h2>
               <p className="auth-form-subtitle">
-                {useBackupCode
+                {useBackupCode 
                   ? 'Enter an 8-character emergency backup code'
                   : 'Enter the 6-digit code from Microsoft or Google Authenticator'}
               </p>
