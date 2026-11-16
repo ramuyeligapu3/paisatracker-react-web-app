@@ -1,8 +1,10 @@
 // frontend/src/pages/admin/AdminOverview.jsx
 import React from 'react';
-import { MdGroup, MdReceiptLong, MdTrendingUp, MdSecurity, MdSettings } from 'react-icons/md';
+import { useNavigate } from 'react-router-dom';
+import { MdGroup, MdReceiptLong, MdTrendingUp, MdSecurity, MdSettings, MdVpnKey } from 'react-icons/md';
 
 const AdminOverview = ({ stats, users, integrations }) => {
+    const navigate = useNavigate();
     return (
         <div className="tab-pane fade-in">
             {/* Key Stats Cards */}
@@ -55,6 +57,12 @@ const AdminOverview = ({ stats, users, integrations }) => {
                         <div className="health-item">
                             <span className="health-label">Database Engine</span>
                             <span className="status-chip operational">Connected</span>
+                        </div>
+                        <div className="health-item" style={{ cursor: 'pointer' }} onClick={() => navigate('/admin/security')}>
+                            <span className="health-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <MdVpnKey size={16} color="var(--primary-color)" /> Authenticator 2FA
+                            </span>
+                            <span className="status-chip active-link">Configure 2FA &rarr;</span>
                         </div>
                         {Object.entries(integrations).map(([pKey, item]) => (
                             <div className="health-item" key={pKey}>

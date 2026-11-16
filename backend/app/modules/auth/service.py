@@ -169,6 +169,18 @@ class AuthService:
                     display_name=display_name
                 )
             
+            # If 2FA is enabled for this account, require 2FA challenge
+            if getattr(user, "two_factor_enabled", False):
+                from backend.app.common.totp_utils import create_2fa_temp_token
+                temp_token = create_2fa_temp_token(str(user.id), user.email)
+                return {
+                    "twoFactorRequired": True,
+                    "tempToken": temp_token,
+                    "email": user.email,
+                    "userId": str(user.id),
+                    "role": user.role,
+                }
+
             access_token = create_access_token(
                 data={"sub": str(user.id), "email": user.email},
                 expires_delta=timedelta(minutes=30)
