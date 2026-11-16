@@ -86,10 +86,15 @@ const AuthForm = ({ view, onSwitchView }) => {
     try {
       const res = await apiGoogleLogin(response.credential);
       if (res.success) {
+        if (res.data?.twoFactorRequired) {
+          setTwoFactorData(res.data);
+          showToast('Google verified. Please enter your 2FA code.', 'info');
+          return;
+        }
         showToast(res.message, 'success');
         setTimeout(() => {
           authLogin(res.data.userId, res.data.accessToken, res.data.role);
-          navigate('/');
+          navigate(res.data.role === 'super_admin' ? '/admin' : '/');
         }, 1200);
       }
     } catch (err) {

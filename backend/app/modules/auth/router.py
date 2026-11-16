@@ -205,6 +205,23 @@ async def google_login(request: Request, body: dict, service: AuthService = Depe
     
     user_data = await service.google_login(credential)
     
+    # Handle Two-Factor Authentication requirement
+    if user_data.get("twoFactorRequired"):
+        return ORJSONResponse(
+            status_code=200,
+            content=response(
+                True,
+                {
+                    "twoFactorRequired": True,
+                    "tempToken": user_data.get("tempToken"),
+                    "email": user_data.get("email"),
+                    "userId": user_data.get("userId"),
+                    "role": user_data.get("role"),
+                },
+                "Two-factor authentication required"
+            )
+        )
+
     # Extract IP and User-Agent
     x_forwarded = request.headers.get("x-forwarded-for")
     if x_forwarded:
