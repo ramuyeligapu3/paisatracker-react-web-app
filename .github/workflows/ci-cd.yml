@@ -2,9 +2,10 @@ name: PaisaTracker CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, dev ]
   pull_request:
     branches: [ main, master ]
+
 
 jobs:
   # ── 1. Backend CI (FastAPI, Python 3.11, Unit Tests) ─────────────────
@@ -26,13 +27,16 @@ jobs:
       - name: Install Backend Dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt pytest
+          pip install -r backend/requirements.txt pytest pytest-asyncio
+
 
       - name: Run Backend Unit Tests
         env:
           SECRET_KEY: "ci-test-secret-key-for-pipeline-execution"
+          PYTHONPATH: .
         run: |
-          pytest backend/tests/ -v --ignore=backend/fastapi_env
+          python -m pytest backend/tests/ -v --ignore=backend/fastapi_env
+
 
   # ── 2. Frontend CI (React 19, Vite Production Build) ───────────────────
   frontend-ci:
