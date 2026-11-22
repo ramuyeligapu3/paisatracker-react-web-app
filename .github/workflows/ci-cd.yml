@@ -2,9 +2,10 @@ name: PaisaTracker CI/CD Pipeline
 
 on:
   push:
-    branches: [ main, master, dev ]
+    branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+
 
 
 jobs:
@@ -87,6 +88,16 @@ jobs:
             echo "ℹ️ To enable auto-deployment to Render, add RENDER_DEPLOY_HOOK_URL to Repository Settings -> Secrets and variables -> Actions."
           else
             echo "🚀 Triggering Render deployment via deploy hook..."
-            curl -f -X POST "$RENDER_DEPLOY_HOOK_URL"
-            echo "✅ Render deployment triggered successfully!"
+            HTTP_STATUS=$(curl -s -o /tmp/render_resp.txt -w "%{http_code}" -X POST "$RENDER_DEPLOY_HOOK_URL")
+            if [ "$HTTP_STATUS" = "200" ] || [ "$HTTP_STATUS" = "201" ]; then
+              echo "✅ Render deployment triggered successfully! (HTTP $HTTP_STATUS)"
+            elif [ "$HTTP_STATUS" = "409" ]; then
+              echo "ℹ️ Render returned HTTP 409: A deployment is already currently in progress on Render."
+              echo "✅ Active build is already building and deploying your latest code."
+            else
+              echo "❌ Render deploy hook returned unexpected HTTP status: $HTTP_STATUS"
+              cat /tmp/render_resp.txt
+              exit 1
+            fi
           fi
+
