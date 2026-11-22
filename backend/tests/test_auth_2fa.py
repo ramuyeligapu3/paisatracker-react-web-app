@@ -1,4 +1,3 @@
-import pytest
 from backend.app.common.totp_utils import (
     generate_base32_secret,
     get_totp_token,
