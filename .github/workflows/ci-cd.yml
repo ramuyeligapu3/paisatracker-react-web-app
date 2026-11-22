@@ -34,8 +34,14 @@ jobs:
         env:
           SECRET_KEY: "ci-test-secret-key-for-pipeline-execution"
           PYTHONPATH: .
+          DATABASE_URL: "mongodb://localhost:27017/paisatracker_test"
+          MAIL_USER: "test@example.com"
+          MAIL_PASSWORD: "testpassword"
+          MAIL_FROM: "test@example.com"
+          RESEND_API_KEY: "re_test_key"
         run: |
           python -m pytest backend/tests/ -v --ignore=backend/fastapi_env
+
 
 
   # ── 2. Frontend CI (React 19, Vite Production Build) ───────────────────
