@@ -10,18 +10,19 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "Paisaatracker"
-    DATABASE_URL: str = Field(..., description="MongoDB connection string")
+    DATABASE_URL: str = Field("mongodb://localhost:27017/paisatracker", description="MongoDB connection string")
     FIREBASE_CREDENTIALS_JSON: str = Field("", description="Firebase Admin SDK service account key JSON")
 
     MAIL_HOST: str = Field("smtp.gmail.com")
     MAIL_PORT: int = Field(587,description="Port to send emails from")
-    MAIL_USER: str = Field(...,description="Email address to send emails from")
-    MAIL_PASSWORD: str = Field(...,description="Password for the email address")
-    MAIL_FROM: str = Field(...,description="Email address to send emails from")
+    MAIL_USER: str = Field("noreply@paisatracker.com",description="Email address to send emails from")
+    MAIL_PASSWORD: str = Field("dummy_password",description="Password for the email address")
+    MAIL_FROM: str = Field("noreply@paisatracker.com",description="Email address to send emails from")
     MAIL_TLS: bool = Field(True,description="Whether to use TLS to send emails")
 
     FRONTEND_URL: str = Field("https://paisaatracker.onrender.com",description="URL of the frontend application")
-    RESEND_API_KEY: str = Field(..., description="Resend API key")
+    RESEND_API_KEY: str = Field("dummy_resend_key", description="Resend API key")
+
     GOOGLE_CLIENT_ID: str = Field("test", description="Google OAuth Client ID")
     GEMINI_API_KEY: str = Field("", description="Gemini API Key for AI Assistant")
     GEMINI_MODEL: str = Field("gemini-2.5-flash", description="Gemini model name to use for AI Assistant")
