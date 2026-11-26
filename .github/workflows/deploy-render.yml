@@ -1,12 +1,15 @@
-name: PaisaTracker CI/CD Pipeline
+name: PaisaTracker - Render CI/CD
 
 on:
   push:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  workflow_dispatch:
 
-
+concurrency:
+  group: render-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   # ── 1. Backend CI (FastAPI, Python 3.11, Unit Tests) ─────────────────
@@ -30,7 +33,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r backend/requirements.txt pytest pytest-asyncio
 
-
       - name: Run Backend Unit Tests
         env:
           SECRET_KEY: "ci-test-secret-key-for-pipeline-execution"
@@ -42,8 +44,6 @@ jobs:
           RESEND_API_KEY: "re_test_key"
         run: |
           python -m pytest backend/tests/ -v --ignore=backend/fastapi_env
-
-
 
   # ── 2. Frontend CI (React 19, Vite Production Build) ───────────────────
   frontend-ci:
@@ -75,7 +75,7 @@ jobs:
   deploy-to-render:
     name: Deploy to Render Production
     needs: [backend-ci, frontend-ci]
-    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && github.event_name == 'push'
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
 
     steps:
@@ -100,4 +100,3 @@ jobs:
               exit 1
             fi
           fi
-
