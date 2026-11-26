@@ -1,0 +1,135 @@
+name: PaisaTracker - Amazon ECR Pipeline
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+concurrency:
+  group: aws-ecr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── 1. Backend CI (FastAPI, Python 3.11, Unit Tests) ─────────────────
+  backend-ci:
+    name: Backend CI (FastAPI & Pytest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Install Backend Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt pytest pytest-asyncio
+
+      - name: Run Backend Unit Tests
+        env:
+          SECRET_KEY: "ci-test-secret-key-for-pipeline-execution"
+          PYTHONPATH: .
+          DATABASE_URL: "mongodb://localhost:27017/paisatracker_test"
+          MAIL_USER: "test@example.com"
+          MAIL_PASSWORD: "testpassword"
+          MAIL_FROM: "test@example.com"
+          RESEND_API_KEY: "re_test_key"
+        run: |
+          python -m pytest backend/tests/ -v --ignore=backend/fastapi_env
+
+  # ── 2. Frontend CI (React 19, Vite Production Build) ───────────────────
+  frontend-ci:
+    name: Frontend CI (React & Vite Build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install Frontend Dependencies
+        run: npm ci || npm install
+
+      - name: Test Production Build
+        run: npm run build
+
+  # ── 3. Build Multi-Stage Docker Image & Push to Amazon ECR ─────────────
+  build-and-push-ecr:
+    name: Build Docker & Push to Amazon ECR
+    needs: [backend-ci, frontend-ci]
+    if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # Verify AWS Secrets are configured
+      - name: Verify AWS Secrets
+        id: check-secrets
+        env:
+          AWS_KEY: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION }}
+        run: |
+          if [ -z "$AWS_KEY" ] || [ -z "$AWS_SECRET" ] || [ -z "$AWS_REGION" ]; then
+            echo "⚠️ AWS secrets (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_REGION) not found in GitHub Secrets."
+            echo "configured=false" >> $GITHUB_OUTPUT
+          else
+            echo "✅ AWS credentials secret keys detected."
+            echo "configured=true" >> $GITHUB_OUTPUT
+          fi
+
+      # Authenticate with AWS IAM
+      - name: Configure AWS Credentials
+        if: steps.check-secrets.outputs.configured == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
+
+      # Authenticate Docker client with Amazon ECR
+      - name: Log in to Amazon ECR
+        if: steps.check-secrets.outputs.configured == 'true'
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # Build multi-stage Docker image and push to Amazon ECR
+      - name: Build, tag, and push Docker image to Amazon ECR
+        if: steps.check-secrets.outputs.configured == 'true'
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          ECR_REPOSITORY: ${{ secrets.ECR_REPOSITORY || 'paisatracker' }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          echo "🔨 Building full-stack Docker image on GitHub runner..."
+          docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG -t $ECR_REGISTRY/$ECR_REPOSITORY:latest .
+          
+          echo "🚀 Pushing image to Amazon ECR ($ECR_REPOSITORY)..."
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+          docker push $ECR_REGISTRY/$ECR_REPOSITORY:latest
+          
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
+          echo "✅ Successfully pushed to Amazon ECR!"
+          echo "📦 Image URI: $ECR_REGISTRY/$ECR_REPOSITORY:latest"
+          echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
