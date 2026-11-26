@@ -46,20 +46,25 @@ app = FastAPI(lifespan=lifespan)
 #     await init_db()
 
 # === Middleware ===
+cors_origins = [
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+    "http://localhost:8081",
+    "http://127.0.0.1:8081",
+    "http://192.168.1.10:8081",
+    "https://paisaatracker.onrender.com",
+    "http://3.107.157.45",
+    "http://3.107.157.45:80",
+    "http://3.107.157.45:8000",
+]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:5174",   # ✅ ADD THIS
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",   # ✅ ADD THIS
-        "http://localhost:8000",
-        "http://127.0.0.1:8000",
-        "http://localhost:8081",
-        "http://127.0.0.1:8081",
-        "http://192.168.1.10:8081",
-        "https://paisaatracker.onrender.com",
-    ],
+    allow_origins=cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
