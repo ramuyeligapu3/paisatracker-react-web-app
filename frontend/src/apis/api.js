@@ -2,12 +2,30 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import { getAccessToken, setAccessToken, clearAuthData } from '../utils/authUtils';
 import { notifyApiLoading } from '../utils/apiLoading';
-const isLocal = typeof window !== 'undefined' && 
-  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+// Determine API Base URL dynamically for AWS EC2, Render, and Localhost
+const getBaseUrl = () => {
+  if (typeof window !== 'undefined') {
+    // 1. If running on AWS EC2
+    if (window.location.hostname === '3.107.157.45') {
+      return 'http://3.107.157.45';
+    }
+    // 2. If running locally
+    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
+      return 'http://localhost:8000';
+    }
+    // 3. If running on Render
+    if (window.location.hostname.includes('onrender.com')) {
+      return 'https://paisaatracker.onrender.com';
+    }
+    // 4. Default to current window origin (works for custom domains / same-origin)
+    if (window.location.origin && window.location.origin !== 'null') {
+      return window.location.origin;
+    }
+  }
+  return import.meta.env.VITE_API_BASE_URL || 'http://3.107.157.45';
+};
 
-export const BASE_URL = import.meta.env.VITE_API_BASE_URL || (isLocal 
-  ? 'http://localhost:8000' 
-  : 'https://paisaatracker.onrender.com');
+export const BASE_URL = getBaseUrl();
 
 const api = axios.create({
   baseURL: BASE_URL,
