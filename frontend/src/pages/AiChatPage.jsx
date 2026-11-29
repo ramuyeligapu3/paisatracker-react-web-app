@@ -1,23 +1,25 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { parseAiPrompt } from '../apis/aiApi';
+import { parseAiPrompt, chatWithAgent } from '../apis/aiApi';
 import { createTransaction } from '../apis/transactionApi';
 import { getProfile } from '../apis/profileApi';
 import { useAuth } from '../context/AuthContext';
 import {
   FiSend, FiTrash2, FiHelpCircle, FiArrowRight,
   FiTrendingUp, FiTarget, FiFileText, FiZap,
-  FiCalendar, FiTag, FiCreditCard
+  FiCalendar, FiTag, FiCreditCard, FiCheckCircle,
+  FiSearch
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import './AiChatPage.css';
 
 const QUICK_CHIPS = [
   { text: "Spending trends", icon: FiTrendingUp },
-  { text: "Save faster", icon: FiCreditCard },
-  { text: "Budget tips", icon: FiTarget },
   { text: "Top expenses", icon: FiFileText },
-  { text: "Insights", icon: FiZap }
+  { text: "Set Food Budget to ₹5,000", icon: FiTarget },
+  { text: "Create Emergency Fund Goal ₹50,000", icon: FiZap },
+  { text: "Search groceries history", icon: FiSearch },
+  { text: "Financial advice & tips", icon: FiCreditCard }
 ];
 
 const getCategoryStyles = (category) => {
@@ -64,7 +66,7 @@ const getCategoryStyles = (category) => {
   return { bg: '#F3F4F6', fg: '#6B7280', icon: '📦' };
 };
 
-// Parse bold text (**text**) from AI responses
+// Parse bold text (**text**) and markdown headers from AI responses
 const renderFormattedText = (text) => {
   if (!text) return null;
   const parts = text.split(/(\*\*.*?\*\*)/g);
@@ -72,7 +74,6 @@ const renderFormattedText = (text) => {
     if (part.startsWith('**') && part.endsWith('**')) {
       return <strong key={idx}>{part.slice(2, -2)}</strong>;
     }
-    // Handle newlines
     const lines = part.split('\n');
     return lines.map((line, lineIdx) => (
       <React.Fragment key={`${idx}-${lineIdx}`}>
@@ -91,7 +92,7 @@ const AiChatPage = () => {
     {
       id: 'welcome',
       sender: 'ai',
-      text: "👋 Hi! I'm **Paisa AI**, your personal finance assistant.\n\nI can help you track spending, analyze patterns, suggest savings, and much more. What would you like to know?",
+      text: "👋 Hi! I'm **Paisa AI**, your personal autonomous finance agent.\n\nI can **log transactions**, **set monthly budgets**, **create savings targets**, and **analyze your spending trends**. What would you like me to do?",
       type: 'text',
       time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     }
@@ -111,7 +112,7 @@ const AiChatPage = () => {
           const name = res.data.display_name || res.data.email?.split('@')[0] || 'User';
           setMessages(prev => prev.map(m => m.id === 'welcome' ? {
             ...m,
-            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal finance assistant.\n\nI can help you track spending, analyze patterns, suggest savings, and much more. What would you like to know?`
+            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **analyze your spending**. How can I help you today?`
           } : m));
         }
       } catch (err) {
@@ -145,49 +146,102 @@ const AiChatPage = () => {
     };
     setMessages(prev => [...prev, userMsg]);
     scrollToBottom();
-
-    // Trigger Typing Indicator
     setIsTyping(true);
 
+    const lowerText = text.toLowerCase();
+    const isAgentAction = /\b(budget|set budget|limit|savings goal|create goal|save for|target of|search tx|query tx|history|past expense)\b/i.test(lowerText);
+
     try {
-      const res = await parseAiPrompt(text);
+      if (isAgentAction) {
+        // ── Autonomous Agent Flow (/api/ai/chat) ──────────────────────────
+        const res = await chatWithAgent(text);
+        if (res.success && res.data) {
+          const { message, tool_called, tool_result } = res.data;
 
-      if (res.success) {
-        const parsed = res.data;
-
-        if (parsed.is_greeting) {
-          const aiMsg = {
-            id: String(Date.now() + 1),
-            sender: 'ai',
-            text: parsed.greeting_response,
-            type: parsed.top_expenses ? 'top_expenses' : (parsed.monthly_breakdown ? 'monthly_breakdown' : (parsed.insights_tips ? 'insights_tips' : 'text')),
-            time: nowTime,
-            monthlyBreakdown: parsed.monthly_breakdown,
-            topExpenses: parsed.top_expenses,
-            insightsTips: parsed.insights_tips
-          };
-          setMessages(prev => [...prev, aiMsg]);
+          if (tool_called === 'set_budget' && tool_result?.status === 'success') {
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: message,
+              type: 'budget_card',
+              budgetData: tool_result,
+              time: nowTime
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          } else if (tool_called === 'create_savings_goal' && tool_result?.status === 'success') {
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: message,
+              type: 'goal_card',
+              goalData: tool_result,
+              time: nowTime
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          } else if (tool_called === 'query_expense_history' && tool_result?.status === 'success') {
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: message,
+              type: 'history_card',
+              historyData: tool_result,
+              time: nowTime
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          } else {
+            // Conversational agent reply
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: message,
+              type: 'text',
+              time: nowTime
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          }
         } else {
-          // Transaction Card
-          const aiMsg = {
-            id: String(Date.now() + 1),
-            sender: 'ai',
-            type: 'transaction_card',
-            parsedData: parsed,
-            status: 'pending',
-            time: nowTime
-          };
-          setMessages(prev => [...prev, aiMsg]);
+          throw new Error('Failed to get agent response');
         }
       } else {
-        throw new Error("Failed to parse prompt");
+        // ── Fast Transaction Parser Flow (/api/ai/parse) ───────────────────
+        const res = await parseAiPrompt(text);
+        if (res.success && res.data) {
+          const parsed = res.data;
+
+          if (parsed.is_greeting) {
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: parsed.greeting_response,
+              type: parsed.top_expenses ? 'top_expenses' : (parsed.monthly_breakdown ? 'monthly_breakdown' : (parsed.insights_tips ? 'insights_tips' : 'text')),
+              time: nowTime,
+              monthlyBreakdown: parsed.monthly_breakdown,
+              topExpenses: parsed.top_expenses,
+              insightsTips: parsed.insights_tips
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          } else {
+            // Transaction Confirmation Card (Human-In-The-Loop)
+            const aiMsg = {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              type: 'transaction_card',
+              parsedData: parsed,
+              status: 'pending',
+              time: nowTime
+            };
+            setMessages(prev => [...prev, aiMsg]);
+          }
+        } else {
+          throw new Error('Failed to parse prompt');
+        }
       }
     } catch (err) {
-      console.log('[AI Parse Error]:', err.response?.data || err.message);
+      console.log('[AI Chat Error]:', err.response?.data || err.message);
       const errorMsg = {
         id: String(Date.now() + 1),
         sender: 'ai',
-        text: "Sorry, I couldn't parse that transaction statement. Please try again with details like amount, category, and account.",
+        text: "Sorry, I couldn't complete that action. Please verify your details and try again.",
         type: 'text',
         time: nowTime
       };
@@ -235,7 +289,7 @@ const AiChatPage = () => {
         {
           id: 'welcome',
           sender: 'ai',
-          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal finance assistant.\n\nI can help you track spending, analyze patterns, suggest savings, and much more. What would you like to know?`,
+          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **analyze your spending**. How can I help you today?`,
           type: 'text',
           time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
         }
@@ -268,12 +322,141 @@ const AiChatPage = () => {
     if (item.type === 'text') {
       return (
         <div key={item.id} className="chat-msg ai-msg">
-          <div className="ai-avatar">
-            <span>🤖</span>
-          </div>
+          <div className="ai-avatar"><span>🤖</span></div>
           <div className="chat-bubble-wrapper">
             <div className="ai-bubble">
               <p>{renderFormattedText(item.text)}</p>
+            </div>
+            <span className="bubble-time">{item.time}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Agent Action: Budget Card
+    if (item.type === 'budget_card') {
+      const b = item.budgetData;
+      return (
+        <div key={item.id} className="chat-msg ai-msg">
+          <div className="ai-avatar"><span>🤖</span></div>
+          <div className="chat-bubble-wrapper">
+            {item.text && (
+              <div className="ai-bubble" style={{ marginBottom: 12 }}>
+                <p>{renderFormattedText(item.text)}</p>
+              </div>
+            )}
+            <div className="chat-rich-card agent-action-card budget-action-card">
+              <div className="rich-card-header">
+                <div className="rich-card-icon budget-icon">🎯</div>
+                <div>
+                  <h4>Monthly Budget Configured</h4>
+                  <p className="rich-card-sub">Active for {b.month}/{b.year}</p>
+                </div>
+                <span className="action-status-pill success"><FiCheckCircle size={12} /> Active</span>
+              </div>
+              <div className="agent-action-details">
+                <div className="action-detail-row">
+                  <span className="detail-label">Category:</span>
+                  <span className="detail-value highlight">{b.category}</span>
+                </div>
+                <div className="action-detail-row">
+                  <span className="detail-label">Monthly Limit:</span>
+                  <span className="detail-value amount-badge">₹{Number(b.limit || b.amount).toFixed(2)}</span>
+                </div>
+              </div>
+              <button className="rich-card-action" onClick={() => navigate('/budgets')}>
+                Manage All Budgets <FiArrowRight size={14} />
+              </button>
+            </div>
+            <span className="bubble-time">{item.time}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Agent Action: Savings Goal Card
+    if (item.type === 'goal_card') {
+      const g = item.goalData;
+      return (
+        <div key={item.id} className="chat-msg ai-msg">
+          <div className="ai-avatar"><span>🤖</span></div>
+          <div className="chat-bubble-wrapper">
+            {item.text && (
+              <div className="ai-bubble" style={{ marginBottom: 12 }}>
+                <p>{renderFormattedText(item.text)}</p>
+              </div>
+            )}
+            <div className="chat-rich-card agent-action-card goal-action-card">
+              <div className="rich-card-header">
+                <div className="rich-card-icon goal-icon">🏆</div>
+                <div>
+                  <h4>Savings Goal Created</h4>
+                  <p className="rich-card-sub">{g.name}</p>
+                </div>
+                <span className="action-status-pill success"><FiCheckCircle size={12} /> Saved</span>
+              </div>
+              <div className="agent-action-details">
+                <div className="action-detail-row">
+                  <span className="detail-label">Target Amount:</span>
+                  <span className="detail-value amount-badge">₹{Number(g.target_amount).toFixed(2)}</span>
+                </div>
+                {g.target_date && (
+                  <div className="action-detail-row">
+                    <span className="detail-label">Target Date:</span>
+                    <span className="detail-value">{g.target_date}</span>
+                  </div>
+                )}
+              </div>
+              <button className="rich-card-action" onClick={() => navigate('/savings')}>
+                View Savings Progress <FiArrowRight size={14} />
+              </button>
+            </div>
+            <span className="bubble-time">{item.time}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // Agent Action: History Query Card
+    if (item.type === 'history_card') {
+      const h = item.historyData;
+      return (
+        <div key={item.id} className="chat-msg ai-msg">
+          <div className="ai-avatar"><span>🤖</span></div>
+          <div className="chat-bubble-wrapper">
+            {item.text && (
+              <div className="ai-bubble" style={{ marginBottom: 12 }}>
+                <p>{renderFormattedText(item.text)}</p>
+              </div>
+            )}
+            <div className="chat-rich-card">
+              <div className="rich-card-header">
+                <div className="rich-card-icon">📜</div>
+                <div>
+                  <h4>Transaction History Result</h4>
+                  <p className="rich-card-sub">{h.count} records queried · Total: {h.total_expense_queried}</p>
+                </div>
+              </div>
+              <div className="tx-list-section">
+                {h.transactions?.map((tx, idx) => {
+                  const styleConfig = getCategoryStyles(tx.category);
+                  return (
+                    <div key={idx} className="tx-row">
+                      <div className="tx-icon" style={{ backgroundColor: styleConfig.bg }}>
+                        <span>{styleConfig.icon}</span>
+                      </div>
+                      <div className="tx-info">
+                        <span className="tx-desc">{tx.description}</span>
+                        <span className="tx-meta">{tx.category} · {tx.date}</span>
+                      </div>
+                      <span className="tx-amount">{tx.amount}</span>
+                    </div>
+                  );
+                })}
+              </div>
+              <button className="rich-card-action" onClick={() => navigate('/transactions')}>
+                View In Ledger <FiArrowRight size={14} />
+              </button>
             </div>
             <span className="bubble-time">{item.time}</span>
           </div>
@@ -505,7 +688,7 @@ const AiChatPage = () => {
             <h2>Paisa AI</h2>
             <div className="chat-status">
               <span className="status-dot" />
-              <span>Online · Powered by AI</span>
+              <span>Autonomous Financial Agent</span>
             </div>
           </div>
         </div>
@@ -515,7 +698,7 @@ const AiChatPage = () => {
           </button>
           <button
             className="chat-header-btn"
-            onClick={() => toast.info("Type statements like 'Spent 500 on groceries' or ask questions like 'How can I save more this month?'")}
+            onClick={() => toast.info("Try commands: 'Spent 500 on dinner', 'Set budget of ₹6000 for Food', or 'Create savings goal for Laptop ₹80,000'")}
             title="Help"
           >
             <FiHelpCircle size={18} />
@@ -523,7 +706,7 @@ const AiChatPage = () => {
         </div>
       </div>
 
-      {/* Quick Chips */}
+      {/* Quick Action Chips */}
       <div className="quick-chips-bar">
         {QUICK_CHIPS.map((chip, idx) => {
           const ChipIcon = chip.icon;
@@ -570,7 +753,7 @@ const AiChatPage = () => {
             ref={inputRef}
             type="text"
             className="chat-input"
-            placeholder="Type a message... e.g., 'Spent ₹500 on groceries'"
+            placeholder="E.g., 'Spent ₹450 at KFC', 'Set food budget ₹6000', 'Save ₹50k for iPhone'..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
