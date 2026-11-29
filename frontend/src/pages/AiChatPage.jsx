@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { parseAiPrompt, chatWithAgent } from '../apis/aiApi';
+import { parseAiPrompt, chatWithAgent, streamAiChat } from '../apis/aiApi';
 import { createTransaction } from '../apis/transactionApi';
 import { getProfile } from '../apis/profileApi';
 import { useAuth } from '../context/AuthContext';
@@ -92,7 +92,7 @@ const AiChatPage = () => {
     {
       id: 'welcome',
       sender: 'ai',
-      text: "👋 Hi! I'm **Paisa AI**, your personal autonomous finance agent.\n\nI can **log transactions**, **set monthly budgets**, **create savings targets**, and **analyze your spending trends**. What would you like me to do?",
+      text: "👋 Hi! I'm **Paisa AI**, your personal autonomous finance agent.\n\nI can **log transactions**, **set monthly budgets**, **create savings targets**, and **stream real-time financial advice**. What would you like to do?",
       type: 'text',
       time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     }
@@ -112,7 +112,7 @@ const AiChatPage = () => {
           const name = res.data.display_name || res.data.email?.split('@')[0] || 'User';
           setMessages(prev => prev.map(m => m.id === 'welcome' ? {
             ...m,
-            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **analyze your spending**. How can I help you today?`
+            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **stream real-time financial advice**. How can I help you today?`
           } : m));
         }
       } catch (err) {
@@ -150,10 +150,11 @@ const AiChatPage = () => {
 
     const lowerText = text.toLowerCase();
     const isAgentAction = /\b(budget|set budget|limit|savings goal|create goal|save for|target of|search tx|query tx|history|past expense)\b/i.test(lowerText);
+    const isAdviceQuery = /\b(advice|tip|tips|save more|how can i|help me save|suggest|guide|strategy|plan)\b/i.test(lowerText);
 
     try {
       if (isAgentAction) {
-        // ── Autonomous Agent Flow (/api/ai/chat) ──────────────────────────
+        // ── 1. Autonomous Agent Flow (/api/ai/chat) ───────────────────────
         const res = await chatWithAgent(text);
         if (res.success && res.data) {
           const { message, tool_called, tool_result } = res.data;
@@ -202,8 +203,35 @@ const AiChatPage = () => {
         } else {
           throw new Error('Failed to get agent response');
         }
+      } else if (isAdviceQuery) {
+        // ── 2. Real-Time SSE Streaming Flow (/api/ai/chat/stream) ─────────
+        const aiMsgId = String(Date.now() + 1);
+        const aiMsg = {
+          id: aiMsgId,
+          sender: 'ai',
+          text: '',
+          type: 'text',
+          time: nowTime
+        };
+        setMessages(prev => [...prev, aiMsg]);
+        setIsTyping(false);
+
+        await streamAiChat(
+          text,
+          (chunk) => {
+            setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: m.text + chunk } : m));
+            scrollToBottom();
+          },
+          () => {
+            scrollToBottom();
+          },
+          (err) => {
+            console.log('[Streaming Error]:', err);
+            setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: "Sorry, I had trouble streaming the advice. Please try again." } : m));
+          }
+        );
       } else {
-        // ── Fast Transaction Parser Flow (/api/ai/parse) ───────────────────
+        // ── 3. Fast Transaction Parser Flow (/api/ai/parse) ────────────────
         const res = await parseAiPrompt(text);
         if (res.success && res.data) {
           const parsed = res.data;
@@ -289,7 +317,7 @@ const AiChatPage = () => {
         {
           id: 'welcome',
           sender: 'ai',
-          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **analyze your spending**. How can I help you today?`,
+          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **stream real-time financial advice**. How can I help you today?`,
           type: 'text',
           time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
         }
@@ -698,7 +726,7 @@ const AiChatPage = () => {
           </button>
           <button
             className="chat-header-btn"
-            onClick={() => toast.info("Try commands: 'Spent 500 on dinner', 'Set budget of ₹6000 for Food', or 'Create savings goal for Laptop ₹80,000'")}
+            onClick={() => toast.info("Try commands: 'Spent 500 on dinner', 'Set budget of ₹6000 for Food', or 'How can I save more this month?'")}
             title="Help"
           >
             <FiHelpCircle size={18} />
@@ -753,7 +781,7 @@ const AiChatPage = () => {
             ref={inputRef}
             type="text"
             className="chat-input"
-            placeholder="E.g., 'Spent ₹450 at KFC', 'Set food budget ₹6000', 'Save ₹50k for iPhone'..."
+            placeholder="E.g., 'Spent ₹450 at KFC', 'Set food budget ₹6000', 'How can I save more?'..."
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
