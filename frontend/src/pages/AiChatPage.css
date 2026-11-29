@@ -781,3 +781,85 @@
     padding: 10px 12px;
   }
 }
+
+
+/* ─── Enterprise Agent Action Cards ─── */
+.agent-action-card {
+  border-left: 4px solid var(--primary-color);
+  background: var(--card-color);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.budget-action-card {
+  border-left-color: #10B981;
+}
+
+.goal-action-card {
+  border-left-color: #6366F1;
+}
+
+.action-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  border-radius: 20px;
+  margin-left: auto;
+}
+
+.action-status-pill.success {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10B981;
+}
+
+.budget-icon {
+  background: rgba(16, 185, 129, 0.15) !important;
+}
+
+.goal-icon {
+  background: rgba(99, 102, 241, 0.15) !important;
+}
+
+.agent-action-details {
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.015);
+  border-top: 1px solid var(--border-color);
+  border-bottom: 1px solid var(--border-color);
+}
+
+.action-detail-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+}
+
+.detail-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.detail-value {
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.detail-value.highlight {
+  color: var(--primary-color);
+}
+
+.amount-badge {
+  background: rgba(42, 187, 140, 0.1);
+  color: var(--primary-color);
+  padding: 3px 10px;
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 0.95rem;
+}
