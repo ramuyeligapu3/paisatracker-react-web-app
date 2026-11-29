@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "Paisaatracker"
+    ENVIRONMENT: str = Field("development", description="Environment mode: development or production")
+    DEBUG: bool = Field(False, description="Debug mode")
     DATABASE_URL: str = Field("mongodb://localhost:27017/paisatracker", description="MongoDB connection string")
     FIREBASE_CREDENTIALS_JSON: str = Field("", description="Firebase Admin SDK service account key JSON")
 
@@ -27,6 +29,10 @@ class Settings(BaseSettings):
     GEMINI_API_KEY: str = Field("", description="Gemini API Key for AI Assistant")
     GEMINI_MODEL: str = Field("gemini-2.5-flash", description="Gemini model name to use for AI Assistant")
     SUPER_ADMIN_INIT_KEY: str = Field("super_admin_secret_key_123", description="Secret key for initial Super Admin setup")
+
+    @property
+    def is_production(self) -> bool:
+        return self.ENVIRONMENT.strip().lower() in ("production", "prod")
 
 
 settings = Settings()

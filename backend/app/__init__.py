@@ -18,6 +18,7 @@ from backend.app.modules.recurring.router import recurring_router
 from backend.app.modules.admin.router import admin_router
 from backend.app.modules.notifications.router import notification_router
 from backend.app.modules.ai.router import ai_router
+from backend.app.core.config import settings
 from backend.app.core.exceptions import *
 import traceback
 # from backend.app.controller.auth_router import auth_router
@@ -37,8 +38,19 @@ async def lifespan(app: FastAPI):
     print("🛑 MongoDB client closed")
 
 
+# === Docs visibility based on environment mode (hidden in production for security) ===
+docs_url = None if settings.is_production else "/docs"
+redoc_url = None if settings.is_production else "/redoc"
+openapi_url = None if settings.is_production else "/openapi.json"
+
 # === FastAPI App ===
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(
+    title=settings.APP_NAME,
+    lifespan=lifespan,
+    docs_url=docs_url,
+    redoc_url=redoc_url,
+    openapi_url=openapi_url,
+)
 # app = FastAPI()
 
 # @app.on_event("startup")
