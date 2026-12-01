@@ -18,8 +18,8 @@ const QUICK_CHIPS = [
   { text: "Top expenses", icon: FiFileText },
   { text: "Set Food Budget to ₹5,000", icon: FiTarget },
   { text: "Create Emergency Fund Goal ₹50,000", icon: FiZap },
-  { text: "Search groceries history", icon: FiSearch },
-  { text: "Financial advice & tips", icon: FiCreditCard }
+  { text: "How can I save more?", icon: FiCreditCard },
+  { text: "Tips for budgeting", icon: FiZap }
 ];
 
 const getCategoryStyles = (category) => {
@@ -92,7 +92,7 @@ const AiChatPage = () => {
     {
       id: 'welcome',
       sender: 'ai',
-      text: "👋 Hi! I'm **Paisa AI**, your personal autonomous finance agent.\n\nI can **log transactions**, **set monthly budgets**, **create savings targets**, and **stream real-time financial advice**. What would you like to do?",
+      text: "👋 Hi! I'm **Paisa AI**, your personal autonomous finance agent.\n\nI can **stream real-time financial advice**, **log transactions**, **set monthly budgets**, and **track savings goals**. How can I help you today?",
       type: 'text',
       time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
     }
@@ -112,7 +112,7 @@ const AiChatPage = () => {
           const name = res.data.display_name || res.data.email?.split('@')[0] || 'User';
           setMessages(prev => prev.map(m => m.id === 'welcome' ? {
             ...m,
-            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **stream real-time financial advice**. How can I help you today?`
+            text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **stream real-time financial advice**, **log transactions**, **set budgets**, and **create savings goals**. How can I help you today?`
           } : m));
         }
       } catch (err) {
@@ -148,13 +148,39 @@ const AiChatPage = () => {
     scrollToBottom();
     setIsTyping(true);
 
-    const lowerText = text.toLowerCase();
-    const isAgentAction = /\b(budget|set budget|limit|savings goal|create goal|save for|target of|search tx|query tx|history|past expense)\b/i.test(lowerText);
-    const isAdviceQuery = /\b(advice|tip|tips|save more|how can i|help me save|suggest|guide|strategy|plan)\b/i.test(lowerText);
+    const lowerText = text.toLowerCase().trim();
+
+    // ── Intent 1: Visual Card Queries (Monthly Breakdown, Top Expenses) ────
+    const isVisualCardQuery = /\b(spending trend|spending trends|monthly breakdown|top expense|top expenses|top categories)\b/i.test(lowerText);
+
+    // ── Intent 2: Action Commands (Set Budget, Create Goal, Search History) ──
+    const isAgentAction = /\b(set\s+(a\s+)?budget|create\s+(a\s+)?(savings\s+)?goal|target\s+of\b|add\s+(a\s+)?budget|set\s+(a\s+)?limit|search\s+tx|query\s+tx|search\s+history)\b/i.test(lowerText);
+
+    // ── Intent 3: Direct Expense/Income Log (Has digits + spending verbs/nouns) ──
+    const hasDigits = /\d+/.test(lowerText);
+    const hasExpenseKeywords = /\b(spent|paid|bought|expense|cost|salary|received|rs|inr|₹|biryani|pizza|coffee|dinner|lunch|uber|ola|swiggy|zomato|petrol|fuel|rent|grocer)\b/i.test(lowerText);
+    const isExpenseLog = hasDigits && hasExpenseKeywords && !lowerText.includes('?') && !isAgentAction;
 
     try {
-      if (isAgentAction) {
-        // ── 1. Autonomous Agent Flow (/api/ai/chat) ───────────────────────
+      if (isVisualCardQuery) {
+        // Call /api/ai/parse to generate rich visual card attachments
+        const res = await parseAiPrompt(text);
+        if (res.success && res.data) {
+          const parsed = res.data;
+          const aiMsg = {
+            id: String(Date.now() + 1),
+            sender: 'ai',
+            text: parsed.greeting_response || '',
+            type: parsed.top_expenses ? 'top_expenses' : (parsed.monthly_breakdown ? 'monthly_breakdown' : 'text'),
+            time: nowTime,
+            monthlyBreakdown: parsed.monthly_breakdown,
+            topExpenses: parsed.top_expenses,
+            insightsTips: parsed.insights_tips
+          };
+          setMessages(prev => [...prev, aiMsg]);
+        }
+      } else if (isAgentAction) {
+        // Call /api/ai/chat (Gemini Autonomous Function Calling: set_budget, create_savings_goal)
         const res = await chatWithAgent(text);
         if (res.success && res.data) {
           const { message, tool_called, tool_result } = res.data;
@@ -190,7 +216,6 @@ const AiChatPage = () => {
             };
             setMessages(prev => [...prev, aiMsg]);
           } else {
-            // Conversational agent reply
             const aiMsg = {
               id: String(Date.now() + 1),
               sender: 'ai',
@@ -200,11 +225,25 @@ const AiChatPage = () => {
             };
             setMessages(prev => [...prev, aiMsg]);
           }
-        } else {
-          throw new Error('Failed to get agent response');
         }
-      } else if (isAdviceQuery) {
-        // ── 2. Real-Time SSE Streaming Flow (/api/ai/chat/stream) ─────────
+      } else if (isExpenseLog) {
+        // Call /api/ai/parse to show interactive Transaction Card with Confirm & Save / Cancel
+        const res = await parseAiPrompt(text);
+        if (res.success && res.data) {
+          const parsed = res.data;
+          const aiMsg = {
+            id: String(Date.now() + 1),
+            sender: 'ai',
+            type: 'transaction_card',
+            parsedData: parsed,
+            status: 'pending',
+            time: nowTime
+          };
+          setMessages(prev => [...prev, aiMsg]);
+        }
+      } else {
+        // ── Default: Real-Time SSE Streaming (/api/ai/chat/stream) ─────────
+        // For questions, advice ("How can I save?", "Tips for budgeting", etc.)
         const aiMsgId = String(Date.now() + 1);
         const aiMsg = {
           id: aiMsgId,
@@ -214,7 +253,7 @@ const AiChatPage = () => {
           time: nowTime
         };
         setMessages(prev => [...prev, aiMsg]);
-        setIsTyping(false);
+        setIsTyping(false); // Words start streaming immediately
 
         await streamAiChat(
           text,
@@ -230,39 +269,6 @@ const AiChatPage = () => {
             setMessages(prev => prev.map(m => m.id === aiMsgId ? { ...m, text: "Sorry, I had trouble streaming the advice. Please try again." } : m));
           }
         );
-      } else {
-        // ── 3. Fast Transaction Parser Flow (/api/ai/parse) ────────────────
-        const res = await parseAiPrompt(text);
-        if (res.success && res.data) {
-          const parsed = res.data;
-
-          if (parsed.is_greeting) {
-            const aiMsg = {
-              id: String(Date.now() + 1),
-              sender: 'ai',
-              text: parsed.greeting_response,
-              type: parsed.top_expenses ? 'top_expenses' : (parsed.monthly_breakdown ? 'monthly_breakdown' : (parsed.insights_tips ? 'insights_tips' : 'text')),
-              time: nowTime,
-              monthlyBreakdown: parsed.monthly_breakdown,
-              topExpenses: parsed.top_expenses,
-              insightsTips: parsed.insights_tips
-            };
-            setMessages(prev => [...prev, aiMsg]);
-          } else {
-            // Transaction Confirmation Card (Human-In-The-Loop)
-            const aiMsg = {
-              id: String(Date.now() + 1),
-              sender: 'ai',
-              type: 'transaction_card',
-              parsedData: parsed,
-              status: 'pending',
-              time: nowTime
-            };
-            setMessages(prev => [...prev, aiMsg]);
-          }
-        } else {
-          throw new Error('Failed to parse prompt');
-        }
       }
     } catch (err) {
       console.log('[AI Chat Error]:', err.response?.data || err.message);
@@ -317,7 +323,7 @@ const AiChatPage = () => {
         {
           id: 'welcome',
           sender: 'ai',
-          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **log transactions**, **set budgets**, **create savings goals**, and **stream real-time financial advice**. How can I help you today?`,
+          text: `👋 Hi ${name}! I'm **Paisa AI**, your personal autonomous finance assistant.\n\nI can **stream real-time financial advice**, **log transactions**, **set budgets**, and **create savings goals**. How can I help you today?`,
           type: 'text',
           time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })
         }
