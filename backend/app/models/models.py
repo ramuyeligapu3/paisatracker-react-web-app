@@ -128,6 +128,37 @@ class AppSettingsModel(Document):
         name = "app_settings"
 
 
+class BannerModel(Document):
+    title: str
+    subtitle: Optional[str] = None
+    image_url: Optional[str] = None
+    s3_key: Optional[str] = None
+    mime_type: Optional[str] = None
+    file_size_bytes: Optional[int] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
+    platform: str = "both"  # "both", "web", "mobile"
+    placement: str = "dashboard"  # "dashboard", "plans", "home_top"
+    action_type: str = "none"  # "none", "internal_route", "external_url"
+    action_value: Optional[str] = None
+    display_order: int = 0
+    is_active: bool = True
+    start_date: Optional[datetime] = None
+    end_date: Optional[datetime] = None
+    created_by: Optional[str] = None
+    updated_by: Optional[str] = None
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
+
+    class Settings:
+        name = "banners"
+        indexes = [
+            IndexModel([("is_active", ASCENDING), ("platform", ASCENDING), ("display_order", ASCENDING)]),
+            IndexModel([("placement", ASCENDING), ("is_active", ASCENDING)]),
+            IndexModel([("created_at", DESCENDING)]),
+        ]
+
+
 class AIInsightsCacheModel(Document):
     user_id: Link[UserModel]
     cached_insights: dict
@@ -232,6 +263,7 @@ document_models = [
     RecurringTransactionModel,
     NotificationModel,
     AppSettingsModel,
+    BannerModel,
     AIInsightsCacheModel,
     IntegrationSettingsModel,
     PlanModel,

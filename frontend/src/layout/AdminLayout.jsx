@@ -1,12 +1,12 @@
 // frontend/src/layout/AdminLayout.jsx
 import React, { useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
-import { 
-    MdAdminPanelSettings, 
-    MdDashboard, 
-    MdPeople, 
-    MdSettings, 
-    MdCampaign, 
+import {
+    MdAdminPanelSettings,
+    MdDashboard,
+    MdPeople,
+    MdSettings,
+    MdCampaign,
     MdArrowBack,
     MdMenu,
     MdClose,
@@ -15,7 +15,8 @@ import {
     MdPayment,
     MdExtension,
     MdCardMembership,
-    MdListAlt
+    MdListAlt,
+    MdViewCarousel
 } from 'react-icons/md';
 import AdminNavbar from '../components/AdminNavbar';
 import './AdminLayout.css';
@@ -33,6 +34,7 @@ const AdminLayout = () => {
         { path: '/admin', label: 'Dashboard', icon: MdDashboard },
         { path: '/admin/users', label: 'User Directory', icon: MdPeople },
         { path: '/admin/plans', label: 'Plans & Tiers', icon: MdCardMembership },
+        { path: '/admin/banners', label: 'Banners', icon: MdViewCarousel },
         { path: '/admin/payments', label: 'Payment Ledger', icon: MdPayment },
         { path: '/admin/gateway-logs', label: 'Gateway Logs', icon: MdListAlt },
         { path: '/admin/integrations', label: 'Integration', icon: MdExtension },

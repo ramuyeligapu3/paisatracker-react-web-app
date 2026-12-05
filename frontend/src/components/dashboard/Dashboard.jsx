@@ -10,6 +10,7 @@ import TipsCard from "./TipsCard";
 import BudgetsCard from "./BudgetsCard";
 import GoalsCard from "./GoalsCard";
 import RecurringCard from "./RecurringCard";
+import BannerCarousel from "./BannerCarousel";
 import Toast from "../../components/Toast";
 import { BASE_URL } from "../../apis/api";
 import { getMonthlySummary, getCategoryDistribution, getDailySpendingAnalytics } from "../../apis/dashboardApi";
@@ -226,6 +227,7 @@ const Dashboard = () => {
       </div>
 
       <div className="dashboard-container">
+          <BannerCarousel placement="dashboard" />
           <Stats
             summary={summary}
             currency={currency}
