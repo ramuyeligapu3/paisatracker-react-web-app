@@ -5,6 +5,7 @@ from backend.app.core.security import get_current_admin
 from backend.app.common.utils import response
 from .service import AdminService
 from .repository import AdminRepository
+from .banner_routes import admin_banner_router
 
 class SendPushRequest(BaseModel):
     userId: str
@@ -18,6 +19,7 @@ class SetupSuperAdminRequest(BaseModel):
     displayName: str = "Super Admin"
 
 admin_router = APIRouter()
+admin_router.include_router(admin_banner_router)
 
 @admin_router.post("/setup")
 async def create_super_admin(payload: SetupSuperAdminRequest):

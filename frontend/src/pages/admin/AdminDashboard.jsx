@@ -27,7 +27,13 @@ import {
     deleteAdminPlan,
     getAdminPayments,
     verifyPaymentAdmin,
-    refundPaymentAdmin
+    refundPaymentAdmin,
+    getBannerStorageStatus,
+    getAdminBanners,
+    createAdminBanner,
+    updateAdminBanner,
+    toggleAdminBanner,
+    deleteAdminBanner
 } from '../../apis/adminApi';
 
 import AdminOverview from './AdminOverview';
@@ -36,6 +42,7 @@ import AdminIntegrations from './AdminIntegrations';
 import AdminAppSettings from './AdminAppSettings';
 import AdminBroadcast from './AdminBroadcast';
 import AdminPlans from './AdminPlans';
+import AdminBanners from './AdminBanners';
 import AdminPayments from './AdminPayments';
 import AdminGatewayLogs from './AdminGatewayLogs';
 import AdminSecurity from './AdminSecurity';
@@ -46,6 +53,11 @@ const AdminDashboard = () => {
     const [stats, setStats] = useState(null);
     const [users, setUsers] = useState([]);
     const [plans, setPlans] = useState([]);
+    const [banners, setBanners] = useState([]);
+    const [bannerStorageStatus, setBannerStorageStatus] = useState(null);
+    const [bannerPlatformFilter, setBannerPlatformFilter] = useState('');
+    const [bannerSearchQuery, setBannerSearchQuery] = useState('');
+    const [savingBanner, setSavingBanner] = useState(false);
     const [payments, setPayments] = useState([]);
     const [paymentsTotal, setPaymentsTotal] = useState(0);
     const [paymentsPage, setPaymentsPage] = useState(1);
@@ -60,6 +72,7 @@ const AdminDashboard = () => {
     const getActiveTabFromPath = (path) => {
         if (path.includes('/admin/users')) return 'users';
         if (path.includes('/admin/plans')) return 'plans';
+        if (path.includes('/admin/banners')) return 'banners';
         if (path.includes('/admin/payments')) return 'payments';
         if (path.includes('/admin/gateway-logs')) return 'gateway_logs';
         if (path.includes('/admin/integrations')) return 'integrations';
@@ -163,6 +176,23 @@ const AdminDashboard = () => {
         }
     };
 
+    const fetchBanners = async (platform = bannerPlatformFilter, search = bannerSearchQuery) => {
+        try {
+            const [bannersRes, storageRes] = await Promise.all([
+                getAdminBanners(platform, search),
+                getBannerStorageStatus().catch(() => null),
+            ]);
+            if (bannersRes?.success && Array.isArray(bannersRes.data)) {
+                setBanners(bannersRes.data);
+            }
+            if (storageRes?.success && storageRes.data) {
+                setBannerStorageStatus(storageRes.data);
+            }
+        } catch (err) {
+            console.error('Failed to load banners:', err);
+        }
+    };
+
     const fetchPayments = async (pPage = 1, pFilter = statusFilter) => {
         try {
             const data = await getAdminPayments(pPage, 20, pFilter);
@@ -184,6 +214,8 @@ const AdminDashboard = () => {
                 await fetchUsers(currentPage);
             } else if (activeTab === 'plans') {
                 await fetchPlans();
+            } else if (activeTab === 'banners') {
+                await fetchBanners(bannerPlatformFilter, bannerSearchQuery);
             } else if (activeTab === 'payments') {
                 await fetchPayments(paymentsPage, statusFilter);
             } else if (activeTab === 'integrations') {
@@ -201,7 +233,58 @@ const AdminDashboard = () => {
 
     useEffect(() => {
         loadTabData();
-    }, [activeTab, paymentsPage, statusFilter]);
+    }, [activeTab, paymentsPage, statusFilter, bannerPlatformFilter, bannerSearchQuery]);
+
+    const handleSaveBanner = async (bannerId, payload) => {
+        setSavingBanner(true);
+        try {
+            const data = bannerId
+                ? await updateAdminBanner(bannerId, payload)
+                : await createAdminBanner(payload);
+
+            if (data.success) {
+                showToast(data.message || 'Banner saved successfully!');
+                await fetchBanners(bannerPlatformFilter, bannerSearchQuery);
+                return true;
+            }
+            showToast(data.message || 'Failed to save banner', 'error');
+            return false;
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error saving banner', 'error');
+            return false;
+        } finally {
+            setSavingBanner(false);
+        }
+    };
+
+    const handleToggleBanner = async (bannerId) => {
+        try {
+            const data = await toggleAdminBanner(bannerId);
+            if (data.success) {
+                showToast(data.message || 'Banner status updated');
+                setBanners(prev => prev.map(b => b.id === bannerId ? data.data : b));
+            } else {
+                showToast(data.message || 'Failed to toggle banner', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error updating banner status', 'error');
+        }
+    };
+
+    const handleDeleteBanner = async (banner) => {
+        if (!window.confirm(`Delete banner '${banner.title}' and remove its private S3 object?`)) return;
+        try {
+            const data = await deleteAdminBanner(banner.id);
+            if (data.success) {
+                showToast(data.message || 'Banner deleted');
+                setBanners(prev => prev.filter(b => b.id !== banner.id));
+            } else {
+                showToast(data.message || 'Failed to delete banner', 'error');
+            }
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Error deleting banner', 'error');
+        }
+    };
 
     const handleSavePlan = async (planPayload) => {
         setSavingPlan(true);
@@ -572,6 +655,22 @@ const AdminDashboard = () => {
                     savingPlan={savingPlan}
                     onSavePlan={handleSavePlan}
                     onDeletePlan={handleDeletePlan}
+                    showToast={showToast}
+                />
+            )}
+
+            {activeTab === 'banners' && (
+                <AdminBanners
+                    banners={banners}
+                    storageStatus={bannerStorageStatus}
+                    savingBanner={savingBanner}
+                    onSaveBanner={handleSaveBanner}
+                    onToggleBanner={handleToggleBanner}
+                    onDeleteBanner={handleDeleteBanner}
+                    platformFilter={bannerPlatformFilter}
+                    onPlatformFilterChange={setBannerPlatformFilter}
+                    searchQuery={bannerSearchQuery}
+                    onSearchQueryChange={setBannerSearchQuery}
                     showToast={showToast}
                 />
             )}

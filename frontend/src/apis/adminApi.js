@@ -1,4 +1,5 @@
 // frontend/src/apis/adminApi.js
+import axios from 'axios';
 import api from './api';
 
 export const getAdminStats = async () => {
@@ -139,5 +140,76 @@ export const regenerateAdminBackupCodes = async (code) => {
   const res = await api.post('/admin/2fa/regenerate-backup-codes', { code });
   return res.data;
 };
+
+// ── Banners Management (Option B: Direct Presigned S3 Upload) ────────────────
+
+export const getBannerStorageStatus = async () => {
+  const res = await api.get('/admin/banners/storage-status');
+  return res.data;
+};
+
+export const presignBannerUpload = async ({ filename, content_type, file_size_bytes }) => {
+  const res = await api.post('/admin/banners/presign-upload', {
+    filename,
+    content_type,
+    file_size_bytes,
+  });
+  return res.data;
+};
+
+export const uploadFileDirectToS3 = async (uploadUrl, file, requiredHeaders = {}, onProgress) => {
+  await axios.put(uploadUrl, file, {
+    headers: requiredHeaders,
+    withCredentials: false,
+    onUploadProgress: (progressEvent) => {
+      if (onProgress && progressEvent.total) {
+        const pct = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        onProgress(pct);
+      }
+    },
+  });
+};
+
+export const getAdminBanners = async (platform = '', search = '') => {
+  const params = new URLSearchParams();
+  if (platform) params.append('platform', platform);
+  if (search) params.append('search', search);
+  const qs = params.toString();
+  const res = await api.get(`/admin/banners${qs ? `?${qs}` : ''}`);
+  return res.data;
+};
+
+export const createAdminBanner = async (payload) => {
+  const res = await api.post('/admin/banners', payload);
+  return res.data;
+};
+
+export const updateAdminBanner = async (bannerId, payload) => {
+  const res = await api.put(`/admin/banners/${bannerId}`, payload);
+  return res.data;
+};
+
+export const toggleAdminBanner = async (bannerId) => {
+  const res = await api.patch(`/admin/banners/${bannerId}/toggle`);
+  return res.data;
+};
+
+export const reorderAdminBanners = async (items) => {
+  const res = await api.patch('/admin/banners/reorder', { items });
+  return res.data;
+};
+
+export const deleteAdminBanner = async (bannerId) => {
+  const res = await api.delete(`/admin/banners/${bannerId}`);
+  return res.data;
+};
+
+export const getPublicBanners = async (platform = 'web', placement = '') => {
+  const params = new URLSearchParams({ platform });
+  if (placement) params.append('placement', placement);
+  const res = await api.get(`/api/banners?${params.toString()}`, { skipGlobalLoader: true });
+  return res.data;
+};
+
 
 

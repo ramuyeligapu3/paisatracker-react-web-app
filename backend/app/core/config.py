@@ -30,6 +30,16 @@ class Settings(BaseSettings):
     GEMINI_MODEL: str = Field("gemini-2.5-flash", description="Gemini model name to use for AI Assistant")
     SUPER_ADMIN_INIT_KEY: str = Field("super_admin_secret_key_123", description="Secret key for initial Super Admin setup")
 
+    # AWS S3 Media Storage (Option B: Direct Presigned Upload & Private Bucket Serving)
+    AWS_ACCESS_KEY_ID: str = Field("", description="Optional IAM Access Key ID (leave empty to use EC2 IAM Role)")
+    AWS_SECRET_ACCESS_KEY: str = Field("", description="Optional IAM Secret Access Key (leave empty to use EC2 IAM Role)")
+    AWS_REGION: str = Field("ap-southeast-2", description="AWS Region for S3 bucket")
+    AWS_S3_BUCKET: str = Field("", description="AWS S3 Bucket name for media storage")
+    AWS_S3_PUBLIC_BASE_URL: str = Field("", description="Optional CloudFront CDN base URL")
+    AWS_S3_USE_PRESIGNED_URLS: bool = Field(True, description="Serve private S3 objects via presigned GET URLs")
+    AWS_S3_PRESIGNED_EXPIRY_SECONDS: int = Field(3600, description="Presigned GET URL TTL in seconds")
+    AWS_S3_PRESIGNED_UPLOAD_EXPIRY_SECONDS: int = Field(300, description="Presigned PUT upload URL TTL in seconds")
+
     @property
     def is_production(self) -> bool:
         return self.ENVIRONMENT.strip().lower() in ("production", "prod")
