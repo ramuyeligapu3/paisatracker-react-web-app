@@ -89,7 +89,7 @@ jobs:
           else
             echo "🚀 Triggering Render deployment via deploy hook..."
             HTTP_STATUS=$(curl -s -o /tmp/render_resp.txt -w "%{http_code}" -X POST "$RENDER_DEPLOY_HOOK_URL")
-            if [ "$HTTP_STATUS" = "200" ] || [ "$HTTP_STATUS" = "201" ]; then
+            if [ "$HTTP_STATUS" = "200" ] || [ "$HTTP_STATUS" = "201" ] || [ "$HTTP_STATUS" = "202" ]; then
               echo "✅ Render deployment triggered successfully! (HTTP $HTTP_STATUS)"
             elif [ "$HTTP_STATUS" = "409" ]; then
               echo "ℹ️ Render returned HTTP 409: A deployment is already currently in progress on Render."
