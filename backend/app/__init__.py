@@ -21,6 +21,7 @@ from backend.app.modules.notifications.router import notification_router
 from backend.app.modules.ai.router import ai_router
 from backend.app.core.config import settings
 from backend.app.core.exceptions import *
+from backend.mcp_server import mount_mcp_server, mcp as mcp_server
 import traceback
 # from backend.app.controller.auth_router import auth_router
 # from backend.app.controller.transaction_router import transaction_router
@@ -30,11 +31,11 @@ import traceback
 # === Lifespan for startup/shutdown ===
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # await init_beanie(database=db, document_models=document_models)
     await init_db()
     print("✅ Beanie initialized")
     init_firebase()
-    yield
+    async with mcp_server.session_manager.run():
+        yield
     client.close()
     print("🛑 MongoDB client closed")
 
@@ -104,6 +105,7 @@ app.include_router(admin_router, prefix="/admin", tags=["admin"])
 app.include_router(public_banner_router, prefix="/api", tags=["banners"])
 app.include_router(notification_router, prefix="/api/notifications", tags=["notifications"], dependencies=[Depends(get_current_user)])
 app.include_router(ai_router, prefix="/api", tags=["ai"], dependencies=[Depends(get_current_user)])
+mount_mcp_server(app)
 
 @app.api_route("/webhooks/{gateway}", methods=["GET", "POST", "HEAD", "OPTIONS"])
 async def root_webhook_alias(gateway: str, request: Request):
