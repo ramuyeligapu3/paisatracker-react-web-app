@@ -347,6 +347,210 @@ class AIService:
             "tool_result": None
         }
 
+    # ── 4B. MCP-Backed Financial Query Agent (/ai/mcp-chat) ──────────────────
+
+    @staticmethod
+    def _mcp_schema_to_gemini_declaration(tool: Any) -> Dict[str, Any]:
+        """
+        Converts a FastMCP Tool's JSON Schema into a Gemini functionDeclaration,
+        stripping `user_id` so tenant identity is always enforced from JWT.
+        """
+        raw_schema = getattr(tool, "inputSchema", None) or {}
+        raw_props = raw_schema.get("properties", {})
+        type_map = {
+            "string": "STRING",
+            "integer": "INTEGER",
+            "number": "NUMBER",
+            "boolean": "BOOLEAN",
+        }
+        gemini_props: Dict[str, Any] = {}
+        for prop_name, prop_meta in raw_props.items():
+            if prop_name == "user_id":
+                continue
+            prop_type = prop_meta.get("type")
+            if not prop_type and isinstance(prop_meta.get("anyOf"), list):
+                for branch in prop_meta["anyOf"]:
+                    if isinstance(branch, dict) and branch.get("type") and branch["type"] != "null":
+                        prop_type = branch["type"]
+                        break
+            gemini_props[prop_name] = {
+                "type": type_map.get(prop_type, "STRING"),
+                "description": prop_meta.get("description") or prop_meta.get("title") or prop_name,
+            }
+
+        return {
+            "name": tool.name,
+            "description": (tool.description or "").strip(),
+            "parameters": {
+                "type": "OBJECT",
+                "properties": gemini_props,
+            },
+        }
+
+    @staticmethod
+    def _extract_mcp_tool_payload(mcp_result: Any) -> Dict[str, Any]:
+        payload: Any = mcp_result
+        if isinstance(mcp_result, tuple) and len(mcp_result) == 2 and isinstance(mcp_result[1], dict):
+            payload = mcp_result[1]
+        elif isinstance(mcp_result, list) and mcp_result:
+            first = mcp_result[0]
+            text = getattr(first, "text", None)
+            if text:
+                try:
+                    payload = json.loads(text)
+                except Exception:
+                    return {"raw": text}
+        if isinstance(payload, dict):
+            if set(payload.keys()) == {"result"} and isinstance(payload["result"], dict):
+                return payload["result"]
+            return payload
+        return {"result": str(mcp_result)}
+
+    async def _execute_mcp_tool_for_user(self, user_id: str, tool_name: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        from backend.mcp_server import _mcp_auth_user_id, _mcp_service_caller, mcp as mcp_server
+
+        tok_uid = _mcp_auth_user_id.set(str(user_id))
+        tok_svc = _mcp_service_caller.set(False)
+        safe_args = {k: v for k, v in (args or {}).items() if k != "user_id"}
+        safe_args["user_id"] = str(user_id)
+        try:
+            res = await mcp_server.call_tool(tool_name, safe_args)
+            return self._extract_mcp_tool_payload(res)
+        finally:
+            _mcp_auth_user_id.reset(tok_uid)
+            _mcp_service_caller.reset(tok_svc)
+
+    async def _fallback_mcp_route(self, user_id: str, prompt: str) -> Dict[str, Any]:
+        """Deterministic routing to MCP tools when cloud LLM is offline or unavailable."""
+        q = prompt.lower().strip()
+        if any(w in q for w in ("budget", "budgets", "limit")):
+            tool_name, args = "get_budgets_status", {}
+        elif any(w in q for w in ("goal", "goals", "saving", "savings")):
+            tool_name, args = "list_savings_goals", {}
+        elif any(w in q for w in ("summary", "monthly", "income", "spending", "overview", "balance")):
+            tool_name, args = "get_monthly_financial_summary", {}
+        else:
+            cleaned_search = re.sub(r"^(search|find|show|transactions?|tx)\s*", "", q).strip()
+            tool_name, args = "search_transactions", {"search": cleaned_search, "limit": 10}
+
+        tool_result = await self._execute_mcp_tool_for_user(user_id, tool_name, args)
+        return {
+            "message": f"Connected via **PaisaTracker MCP Server** (`{tool_name}`).",
+            "mcp_connected": True,
+            "tool_called": tool_name,
+            "tool_result": tool_result,
+        }
+
+    async def chat_with_mcp(self, user_id: str, prompt: str) -> Dict[str, Any]:
+        """
+        Executes a natural-language query using live tools discovered from `FastMCP`.
+        Enforces prompt guardrails, tenant isolation via user_id, and reflection summary.
+        """
+        guardrail = inspect_guardrails(prompt)
+        if not guardrail.passed:
+            return {
+                "message": SAFE_GUARDRAIL_RESPONSE["greeting_response"],
+                "mcp_connected": True,
+                "tool_called": None,
+                "tool_result": None,
+            }
+
+        sanitized = guardrail.sanitized_text or "Show my financial summary"
+
+        from backend.mcp_server import mcp as mcp_server
+
+        mcp_tools = await mcp_server.list_tools()
+        declarations = [self._mcp_schema_to_gemini_declaration(t) for t in mcp_tools]
+
+        if not settings.GEMINI_API_KEY:
+            return await self._fallback_mcp_route(user_id, sanitized)
+
+        today_str = datetime.now().strftime("%Y-%m-%d")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{settings.GEMINI_MODEL}:generateContent?key={settings.GEMINI_API_KEY}"
+        system_instruction = (
+            f"You are PaisaTracker AI connected via Model Context Protocol (MCP). Today's date is {today_str}.\n"
+            "You have read-only MCP tools to inspect the user's financial ledger:\n"
+            "- search_transactions: Search/filter recent transactions.\n"
+            "- get_monthly_financial_summary: Monthly income, expenses, net balance & category breakdown.\n"
+            "- get_budgets_status: Monthly budget caps vs actual spending.\n"
+            "- list_savings_goals: Active savings targets & progress.\n"
+            "Always select the most relevant MCP tool when the user asks about their data, "
+            "and summarize results concisely in Markdown using Indian Rupee (₹) amounts."
+        )
+
+        user_content = wrap_user_boundary(sanitized)
+        payload = {
+            "contents": [{"parts": [{"text": user_content}]}],
+            "systemInstruction": {"parts": [{"text": system_instruction}]},
+            "tools": [{"functionDeclarations": declarations}],
+        }
+
+        res = await self._post_with_retry(url, payload)
+        if not res or res.status_code != 200:
+            return await self._fallback_mcp_route(user_id, sanitized)
+
+        data = res.json()
+        candidates = data.get("candidates", [])
+        if not candidates:
+            return await self._fallback_mcp_route(user_id, sanitized)
+
+        first_part = candidates[0].get("content", {}).get("parts", [{}])[0]
+        if "functionCall" in first_part:
+            func_call = first_part["functionCall"]
+            tool_name = func_call.get("name")
+            tool_args = func_call.get("args", {})
+            logger.info(f"[MCP Agent] Invoking MCP tool '{tool_name}' for user {user_id}")
+
+            try:
+                tool_result = await self._execute_mcp_tool_for_user(user_id, tool_name, tool_args)
+            except Exception as exc:
+                logger.warning(f"[MCP Agent] MCP tool '{tool_name}' failed: {exc}")
+                return {
+                    "message": f"MCP tool `{tool_name}` could not complete: {str(exc)}",
+                    "mcp_connected": True,
+                    "tool_called": tool_name,
+                    "tool_result": {"error": str(exc)},
+                }
+
+            reflection_payload = {
+                "contents": [
+                    {"parts": [{"text": user_content}]},
+                    {"role": "model", "parts": [{"functionCall": func_call}]},
+                    {"role": "function", "parts": [{
+                        "functionResponse": {
+                            "name": tool_name,
+                            "response": tool_result,
+                        }
+                    }]},
+                ],
+                "systemInstruction": {"parts": [{"text": system_instruction}]},
+            }
+            reflection_res = await self._post_with_retry(url, reflection_payload)
+            if reflection_res and reflection_res.status_code == 200:
+                ref_data = reflection_res.json()
+                summary_text = ref_data["candidates"][0]["content"]["parts"][0].get("text", "")
+                if summary_text:
+                    return {
+                        "message": summary_text,
+                        "mcp_connected": True,
+                        "tool_called": tool_name,
+                        "tool_result": tool_result,
+                    }
+
+            return {
+                "message": f"Fetched live data via MCP (`{tool_name}`).",
+                "mcp_connected": True,
+                "tool_called": tool_name,
+                "tool_result": tool_result,
+            }
+
+        return {
+            "message": first_part.get("text", "Connected to PaisaTracker MCP server."),
+            "mcp_connected": True,
+            "tool_called": None,
+            "tool_result": None,
+        }
+
     # ── 5. Real-Time SSE Streaming Generator ──────────────────────────────────
 
     async def stream_chat(
