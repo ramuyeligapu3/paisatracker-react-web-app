@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parseAiPrompt, chatWithAgent, streamAiChat } from '../apis/aiApi';
+import { connectMcpServer, callMcpTool, chatWithMcp } from '../apis/mcpApi';
 import { createTransaction } from '../apis/transactionApi';
 import { getProfile } from '../apis/profileApi';
 import { useAuth } from '../context/AuthContext';
@@ -8,18 +9,27 @@ import {
   FiSend, FiTrash2, FiHelpCircle, FiArrowRight,
   FiTrendingUp, FiTarget, FiFileText, FiZap,
   FiCalendar, FiTag, FiCreditCard, FiCheckCircle,
-  FiSearch
+  FiSearch, FiServer, FiCpu, FiPlay
 } from 'react-icons/fi';
 import { toast } from 'react-toastify';
 import './AiChatPage.css';
 
 const QUICK_CHIPS = [
+  { text: "/mcp", icon: FiServer },
   { text: "Spending trends", icon: FiTrendingUp },
   { text: "Top expenses", icon: FiFileText },
   { text: "Set Food Budget to ₹5,000", icon: FiTarget },
   { text: "Create Emergency Fund Goal ₹50,000", icon: FiZap },
   { text: "How can I save more?", icon: FiCreditCard },
   { text: "Tips for budgeting", icon: FiZap }
+];
+
+const SLASH_COMMANDS = [
+  { cmd: '/mcp', desc: 'Connect to PaisaTracker MCP Server & list live tools' },
+  { cmd: '/mcp monthly summary', desc: 'Query monthly income, expenses & net balance via MCP' },
+  { cmd: '/mcp budget status', desc: 'Check all budget limits & alerts via MCP' },
+  { cmd: '/mcp savings goals', desc: 'View savings goals progress via MCP' },
+  { cmd: '/mcp off', desc: 'Disconnect MCP mode and return to standard Paisa AI' },
 ];
 
 const getCategoryStyles = (category) => {
@@ -99,8 +109,18 @@ const AiChatPage = () => {
   ]);
   const [inputText, setInputText] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [mcpMode, setMcpMode] = useState(false);
+  const [mcpTools, setMcpTools] = useState([]);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+
+  const getActiveUserId = () => {
+    if (!user) return '';
+    if (typeof user === 'string') return user;
+    return String(user._id || user.id || user.user_id || '');
+  };
+
+  const formatInr = (val) => `₹${Number(val || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 
   // Fetch profile for personalized greeting
   useEffect(() => {
@@ -149,6 +169,9 @@ const AiChatPage = () => {
     setIsTyping(true);
 
     const lowerText = text.toLowerCase().trim();
+    const isMcpDisconnect = lowerText === '/mcp off' || lowerText === '/mcp disconnect';
+    const isMcpConnect = lowerText === '/mcp' || lowerText === '/mcp connect' || lowerText === '/mcp status';
+    const isMcpPrompt = lowerText.startsWith('/mcp ') && !isMcpDisconnect && !isMcpConnect;
 
     // ── Intent 1: Visual Card Queries (Monthly Breakdown, Top Expenses) ────
     const isVisualCardQuery = /\b(spending trend|spending trends|monthly breakdown|top expense|top expenses|top categories)\b/i.test(lowerText);
@@ -162,7 +185,54 @@ const AiChatPage = () => {
     const isExpenseLog = hasDigits && hasExpenseKeywords && !lowerText.includes('?') && !isAgentAction;
 
     try {
-      if (isVisualCardQuery) {
+      if (isMcpDisconnect) {
+        setMcpMode(false);
+        setMessages(prev => [
+          ...prev,
+          {
+            id: String(Date.now() + 1),
+            sender: 'ai',
+            text: "🔌 Disconnected from **PaisaTracker MCP Server**. Switched back to standard Paisa AI mode.",
+            type: 'text',
+            time: nowTime
+          }
+        ]);
+      } else if (isMcpConnect) {
+        const info = await connectMcpServer();
+        setMcpMode(true);
+        setMcpTools(info.tools || []);
+        toast.success(`Connected to ${info.serverInfo?.name || 'PaisaTracker'} MCP Server`);
+        setMessages(prev => [
+          ...prev,
+          {
+            id: String(Date.now() + 1),
+            sender: 'ai',
+            text: `Connected to **${info.serverInfo?.name || 'PaisaTracker'} MCP Server** (\`/mcp\`). Discovered **${(info.tools || []).length} live tools** scoped to your account.`,
+            type: 'mcp_tools_card',
+            mcpInfo: info,
+            time: nowTime
+          }
+        ]);
+      } else if (isMcpPrompt || (mcpMode && !isExpenseLog && !isAgentAction)) {
+        const cleanPrompt = isMcpPrompt ? text.trim().slice(5).trim() : text.trim();
+        if (!mcpMode) setMcpMode(true);
+        const res = await chatWithMcp(cleanPrompt);
+        if (res.success && res.data) {
+          const { message, tool_called, tool_result } = res.data;
+          setMessages(prev => [
+            ...prev,
+            {
+              id: String(Date.now() + 1),
+              sender: 'ai',
+              text: message,
+              type: 'mcp_result_card',
+              toolCalled: tool_called,
+              toolResult: tool_result,
+              time: nowTime
+            }
+          ]);
+        }
+      } else if (isVisualCardQuery) {
         // Call /api/ai/parse to generate rich visual card attachments
         const res = await parseAiPrompt(text);
         if (res.success && res.data) {
@@ -314,6 +384,38 @@ const AiChatPage = () => {
 
   const handleCancelTransaction = (msgId) => {
     setMessages(prev => prev.map(m => m.id === msgId ? { ...m, status: 'cancelled' } : m));
+  };
+
+  const handleRunMcpTool = async (toolName) => {
+    const nowTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    const uid = getActiveUserId();
+    setIsTyping(true);
+    try {
+      const args = /^[a-f\d]{24}$/i.test(uid) ? { user_id: uid } : {};
+      const res = await callMcpTool(toolName, args);
+      setMessages(prev => [
+        ...prev,
+        {
+          id: String(Date.now() + 1),
+          sender: 'ai',
+          text: `Executed **${toolName}** directly via \`/mcp\` JSON-RPC.`,
+          type: 'mcp_result_card',
+          toolCalled: res.tool_called,
+          toolResult: res.tool_result,
+          time: nowTime
+        }
+      ]);
+    } catch (err) {
+      toast.error(err.message || `Failed to run ${toolName}`);
+    } finally {
+      setIsTyping(false);
+      scrollToBottom();
+    }
+  };
+
+  const handleToggleMcp = () => {
+    if (isTyping) return;
+    handleSend(mcpMode ? '/mcp off' : '/mcp');
   };
 
   const handleClearChat = () => {
@@ -707,8 +809,174 @@ const AiChatPage = () => {
       );
     }
 
+    // MCP Connected Tools Card
+    if (item.type === 'mcp_tools_card') {
+      const info = item.mcpInfo || {};
+      const tools = info.tools || mcpTools || [];
+      return (
+        <div key={item.id} className="chat-msg ai-msg">
+          <div className="ai-avatar"><span>🔌</span></div>
+          <div className="chat-bubble-wrapper">
+            {item.text && (
+              <div className="ai-bubble" style={{ marginBottom: 12 }}>
+                <p>{renderFormattedText(item.text)}</p>
+              </div>
+            )}
+            <div className="chat-rich-card mcp-card">
+              <div className="rich-card-header">
+                <div className="rich-card-icon mcp-icon-badge"><FiCpu size={18} /></div>
+                <div>
+                  <h4>{info.serverInfo?.name || 'PaisaTracker'} MCP Server</h4>
+                  <p className="rich-card-sub">
+                    Endpoint: <code>/mcp</code> · Protocol {info.protocolVersion || '2025-03-26'}
+                  </p>
+                </div>
+                <span className="mcp-live-pill">LIVE</span>
+              </div>
+              <div className="mcp-tools-list">
+                {tools.map((tool) => (
+                  <div key={tool.name} className="mcp-tool-item">
+                    <div className="mcp-tool-info">
+                      <span className="mcp-tool-name">{tool.name}</span>
+                      <span className="mcp-tool-desc">{tool.description?.split('\n')[0]}</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="mcp-run-tool-btn"
+                      onClick={() => handleRunMcpTool(tool.name)}
+                      disabled={isTyping}
+                    >
+                      <FiPlay size={12} /> Run
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <p className="mcp-hint-footer">
+                Ask any question in MCP mode (e.g., &ldquo;Check my Food budget&rdquo; or &ldquo;Show March summary&rdquo;) or type <code>/mcp off</code> to exit.
+              </p>
+            </div>
+            <span className="bubble-time">{item.time}</span>
+          </div>
+        </div>
+      );
+    }
+
+    // MCP Tool Result Card
+    if (item.type === 'mcp_result_card') {
+      const r = item.toolResult || {};
+      return (
+        <div key={item.id} className="chat-msg ai-msg">
+          <div className="ai-avatar"><span>🔌</span></div>
+          <div className="chat-bubble-wrapper">
+            {item.text && (
+              <div className="ai-bubble" style={{ marginBottom: 12 }}>
+                <p>{renderFormattedText(item.text)}</p>
+              </div>
+            )}
+            <div className="chat-rich-card mcp-card">
+              <div className="rich-card-header">
+                <div className="rich-card-icon mcp-icon-badge"><FiServer size={18} /></div>
+                <div>
+                  <h4>MCP Tool Result</h4>
+                  <p className="rich-card-sub">
+                    Executed: <code>{item.toolCalled || 'mcp_tool'}</code>
+                  </p>
+                </div>
+              </div>
+
+              {r.summary && (
+                <div className="mcp-summary-grid">
+                  <div className="mcp-stat-box">
+                    <span>Income</span>
+                    <strong className="mcp-stat-positive">{formatInr(r.summary.totalIncome)}</strong>
+                  </div>
+                  <div className="mcp-stat-box">
+                    <span>Expenses</span>
+                    <strong className="mcp-stat-negative">{formatInr(r.summary.totalExpenses)}</strong>
+                  </div>
+                  <div className="mcp-stat-box">
+                    <span>Net</span>
+                    <strong>{formatInr(r.summary.netBalance)}</strong>
+                  </div>
+                </div>
+              )}
+
+              {Array.isArray(r.budgets) && (
+                <div className="mcp-data-list">
+                  {r.budgets.length === 0 ? (
+                    <p className="empty-text">No budgets configured for this month.</p>
+                  ) : (
+                    r.budgets.map((b, idx) => (
+                      <div key={idx} className="mcp-data-row">
+                        <div>
+                          <span className="tx-desc">{b.category}</span>
+                          <span className="tx-meta">
+                            Spent {formatInr(b.spent_amount)} of {formatInr(b.budget_amount)}
+                          </span>
+                        </div>
+                        <span className={`mcp-status-tag ${b.status || 'ok'}`}>{b.status || 'ok'}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {Array.isArray(r.goals) && (
+                <div className="mcp-data-list">
+                  {r.goals.length === 0 ? (
+                    <p className="empty-text">No savings goals found.</p>
+                  ) : (
+                    r.goals.map((g, idx) => (
+                      <div key={g.id || idx} className="mcp-data-row">
+                        <div>
+                          <span className="tx-desc">{g.name}</span>
+                          <span className="tx-meta">
+                            {formatInr(g.current_amount)} / {formatInr(g.target_amount)}
+                          </span>
+                        </div>
+                        <span className="amount-badge">{Number(g.progress_pct || 0).toFixed(0)}%</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+
+              {Array.isArray(r.transactions) && (
+                <div className="tx-list-section">
+                  {r.transactions.length === 0 ? (
+                    <p className="empty-text">No matching transactions found.</p>
+                  ) : (
+                    r.transactions.slice(0, 6).map((tx, idx) => {
+                      const styleConfig = getCategoryStyles(tx.category);
+                      return (
+                        <div key={tx.id || idx} className="tx-row">
+                          <div className="tx-icon" style={{ backgroundColor: styleConfig.bg }}>
+                            <span>{styleConfig.icon}</span>
+                          </div>
+                          <div className="tx-info">
+                            <span className="tx-desc">{tx.description}</span>
+                            <span className="tx-meta">{tx.category} · {String(tx.date || '').slice(0, 10)}</span>
+                          </div>
+                          <span className="tx-amount">{formatInr(tx.amount)}</span>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+
+              {r.error && <p className="empty-text">{r.error}</p>}
+            </div>
+            <span className="bubble-time">{item.time}</span>
+          </div>
+        </div>
+      );
+    }
+
     return null;
   };
+
+  const showSlashSuggestions = inputText.trim().startsWith('/');
 
   return (
     <div className="ai-chat-page">
@@ -716,23 +984,33 @@ const AiChatPage = () => {
       <div className="chat-header">
         <div className="chat-header-left">
           <div className="chat-header-avatar">
-            <span>🤖</span>
+            <span>{mcpMode ? '🔌' : '🤖'}</span>
           </div>
           <div className="chat-header-info">
             <h2>Paisa AI</h2>
             <div className="chat-status">
-              <span className="status-dot" />
-              <span>Autonomous Financial Agent</span>
+              <span className={`status-dot ${mcpMode ? 'mcp-active' : ''}`} />
+              <span>{mcpMode ? 'MCP Server Connected (/mcp)' : 'Autonomous Financial Agent'}</span>
             </div>
           </div>
         </div>
         <div className="chat-header-actions">
+          <button
+            type="button"
+            className={`mcp-header-pill ${mcpMode ? 'connected' : ''}`}
+            onClick={handleToggleMcp}
+            disabled={isTyping}
+            title={mcpMode ? 'Disconnect MCP Mode (/mcp off)' : 'Connect MCP Server (/mcp)'}
+          >
+            <FiServer size={14} />
+            <span>{mcpMode ? 'MCP Live' : 'Connect MCP'}</span>
+          </button>
           <button className="chat-header-btn" onClick={handleClearChat} title="Clear chat">
             <FiTrash2 size={18} />
           </button>
           <button
             className="chat-header-btn"
-            onClick={() => toast.info("Try commands: 'Spent 500 on dinner', 'Set budget of ₹6000 for Food', or 'How can I save more this month?'")}
+            onClick={() => toast.info("Try '/mcp' to connect live MCP tools, 'Spent 500 on dinner', or 'Set budget of ₹6000 for Food'")}
             title="Help"
           >
             <FiHelpCircle size={18} />
@@ -744,10 +1022,11 @@ const AiChatPage = () => {
       <div className="quick-chips-bar">
         {QUICK_CHIPS.map((chip, idx) => {
           const ChipIcon = chip.icon;
+          const isMcpChip = chip.text === '/mcp';
           return (
             <button
               key={idx}
-              className="quick-chip"
+              className={`quick-chip ${isMcpChip && mcpMode ? 'quick-chip-mcp-active' : ''}`}
               onClick={() => handleSend(chip.text)}
             >
               <ChipIcon size={13} />
@@ -764,7 +1043,7 @@ const AiChatPage = () => {
         {/* Typing Indicator */}
         {isTyping && (
           <div className="chat-msg ai-msg">
-            <div className="ai-avatar"><span>🤖</span></div>
+            <div className="ai-avatar"><span>{mcpMode ? '🔌' : '🤖'}</span></div>
             <div className="chat-bubble-wrapper">
               <div className="ai-bubble typing-bubble">
                 <div className="typing-dots">
@@ -782,12 +1061,34 @@ const AiChatPage = () => {
 
       {/* Input Bar */}
       <div className="chat-input-bar">
+        {showSlashSuggestions && (
+          <div className="slash-commands-menu">
+            {SLASH_COMMANDS.map((item) => (
+              <button
+                key={item.cmd}
+                type="button"
+                className="slash-command-item"
+                onClick={() => {
+                  setInputText('');
+                  handleSend(item.cmd);
+                }}
+              >
+                <code>{item.cmd}</code>
+                <span>{item.desc}</span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="chat-input-wrapper">
           <input
             ref={inputRef}
             type="text"
             className="chat-input"
-            placeholder="E.g., 'Spent ₹450 at KFC', 'Set food budget ₹6000', 'How can I save more?'..."
+            placeholder={
+              mcpMode
+                ? "MCP Connected — ask about budgets, monthly summary, goals, transactions, or type /mcp off..."
+                : "Type '/mcp' to connect MCP server, 'Spent ₹450 at KFC', or 'How can I save more?'..."
+            }
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}

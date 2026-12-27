@@ -145,3 +145,45 @@ def test_fastapi_mcp_mount_auth_and_rest_isolation():
                     headers={**headers, "X-MCP-API-Key": "prod-secret-mcp-key"},
                 )
                 assert svc_resp.status_code == 200
+
+
+def test_ai_mcp_chat_service_and_router():
+    from backend.app.modules.ai.service import AIService
+    from backend.app.core.security import get_current_user
+
+    async def _run():
+        service = AIService()
+        with patch("backend.mcp_server.ensure_db_initialized", new=AsyncMock()), \
+             patch("backend.app.modules.budgets.service.BudgetService.get_budgets_with_spent", new=AsyncMock(return_value=[
+                 {"category": "Food & Dining", "budget_amount": 5000.0, "spent_amount": 3200.0, "alert_threshold": 80.0}
+             ])):
+            # Force fallback path (no Gemini API key needed in CI)
+            with patch.object(settings, "GEMINI_API_KEY", ""):
+                res = await service.chat_with_mcp(SAMPLE_UID, "check my budget status")
+                assert res["mcp_connected"] is True
+                assert res["tool_called"] == "get_budgets_status"
+                assert res["tool_result"]["budgets"][0]["category"] == "Food & Dining"
+
+    asyncio.run(_run())
+
+    with patch("backend.app.init_db", new=AsyncMock()), patch("backend.app.init_firebase"):
+        from backend.main import app
+
+        app.dependency_overrides[get_current_user] = lambda: SAMPLE_UID
+        try:
+            client = TestClient(app)
+            with patch("backend.app.modules.ai.service.AIService.chat_with_mcp", new=AsyncMock(return_value={
+                     "message": "Found 1 goal.",
+                     "mcp_connected": True,
+                     "tool_called": "list_savings_goals",
+                     "tool_result": {"count": 1, "goals": [{"id": "g1", "name": "Emergency Fund"}]},
+                 })):
+                resp = client.post("/api/ai/mcp-chat", json={"prompt": "show savings goals"})
+                assert resp.status_code == 200
+                payload = resp.json()
+                assert payload["success"] is True
+                assert payload["data"]["mcp_connected"] is True
+                assert payload["data"]["tool_called"] == "list_savings_goals"
+        finally:
+            app.dependency_overrides.clear()
+

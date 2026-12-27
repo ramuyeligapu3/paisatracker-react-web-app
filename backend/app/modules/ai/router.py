@@ -214,6 +214,27 @@ async def chat_with_agent_endpoint(
     )
 
 
+@ai_router.post("/ai/mcp-chat")
+async def mcp_chat_endpoint(
+    request: AIChatRequest,
+    current_user: str = Depends(get_current_user),
+    ai_service: AIService = Depends(get_ai_service)
+):
+    """
+    MCP-Backed Chat Endpoint (triggered when user uses `/mcp` in React Chat).
+    Discovers tools from `FastMCP`, executes read-only MCP queries scoped to `current_user`,
+    and summarizes results naturally via Gemini.
+    """
+    mcp_result = await ai_service.chat_with_mcp(
+        user_id=current_user,
+        prompt=request.prompt,
+    )
+    return ORJSONResponse(
+        status_code=status.HTTP_200_OK,
+        content=response(True, mcp_result, message="MCP agent response generated successfully")
+    )
+
+
 # ── 3. Real-Time SSE Streaming Endpoint (/ai/chat/stream) ──────────────────────
 
 @ai_router.post("/ai/chat/stream")

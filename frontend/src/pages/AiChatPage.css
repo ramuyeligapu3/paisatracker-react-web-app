@@ -863,3 +863,243 @@
   font-weight: 800;
   font-size: 0.95rem;
 }
+
+/* ─── MCP Chat Integration Styles ─────────────────────────────────────────── */
+.mcp-header-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 187, 140, 0.35);
+  background: rgba(42, 187, 140, 0.08);
+  color: var(--primary-color);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mcp-header-pill:hover {
+  background: rgba(42, 187, 140, 0.16);
+}
+
+.mcp-header-pill.connected {
+  background: var(--primary-color);
+  color: #ffffff;
+  border-color: var(--primary-color);
+  box-shadow: 0 2px 10px rgba(42, 187, 140, 0.3);
+}
+
+.status-dot.mcp-active {
+  background: #10b981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.22);
+}
+
+.quick-chip.quick-chip-mcp-active {
+  background: rgba(42, 187, 140, 0.16);
+  border-color: var(--primary-color);
+  color: var(--primary-color);
+  font-weight: 700;
+}
+
+.mcp-card {
+  border-left: 3px solid var(--primary-color);
+}
+
+.mcp-icon-badge {
+  background: rgba(42, 187, 140, 0.14);
+  color: var(--primary-color);
+}
+
+.mcp-live-pill {
+  margin-left: auto;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.mcp-tools-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mcp-tool-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.03);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.mcp-tool-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.mcp-tool-name {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-color);
+}
+
+.mcp-tool-desc {
+  font-size: 0.76rem;
+  color: var(--text-secondary, #64748b);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mcp-run-tool-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(42, 187, 140, 0.4);
+  background: #ffffff;
+  color: var(--primary-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.mcp-run-tool-btn:hover {
+  background: var(--primary-color);
+  color: #ffffff;
+}
+
+.mcp-hint-footer {
+  margin: 10px 0 0;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.mcp-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mcp-stat-box {
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.mcp-stat-box span {
+  font-size: 0.72rem;
+  color: var(--text-secondary, #64748b);
+}
+
+.mcp-stat-box strong {
+  font-size: 0.9rem;
+}
+
+.mcp-stat-positive {
+  color: #10b981;
+}
+
+.mcp-stat-negative {
+  color: #ef4444;
+}
+
+.mcp-data-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.mcp-data-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.025);
+}
+
+.mcp-data-row > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.mcp-status-tag {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.14);
+  color: #059669;
+}
+
+.mcp-status-tag.warning {
+  background: rgba(245, 158, 11, 0.16);
+  color: #d97706;
+}
+
+.mcp-status-tag.exceeded {
+  background: rgba(239, 68, 68, 0.16);
+  color: #dc2626;
+}
+
+.slash-commands-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--card-bg, #ffffff);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+}
+
+.slash-command-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.slash-command-item:hover {
+  background: rgba(42, 187, 140, 0.08);
+}
+
+.slash-command-item code {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--primary-color);
+  white-space: nowrap;
+}
+
+.slash-command-item span {
+  font-size: 0.78rem;
+  color: var(--text-secondary, #64748b);
+}
+
